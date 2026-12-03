@@ -128,7 +128,18 @@ local function watchForBreak(block: BasePart)
 	end)
 end
 
+local function backpackFull(): boolean
+	local used = player:GetAttribute("BackpackUsed")
+	local capacity = player:GetAttribute("BackpackCapacity")
+	return typeof(used) == "number" and typeof(capacity) == "number" and capacity > 0 and used >= capacity
+end
+
 local function strike(block: BasePart)
+	-- Mochila llena: no se pica (ni brazo, ni polvo, ni sonido). El servidor responde con el aviso.
+	if backpackFull() then
+		HitBlock:FireServer(block)
+		return
+	end
 	local character = player.Character
 	local tool = character and character:FindFirstChild("Pico")
 	if tool and tool:IsA("Tool") then

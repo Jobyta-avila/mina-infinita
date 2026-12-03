@@ -9,6 +9,7 @@ local Formulas = require(Shared.Formulas)
 local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
 
+-- "BackpackFull": la mochila está llena, así que el golpe no hace nada.
 export type HitResult = "Rejected" | "Hit" | "Broken" | "BackpackFull"
 
 local MiningService = {}
@@ -30,6 +31,10 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 		return "Rejected"
 	end
 	state.lastHit = now
+	-- Con la mochila llena no se pica: hay que ir a vender.
+	if state.backpack.used >= state.backpack.capacity then
+		return "BackpackFull"
+	end
 
 	local remaining = hp - PlayerState.stat(state, "Power")
 	if remaining > 0 then
@@ -38,7 +43,7 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	end
 
 	block:Destroy()
-	local added = Backpack.add(state.backpack, oreId)
+	Backpack.add(state.backpack, oreId)
 	if layer > state.deepestLayer then
 		state.deepestLayer = layer
 	end
@@ -46,7 +51,7 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	if state.slot then
 		PitService.ensureLayers(state.slot, state.userId, layer)
 	end
-	return if added then "Broken" else "BackpackFull"
+	return "Broken"
 end
 
 return MiningService

@@ -65,16 +65,28 @@ return {
 		t.eq(MiningService.applyHit(state, nil :: any, 300), "Rejected")
 		PitService.clear(SLOT)
 	end,
-	["con la mochila llena se rompe pero no suma"] = function(t)
+	["con la mochila llena no se puede picar"] = function(t)
 		local state = setup()
 		state.backpack.used = state.backpack.capacity
 		local block = blockAt(1)
-		t.eq(MiningService.applyHit(state, block, 100), "Hit")
-		local result = breakBlock(state, block, 101)
-		t.eq(result, "BackpackFull")
-		t.eq(block.Parent, nil)
-		t.eq(state.backpack.used, state.backpack.capacity)
+		local first = MiningService.applyHit(state, block, 100)
+		local second = MiningService.applyHit(state, block, 101)
+		local hp, parent = block:GetAttribute("HP"), block.Parent
 		PitService.clear(SLOT)
+		t.eq(first, "BackpackFull")
+		t.eq(second, "BackpackFull")
+		t.eq(hp, 10, "el bloque recibió daño")
+		t.truthy(parent ~= nil, "el bloque se rompió")
+		t.eq(state.backpack.used, state.backpack.capacity)
+	end,
+	["el último hueco de la mochila se llena al romper"] = function(t)
+		local state = setup()
+		state.backpack.used = state.backpack.capacity - 1
+		local block = blockAt(1)
+		local result = breakBlock(state, block, 100)
+		PitService.clear(SLOT)
+		t.eq(result, "Broken")
+		t.eq(state.backpack.used, state.backpack.capacity)
 	end,
 	["romper en la capa 6 precarga hasta la 11"] = function(t)
 		local state = setup()
