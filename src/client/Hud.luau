@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -22,6 +23,9 @@ local NOTICES: { [string]: string } = {
 	Sold = "Vendiste por $%d",
 	NoSlot = "Todos los pozos están ocupados, prueba en un momento",
 }
+
+-- Sonido de caja registradora al vender ("Money, Coins, Drop In Cash Register").
+local SELL_SOUND_ID = "rbxassetid://1319346243"
 
 local Hud = {}
 
@@ -168,7 +172,17 @@ function Hud.start()
 		end)
 	end
 
+	-- Sonido de venta: de interfaz (no en 3D), cargado desde el principio.
+	local sellSound = Instance.new("Sound")
+	sellSound.Name = "Venta"
+	sellSound.SoundId = SELL_SOUND_ID
+	sellSound.Volume = 0.7
+	sellSound.Parent = SoundService
+
 	Remotes.get("Notify").OnClientEvent:Connect(function(code: string, amount: number?)
+		if code == "Sold" and typeof(amount) == "number" and amount > 0 then
+			sellSound:Play()
+		end
 		local template = NOTICES[code]
 		if template then
 			showNotice(if amount then string.format(template, amount) else template)
