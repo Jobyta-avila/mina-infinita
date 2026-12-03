@@ -9,6 +9,7 @@ local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
 local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
+local PortalService = require(script.Parent.PortalService)
 
 -- "Ok": viajó. "Busy": ya había un viaje en curso. "NoSlot": todos los pozos están ocupados.
 export type TravelResult = "Ok" | "Busy" | "NoSlot"
@@ -78,6 +79,10 @@ local function intoPit(player: Player, state: PlayerState.State, pit: number, la
 	local ok, err = pcall(function()
 		PitService.build(slot, state.userId, pit, layer)
 		state.pit = pit
+		-- Quien ya llegó al fondo encuentra el portal abierto.
+		if PlayerState.deepestIn(state, pit) >= Config.Pit.Layers then
+			PortalService.openIn(state)
+		end
 		moveTo(player, PitLayout.standPosition(slot, layer))
 		PlayerState.publish(player, state)
 	end)

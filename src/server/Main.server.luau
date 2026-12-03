@@ -23,6 +23,7 @@ local MiningService = require(script.Parent.MiningService)
 local ShopService = require(script.Parent.ShopService)
 local Prompts = require(script.Parent.Prompts)
 local TravelService = require(script.Parent.TravelService)
+local PortalService = require(script.Parent.PortalService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
@@ -57,7 +58,12 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 		Notify:FireClient(player, "TierTooLow", if def then def.minTier else nil)
 	end
 	if (result == "Broken" or result == "BrokenNoOre") and layer == Config.Pit.Layers then
-		Notify:FireClient(player, "BottomReached")
+		local def = Config.Pits[state.pit]
+		if def and def.portalTo then
+			Notify:FireClient(player, "PortalFound", def.portalTo)
+		else
+			Notify:FireClient(player, "BottomReached")
+		end
 	end
 	-- Avisa al intentar picar con la mochila llena y también en el golpe que la llena.
 	local backpack = state.backpack
@@ -137,6 +143,36 @@ Prompts.setup({
 			Notify:FireClient(player, "NoSlot")
 		elseif result == "Ok" then
 			Notify:FireClient(player, "Teleported")
+		end
+	end,
+	Portal = function(player: Player, portal: BasePart)
+		local state = PlayerState.get(player)
+		if not state then
+			return
+		end
+		-- Doble toque o lag: el segundo toque no pasa mientras el viaje sigue en curso.
+		if state.travelling then
+			return
+		end
+		local result = PortalService.use(state, portal)
+		if result == "NotEnoughMoney" then
+			Notify:FireClient(player, "NotEnoughMoney")
+			return
+		elseif result == "Rejected" then
+			return
+		end
+		local to = portal:GetAttribute("PortalTo") :: number
+		local travel = TravelService.toPit(player, state, to, 1)
+		if travel == "NoSlot" then
+			Notify:FireClient(player, "NoSlot")
+		elseif travel == "Ok" then
+			Notify:FireClient(player, "Teleported")
+			if result == "Unlocked" then
+				Notify:FireClient(player, "PortalUnlocked", to)
+			end
+			if not Formulas.canExtract(state.tier, to) then
+				Notify:FireClient(player, "TierTooLow", Config.Pits[to].minTier)
+			end
 		end
 	end,
 	SellPoint = function(player: Player)

@@ -24,6 +24,8 @@ local NOTICES: { [string]: string } = {
 	TierTooLow = "Tu pico no puede extraer este mineral. Necesitas Tier %d",
 	Sold = "Vendiste por $%d",
 	PitLocked = "Ese pozo está bloqueado",
+	PortalFound = "Encontraste el portal a la %s",
+	PortalUnlocked = "¡Desbloqueaste la %s!",
 	NoSlot = "Todos los pozos están ocupados, prueba en un momento",
 }
 
@@ -197,7 +199,14 @@ function Hud.start()
 		end
 		local template = NOTICES[code]
 		if template then
-			showNotice(if amount then string.format(template, amount) else template)
+			if code == "PortalFound" or code == "PortalUnlocked" then
+				local def = if typeof(amount) == "number" then Config.Pits[amount] else nil
+				if def then
+					showNotice(string.format(template, def.name))
+				end
+			else
+				showNotice(if amount then string.format(template, amount) else template)
+			end
 		end
 	end)
 

@@ -7,9 +7,10 @@ local PROMPTS = {
 	MineEntrance = "Entrar a la mina",
 	SellPoint = "Vender",
 	UpgradeStand = "Mejoras", -- el menú se abre en el cliente
+	Portal = "Usar portal", -- el texto real viene del atributo ActionText
 }
 
-export type Handlers = { [string]: (player: Player) -> () }
+export type Handlers = { [string]: (player: Player, part: BasePart) -> () }
 
 local Prompts = {}
 
@@ -19,7 +20,8 @@ local function attach(part: Instance, tag: string, handlers: Handlers)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "Prompt"
-	prompt.ActionText = PROMPTS[tag]
+	local custom = part:GetAttribute("ActionText")
+	prompt.ActionText = if typeof(custom) == "string" then custom else PROMPTS[tag]
 	prompt.ObjectText = ""
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = 10
@@ -27,7 +29,9 @@ local function attach(part: Instance, tag: string, handlers: Handlers)
 	prompt.Parent = part
 	local handler = handlers[tag]
 	if handler then
-		prompt.Triggered:Connect(handler)
+		prompt.Triggered:Connect(function(player: Player)
+			handler(player, part)
+		end)
 	end
 end
 

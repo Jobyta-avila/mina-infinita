@@ -1,7 +1,9 @@
 --!strict
 -- Pozos individuales: un espacio físico por jugador, con solo las capas cercanas creadas.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -187,8 +189,77 @@ function PitService.clear(slot: number)
 	if blocks then
 		blocks:ClearAllChildren()
 	end
+	local portal = folder and folder:FindFirstChild("Portal")
+	if portal then
+		portal:Destroy()
+	end
 	generated[slot] = nil
 	current[slot] = nil
+end
+
+-- Portal del espacio (nil si no hay).
+function PitService.portal(slot: number): BasePart?
+	local root = workspace:FindFirstChild("Pits")
+	local folder = root and root:FindFirstChild("Slot_" .. slot)
+	local portal = folder and folder:FindFirstChild("Portal")
+	return if portal and portal:IsA("BasePart") then portal else nil
+end
+
+-- Crea el portal sobre la roca madre, tapado por la capa 30, si el pozo actual lleva a otro.
+function PitService.openPortal(slot: number, ownerUserId: number, actionText: string): BasePart?
+	local pit = current[slot]
+	local def = pit and Config.Pits[pit]
+	local portalTo = def and def.portalTo
+	if not portalTo or PitService.portal(slot) then
+		return nil
+	end
+	local origin = PitLayout.slotOrigin(slot)
+	local thickness = 0.4
+	local floorY = origin.Y - Pit.Layers * Pit.BlockSize
+	local portal = Instance.new("Part")
+	portal.Name = "Portal"
+	portal.Shape = Enum.PartType.Cylinder -- el eje es X: se gira para que quede plano
+	portal.Size = Vector3.new(thickness, 8, 8)
+	portal.CFrame = CFrame.new(origin.X, floorY + thickness / 2, origin.Z) * CFrame.Angles(0, 0, math.pi / 2)
+	portal.Anchored = true
+	portal.CanCollide = false
+	portal.CanQuery = false
+	portal.CanTouch = false
+	portal.Material = Enum.Material.Neon
+	portal.Color = Color3.fromRGB(150, 90, 255)
+	portal:SetAttribute("Owner", ownerUserId)
+	portal:SetAttribute("PortalTo", portalTo)
+	portal:SetAttribute("ActionText", actionText)
+	-- Si ya está el modelo de Blender, se pone como adorno encima del disco.
+	local models = ServerStorage:FindFirstChild("Modelos")
+	local template = models and models:FindFirstChild("Portal")
+	if template and (template:IsA("Model") or template:IsA("BasePart")) then
+		local clone = template:Clone()
+		local top = Vector3.new(origin.X, floorY + thickness, origin.Z)
+		if clone:IsA("Model") then
+			for _, d in clone:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanCollide = false
+					d.CanQuery = false
+					d.CanTouch = false
+				end
+			end
+			clone:PivotTo(CFrame.new(top))
+		else
+			local part = clone :: BasePart
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Position = top + Vector3.new(0, part.Size.Y / 2, 0)
+		end
+		clone.Parent = portal
+		portal.Transparency = 1
+	end
+	CollectionService:AddTag(portal, "Portal")
+	portal.Parent = slotFolder(slot)
+	return portal
 end
 
 -- Pozo armado ahora en el espacio (nil si no hay ninguno).

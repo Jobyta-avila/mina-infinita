@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Backpack = require(Shared.Backpack)
 local Formulas = require(Shared.Formulas)
+local Config = require(Shared.Config)
 local PitService = require(script.Parent.PitService)
+local PortalService = require(script.Parent.PortalService)
 local PlayerState = require(script.Parent.PlayerState)
 
 -- "BrokenNoOre": se rompió sin dar mineral porque el tier es bajo.
@@ -58,6 +60,10 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	-- Siempre, no solo al superar la profundidad: quien vuelve por la entrada también necesita capas nuevas.
 	if state.slot then
 		PitService.ensureLayers(state.slot, state.userId, layer)
+	end
+	-- Al romper el fondo de un pozo con salida, aparece el portal.
+	if layer == Config.Pit.Layers and state.pit and Config.Pits[state.pit].portalTo then
+		PortalService.openIn(state)
 	end
 	return if extracted then "Broken" else "BrokenNoOre"
 end
