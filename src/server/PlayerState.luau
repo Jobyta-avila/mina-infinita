@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Backpack = require(Shared.Backpack)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
+local PitMemory = require(script.Parent.PitMemory)
 
 export type State = {
 	userId: number,
@@ -21,6 +22,7 @@ export type State = {
 	lastHit: number,
 	lastTravel: number,
 	travelling: boolean, -- hay un viaje en curso (evita que dos se pisen)
+	memory: { [number]: PitMemory.Memory }, -- bloques rotos/dañados por pozo
 }
 
 local PlayerState = {}
@@ -45,6 +47,7 @@ function PlayerState.new(userId: number): State
 		lastHit = 0,
 		lastTravel = -math.huge,
 		travelling = false,
+		memory = {},
 	}
 end
 
