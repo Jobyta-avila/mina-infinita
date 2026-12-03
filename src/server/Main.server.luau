@@ -19,10 +19,42 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local PlayerState = require(script.Parent.PlayerState)
 local Kit = require(script.Parent.Kit)
 local PitService = require(script.Parent.PitService)
+local MiningService = require(script.Parent.MiningService)
+local Config = require(ReplicatedStorage.Shared.Config)
 
 for _, name in { "HitBlock", "Travel", "BuyUpgrade", "Notify" } do
 	Remotes.get(name)
 end
+
+local Notify = Remotes.get("Notify")
+
+-- Golpe pedido por el cliente: el servidor valida distancia, dueño y ritmo.
+Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: any)
+	local state = PlayerState.get(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not state or not root or not root:IsA("BasePart") then
+		return
+	end
+	if typeof(block) ~= "Instance" or not block:IsA("BasePart") then
+		return
+	end
+	if (block.Position - root.Position).Magnitude > Config.Reach then
+		return
+	end
+	local layer = block:GetAttribute("Layer")
+	local result = MiningService.applyHit(state, block, os.clock())
+	if result == "Rejected" then
+		return
+	end
+	PlayerState.publish(player, state)
+	if result == "BackpackFull" then
+		Notify:FireClient(player, "BackpackFull")
+	end
+	if (result == "Broken" or result == "BackpackFull") and layer == Config.Pit.Layers then
+		Notify:FireClient(player, "BottomReached")
+	end
+end)
 
 local function onCharacterAdded(player: Player, _character: Model)
 	Kit.give(player)

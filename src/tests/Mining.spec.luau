@@ -1,0 +1,87 @@
+local Server = game:GetService("ServerScriptService").Server
+local MiningService = require(Server.MiningService)
+local PitService = require(Server.PitService)
+local PlayerState = require(Server.PlayerState)
+
+local SLOT = 12
+local OWNER = 999
+
+local function setup()
+	PitService.build(SLOT, OWNER, 1)
+	local state = PlayerState.new(OWNER)
+	state.slot = SLOT
+	return state
+end
+
+local function blockAt(layer: number): BasePart
+	local folder = workspace.Pits["Slot_" .. SLOT].Blocks:FindFirstChild("Layer_" .. layer)
+	return folder:FindFirstChildWhichIsA("BasePart") :: BasePart
+end
+
+-- Golpea con tiempos válidos hasta que el resultado deje de ser "Hit".
+local function breakBlock(state, block, startTime: number): (string, number)
+	local now = startTime
+	local result = MiningService.applyHit(state, block, now)
+	while result == "Hit" do
+		now += 1
+		result = MiningService.applyHit(state, block, now)
+	end
+	return result, now
+end
+
+return {
+	["un golpe quita el poder del pico"] = function(t)
+		local state = setup()
+		local block = blockAt(1)
+		t.eq(MiningService.applyHit(state, block, 100), "Hit")
+		t.eq(block:GetAttribute("HP"), 8)
+		PitService.clear(SLOT)
+	end,
+	["golpear más rápido que la velocidad se rechaza"] = function(t)
+		local state = setup()
+		local block = blockAt(1)
+		MiningService.applyHit(state, block, 100)
+		t.eq(MiningService.applyHit(state, block, 100.1), "Rejected")
+		t.eq(block:GetAttribute("HP"), 8)
+		PitService.clear(SLOT)
+	end,
+	["romper un bloque lo guarda en la mochila"] = function(t)
+		local state = setup()
+		local block = blockAt(1)
+		local result = breakBlock(state, block, 100)
+		t.eq(result, "Broken")
+		t.eq(block.Parent, nil)
+		t.eq(state.backpack.counts.Roca, 1)
+		t.eq(state.deepestLayer, 1)
+		PitService.clear(SLOT)
+	end,
+	["bloque de otro jugador o algo que no es bloque se rechaza"] = function(t)
+		local state = setup()
+		local block = blockAt(1)
+		block:SetAttribute("Owner", 123)
+		t.eq(MiningService.applyHit(state, block, 100), "Rejected")
+		t.eq(block:GetAttribute("HP"), 10)
+		t.eq(MiningService.applyHit(state, Instance.new("Folder"), 200), "Rejected")
+		t.eq(MiningService.applyHit(state, nil :: any, 300), "Rejected")
+		PitService.clear(SLOT)
+	end,
+	["con la mochila llena se rompe pero no suma"] = function(t)
+		local state = setup()
+		state.backpack.used = state.backpack.capacity
+		local block = blockAt(1)
+		t.eq(MiningService.applyHit(state, block, 100), "Hit")
+		local result = breakBlock(state, block, 101)
+		t.eq(result, "BackpackFull")
+		t.eq(block.Parent, nil)
+		t.eq(state.backpack.used, state.backpack.capacity)
+		PitService.clear(SLOT)
+	end,
+	["romper en la capa 6 precarga hasta la 11"] = function(t)
+		local state = setup()
+		local block = blockAt(6)
+		breakBlock(state, block, 100)
+		t.eq(state.deepestLayer, 6)
+		t.truthy(workspace.Pits["Slot_" .. SLOT].Blocks:FindFirstChild("Layer_11") ~= nil)
+		PitService.clear(SLOT)
+	end,
+}
