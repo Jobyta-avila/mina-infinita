@@ -41,9 +41,10 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	local added = Backpack.add(state.backpack, oreId)
 	if layer > state.deepestLayer then
 		state.deepestLayer = layer
-		if state.slot then
-			PitService.ensureLayers(state.slot, state.userId, layer)
-		end
+	end
+	-- Siempre, no solo al superar la profundidad: quien vuelve por la entrada también necesita capas nuevas.
+	if state.slot then
+		PitService.ensureLayers(state.slot, state.userId, layer)
 	end
 	return if added then "Broken" else "BackpackFull"
 end

@@ -18,6 +18,7 @@ export type State = {
 	inPit: boolean,
 	lastHit: number,
 	lastTravel: number,
+	travelling: boolean, -- hay un viaje en curso (evita que dos se pisen)
 }
 
 local PlayerState = {}
@@ -39,6 +40,7 @@ function PlayerState.new(userId: number): State
 		inPit = false,
 		lastHit = 0,
 		lastTravel = -math.huge,
+		travelling = false,
 	}
 end
 

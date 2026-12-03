@@ -85,18 +85,19 @@ Remotes.get("Travel").OnServerEvent:Connect(function(player: Player, dest: any)
 		return
 	end
 	state.lastTravel = now
-	if dest == "Spawn" then
-		TravelService.toSpawn(player, state)
-	else
-		TravelService.toDeepest(player, state)
+	local result = if dest == "Spawn"
+		then TravelService.toSpawn(player, state)
+		else TravelService.toDeepest(player, state)
+	if result == "NoSlot" then
+		Notify:FireClient(player, "NoSlot")
 	end
 end)
 
 Prompts.setup({
 	MineEntrance = function(player: Player)
 		local state = PlayerState.get(player)
-		if state then
-			TravelService.enterMine(player, state)
+		if state and TravelService.enterMine(player, state) == "NoSlot" then
+			Notify:FireClient(player, "NoSlot")
 		end
 	end,
 	SellPoint = function(player: Player)
@@ -128,6 +129,7 @@ local function onPlayerAdded(player: Player)
 	local state = PlayerState.new(player.UserId)
 	state.slot = PitService.allocateSlot(player.UserId)
 	if state.slot == nil then
+		-- Se le asigna uno al entrar a la mina cuando otro jugador libere el suyo.
 		warn("No quedan espacios de pozo libres para " .. player.Name)
 	end
 	PlayerState.register(player, state)

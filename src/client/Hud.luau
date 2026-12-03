@@ -20,6 +20,7 @@ local NOTICES: { [string]: string } = {
 	NotEnoughMoney = "No tienes suficiente dinero",
 	MaxLevel = "Nivel máximo",
 	Sold = "Vendiste por $%d",
+	NoSlot = "Todos los pozos están ocupados, prueba en un momento",
 }
 
 local Hud = {}

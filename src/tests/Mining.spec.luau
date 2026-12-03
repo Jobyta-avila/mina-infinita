@@ -84,4 +84,13 @@ return {
 		t.truthy(workspace.Pits["Slot_" .. SLOT].Blocks:FindFirstChild("Layer_11") ~= nil)
 		PitService.clear(SLOT)
 	end,
+	["volver por la entrada sigue creando capas al bajar"] = function(t)
+		local state = setup()
+		state.deepestLayer = 10
+		breakBlock(state, blockAt(6), 100)
+		local created = workspace.Pits["Slot_" .. SLOT].Blocks:FindFirstChild("Layer_7") ~= nil
+		PitService.clear(SLOT)
+		t.eq(state.deepestLayer, 10)
+		t.truthy(created, "falta la capa 7")
+	end,
 }

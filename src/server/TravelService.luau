@@ -9,6 +9,9 @@ local PitLayout = require(Shared.PitLayout)
 local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
 
+-- "Ok": viajó. "Busy": ya había un viaje en curso. "NoSlot": todos los pozos están ocupados.
+export type TravelResult = "Ok" | "Busy" | "NoSlot"
+
 local TravelService = {}
 
 function TravelService.canTravel(state: PlayerState.State, now: number): boolean
@@ -17,6 +20,27 @@ end
 
 function TravelService.deepestStartLayer(state: PlayerState.State): number
 	return math.max(1, state.deepestLayer)
+end
+
+-- Quien entró al juego cuando no quedaban pozos recibe uno en cuanto se libere.
+function TravelService.ensureSlot(state: PlayerState.State): boolean
+	if state.slot == nil then
+		state.slot = PitService.allocateSlot(state.userId)
+	end
+	return state.slot ~= nil
+end
+
+-- Un viaje a la vez por jugador: mientras uno espera a que cargue la zona, otro no puede rehacer el pozo.
+function TravelService.tryBegin(state: PlayerState.State): boolean
+	if state.travelling then
+		return false
+	end
+	state.travelling = true
+	return true
+end
+
+function TravelService.finish(state: PlayerState.State)
+	state.travelling = false
 end
 
 local function moveTo(player: Player, position: Vector3)
@@ -37,23 +61,33 @@ local function spawnPosition(): Vector3
 	return Vector3.new(0, 10, 0)
 end
 
-local function intoPit(player: Player, state: PlayerState.State, layer: number)
-	local slot = state.slot
-	if not slot then
-		return
+local function intoPit(player: Player, state: PlayerState.State, layer: number): TravelResult
+	if not TravelService.ensureSlot(state) then
+		return "NoSlot"
 	end
-	PitService.build(slot, state.userId, layer)
-	state.inPit = true
-	moveTo(player, PitLayout.standPosition(slot, layer))
-	PlayerState.publish(player, state)
+	if not TravelService.tryBegin(state) then
+		return "Busy"
+	end
+	local slot = state.slot :: number
+	local ok, err = pcall(function()
+		PitService.build(slot, state.userId, layer)
+		state.inPit = true
+		moveTo(player, PitLayout.standPosition(slot, layer))
+		PlayerState.publish(player, state)
+	end)
+	TravelService.finish(state) -- siempre, aunque falle, para no bloquear los viajes
+	if not ok then
+		warn("Fallo al entrar al pozo: " .. tostring(err))
+	end
+	return "Ok"
 end
 
-function TravelService.enterMine(player: Player, state: PlayerState.State)
-	intoPit(player, state, 1)
+function TravelService.enterMine(player: Player, state: PlayerState.State): TravelResult
+	return intoPit(player, state, 1)
 end
 
-function TravelService.toDeepest(player: Player, state: PlayerState.State)
-	intoPit(player, state, TravelService.deepestStartLayer(state))
+function TravelService.toDeepest(player: Player, state: PlayerState.State): TravelResult
+	return intoPit(player, state, TravelService.deepestStartLayer(state))
 end
 
 -- Sale del pozo sin mover al jugador (por ejemplo, al morir): el pozo se borra.
@@ -65,9 +99,19 @@ function TravelService.leavePit(player: Player, state: PlayerState.State)
 	PlayerState.publish(player, state)
 end
 
-function TravelService.toSpawn(player: Player, state: PlayerState.State)
-	TravelService.leavePit(player, state)
-	moveTo(player, spawnPosition())
+function TravelService.toSpawn(player: Player, state: PlayerState.State): TravelResult
+	if not TravelService.tryBegin(state) then
+		return "Busy"
+	end
+	local ok, err = pcall(function()
+		TravelService.leavePit(player, state)
+		moveTo(player, spawnPosition())
+	end)
+	TravelService.finish(state)
+	if not ok then
+		warn("Fallo al volver al spawn: " .. tostring(err))
+	end
+	return "Ok"
 end
 
 return TravelService

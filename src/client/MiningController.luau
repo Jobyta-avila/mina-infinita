@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local MiningInput = require(Shared.MiningInput)
 local Remotes = require(Shared.Remotes)
 
 local player = Players.LocalPlayer
@@ -22,8 +23,7 @@ for _, ore in Config.Ores do
 	maxHpByOre[ore.id] = ore.hp
 end
 
-local holding = false
-local pointer: Vector2? = nil -- última posición del toque (nil = usar el ratón)
+local press = MiningInput.new()
 local lastSent = 0
 local target: BasePart? = nil
 
@@ -58,6 +58,7 @@ local function aimTarget(): BasePart?
 	end
 	-- El toque viene en coordenadas de pantalla (sin la barra de Roblox); el ratón, en coordenadas del viewport.
 	local ray
+	local pointer = press.pointer
 	if pointer then
 		ray = camera:ScreenPointToRay(pointer.X, pointer.Y)
 	else
@@ -90,31 +91,15 @@ local function updateVisuals()
 	end
 end
 
-local function isPress(input: InputObject): boolean
-	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
-end
-
 function MiningController.start()
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not isPress(input) then
-			return
-		end
-		holding = true
-		if input.UserInputType == Enum.UserInputType.Touch then
-			pointer = Vector2.new(input.Position.X, input.Position.Y)
-		else
-			pointer = nil
-		end
+		MiningInput.began(press, input, processed)
 	end)
 	UserInputService.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch and holding then
-			pointer = Vector2.new(input.Position.X, input.Position.Y)
-		end
+		MiningInput.changed(press, input)
 	end)
 	UserInputService.InputEnded:Connect(function(input)
-		if isPress(input) then
-			holding = false
-		end
+		MiningInput.ended(press, input)
 	end)
 
 	RunService.RenderStepped:Connect(function()
@@ -125,7 +110,7 @@ function MiningController.start()
 		end
 		target = aimTarget()
 		updateVisuals()
-		if holding and target then
+		if press.holding and target then
 			local speed = player:GetAttribute("Stat_Speed")
 			local interval = 1 / (if typeof(speed) == "number" and speed > 0 then speed else 1)
 			local now = os.clock()

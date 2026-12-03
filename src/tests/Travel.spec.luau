@@ -1,5 +1,6 @@
 local Server = game:GetService("ServerScriptService").Server
 local TravelService = require(Server.TravelService)
+local PitService = require(Server.PitService)
 local PlayerState = require(Server.PlayerState)
 
 return {
@@ -21,5 +22,44 @@ return {
 		local s = PlayerState.new(1)
 		s.deepestLayer = 17
 		t.eq(TravelService.deepestStartLayer(s), 17)
+	end,
+	["quien entró sin pozo libre recibe uno al viajar"] = function(t)
+		local s = PlayerState.new(4242)
+		local ok = TravelService.ensureSlot(s)
+		local slot = s.slot
+		if slot then
+			PitService.freeSlot(slot)
+		end
+		t.eq(ok, true)
+		t.truthy(slot ~= nil, "no se asignó pozo")
+	end,
+	["con todos los pozos ocupados no se puede entrar"] = function(t)
+		local taken = {}
+		while true do
+			local slot = PitService.allocateSlot(5000 + #taken)
+			if slot == nil then
+				break
+			end
+			table.insert(taken, slot)
+		end
+		local s = PlayerState.new(4243)
+		-- pcall: los espacios se liberan aunque falle, si no el jugador real se queda sin pozo.
+		local called, ok = pcall(TravelService.ensureSlot, s)
+		for _, slot in taken do
+			PitService.freeSlot(slot)
+		end
+		if s.slot then
+			PitService.freeSlot(s.slot)
+		end
+		t.truthy(called, tostring(ok))
+		t.eq(ok, false)
+		t.eq(s.slot, nil)
+	end,
+	["no empieza un viaje mientras otro sigue en curso"] = function(t)
+		local s = PlayerState.new(1)
+		t.eq(TravelService.tryBegin(s), true)
+		t.eq(TravelService.tryBegin(s), false)
+		TravelService.finish(s)
+		t.eq(TravelService.tryBegin(s), true)
 	end,
 }

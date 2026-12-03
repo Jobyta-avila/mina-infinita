@@ -137,7 +137,8 @@ function PitService.build(slot: number, ownerUserId: number, fromLayer: number)
 	generated[slot] = { lo = from, hi = to }
 end
 
--- Crea las capas que falten hasta uptoLayer + PreloadLayers. Nunca repite una capa.
+-- Crea las capas que falten hasta uptoLayer + PreloadLayers (nunca repite una capa)
+-- y borra las que quedan más de PreloadLayers por encima, para no acumular bloques.
 function PitService.ensureLayers(slot: number, ownerUserId: number, uptoLayer: number)
 	local range = generated[slot]
 	if not range then
@@ -147,6 +148,17 @@ function PitService.ensureLayers(slot: number, ownerUserId: number, uptoLayer: n
 	if target > range.hi then
 		createLayers(slot, ownerUserId, range.hi + 1, target)
 		range.hi = target
+	end
+	local keepFrom = uptoLayer - Pit.PreloadLayers
+	if keepFrom > range.lo then
+		local blocks = blocksFolder(slot)
+		for layer = range.lo, keepFrom - 1 do
+			local folder = blocks:FindFirstChild("Layer_" .. layer)
+			if folder then
+				folder:Destroy()
+			end
+		end
+		range.lo = keepFrom
 	end
 end
 
