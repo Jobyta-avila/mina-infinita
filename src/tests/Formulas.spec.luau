@@ -15,13 +15,40 @@ return {
 		t.near(F.statValue("Value", 4), 1.4, 1e-9)
 		t.eq(F.statValue("Capacity", 2), 30)
 	end,
-	["mineral de cada capa"] = function(t)
-		t.eq(F.oreForLayer(1).id, "Roca")
-		t.eq(F.oreForLayer(10).id, "Roca")
-		t.eq(F.oreForLayer(11).id, "Cobre")
-		t.eq(F.oreForLayer(30).id, "Hierro")
-		t.eq(F.oreForLayer(0), nil)
-		t.eq(F.oreForLayer(31), nil)
+	["mineral de cada capa por pozo"] = function(t)
+		t.eq(F.oreForLayer(1, 1).id, "Roca"); t.eq(F.oreForLayer(1, 30).id, "Hierro")
+		t.eq(F.oreForLayer(2, 1).id, "Cuarzo"); t.eq(F.oreForLayer(2, 11).id, "Amatista")
+		t.eq(F.oreForLayer(2, 30).id, "Esmeralda"); t.eq(F.oreForLayer(2, 31), nil)
+		t.eq(F.oreForLayer(1, 0), nil); t.eq(F.oreForLayer(3, 1), nil); t.eq(F.oreForLayer(9, 1), nil)
+	end,
+	["valor de venta con minerales de varios pozos"] = function(t)
+		t.eq(F.sellValue({ Cuarzo = 1, Hierro = 1 }, 1), 300)
+		t.eq(F.sellValue({ Esmeralda = 2 }, 1.5), 5100)
+	end,
+	["mineral por id"] = function(t)
+		t.eq(F.oreById("Amatista").hp, 2000); t.eq(F.oreById("Roca").reward, 2); t.eq(F.oreById("Nada"), nil)
+	end,
+	["pozos disponibles"] = function(t)
+		t.eq(F.pitAvailable(1), true); t.eq(F.pitAvailable(2), true); t.eq(F.pitAvailable(3), false)
+		t.eq(F.pitAvailable(0), false); t.eq(F.pitAvailable(1.5), false); t.eq(F.pitAvailable("2"), false)
+		t.eq(F.pitAvailable(nil), false); t.eq(F.pitAvailable(0 / 0), false)
+	end,
+	["tier del pico y pozo"] = function(t)
+		t.eq(F.canExtract(1, 1), true); t.eq(F.canExtract(1, 2), false); t.eq(F.canExtract(2, 2), true)
+		t.eq(F.slowdown(1, 2), 2); t.eq(F.slowdown(2, 2), 1); t.eq(F.slowdown(1, 1), 1)
+		t.eq(F.tierPowerMult(1), 1); t.eq(F.tierPowerMult(2), 2)
+	end,
+	["el cliente nunca pica más rápido que lo que acepta el servidor"] = function(t)
+		for _, speed in { 2, 3.4, 10 } do
+			for _, case in { { 1, 1 }, { 1, 2 }, { 2, 2 } } do
+				local slow = F.slowdown(case[1], case[2])
+				t.truthy(slow / speed >= F.minHitInterval(speed) * slow, "velocidad " .. speed)
+			end
+		end
+	end,
+	["dinero con separador de miles"] = function(t)
+		t.eq(F.formatMoney(0), "$0"); t.eq(F.formatMoney(999), "$999")
+		t.eq(F.formatMoney(2500), "$2,500"); t.eq(F.formatMoney(1234567), "$1,234,567")
 	end,
 	["valor de venta redondeado hacia abajo"] = function(t)
 		t.eq(F.sellValue({ Roca = 3, Cobre = 1 }, 1), 18)

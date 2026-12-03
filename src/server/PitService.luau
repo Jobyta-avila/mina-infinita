@@ -80,7 +80,7 @@ local function blocksFolder(slot: number): Instance
 end
 
 local function createLayer(slot: number, ownerUserId: number, layer: number, parent: Instance)
-	local ore = Formulas.oreForLayer(layer)
+	local ore = Formulas.oreForLayer(1, layer)
 	if not ore then
 		return
 	end
@@ -94,7 +94,7 @@ local function createLayer(slot: number, ownerUserId: number, layer: number, par
 			block.Size = Vector3.one * Pit.BlockSize
 			block.Position = PitLayout.blockPosition(slot, layer, x, z)
 			block.Color = ore.color
-			block.Material = Enum.Material.Rock
+			block.Material = ore.material or Enum.Material.Rock
 			block:SetAttribute("Ore", ore.id)
 			block:SetAttribute("HP", ore.hp)
 			block:SetAttribute("Layer", layer)

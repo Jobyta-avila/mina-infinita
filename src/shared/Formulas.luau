@@ -22,10 +22,26 @@ function Formulas.statValue(stat: string, level: number): number
 end
 
 -- Mineral que corresponde a una capa, o nil si la capa está fuera del pozo.
-function Formulas.oreForLayer(layer: number): Config.Ore?
-	for _, ore in Config.Ores do
+function Formulas.oreForLayer(pit: number, layer: number): Config.Ore?
+	local def = Config.Pits[pit]
+	if not def then
+		return nil
+	end
+	for _, ore in def.ores do
 		if layer >= ore.firstLayer and layer <= ore.lastLayer then
 			return ore
+		end
+	end
+	return nil
+end
+
+-- Mineral por id (los ids son únicos entre pozos).
+function Formulas.oreById(id: string): Config.Ore?
+	for _, pit in Config.Pits do
+		for _, ore in pit.ores do
+			if ore.id == id then
+				return ore
+			end
 		end
 	end
 	return nil
@@ -34,10 +50,47 @@ end
 -- Dinero que se cobra por una mochila: suma de unidades × recompensa, por el multiplicador, hacia abajo.
 function Formulas.sellValue(counts: { [string]: number }, valueMult: number): number
 	local total = 0
-	for _, ore in Config.Ores do
-		total += (counts[ore.id] or 0) * ore.reward
+	for _, pit in Config.Pits do
+		for _, ore in pit.ores do
+			total += (counts[ore.id] or 0) * ore.reward
+		end
 	end
 	return math.floor(total * valueMult)
+end
+
+-- ¿Es un número de pozo válido (entero, existe y tiene minerales)? Acepta cualquier valor.
+function Formulas.pitAvailable(pit: any): boolean
+	if type(pit) ~= "number" or pit % 1 ~= 0 then -- también rechaza NaN e infinito
+		return false
+	end
+	local def = Config.Pits[pit]
+	return def ~= nil and #def.ores > 0
+end
+
+-- ¿El tier del pico alcanza para extraer en ese pozo?
+function Formulas.canExtract(tier: number, pit: number): boolean
+	local def = Config.Pits[pit]
+	return def ~= nil and tier >= def.minTier
+end
+
+-- Factor de lentitud al picar: 1, o LowTierSlowdown si el tier no alcanza.
+function Formulas.slowdown(tier: number, pit: number): number
+	return if Formulas.canExtract(tier, pit) then 1 else Config.LowTierSlowdown
+end
+
+function Formulas.tierPowerMult(tier: number): number
+	local def = Config.Tiers[tier]
+	return if def then def.powerMult else 1
+end
+
+-- Dinero con separador de miles: 2500 -> "$2,500".
+function Formulas.formatMoney(amount: number): string
+	local digits = tostring(math.floor(amount))
+	local formatted = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	if formatted:sub(1, 1) == "," then
+		formatted = formatted:sub(2)
+	end
+	return "$" .. formatted
 end
 
 -- Tiempo mínimo que el servidor exige entre dos golpes, con margen para el lag.

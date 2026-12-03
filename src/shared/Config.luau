@@ -9,6 +9,18 @@ export type Ore = {
 	firstLayer: number,
 	lastLayer: number,
 	color: Color3,
+	material: Enum.Material?, -- si falta, Rock
+}
+
+export type PitDef = {
+	id: number,
+	name: string,
+	ores: { Ore },
+	minTier: number,
+	portalPrice: number,
+	portalTo: number?,
+	wallColor: Color3,
+	wallMaterial: Enum.Material,
 }
 
 export type UpgradeDef = {
@@ -19,12 +31,52 @@ export type UpgradeDef = {
 
 local Config = {}
 
--- Minerales del Pozo 1 (vida y recompensa vienen del GDD).
-Config.Ores = {
-	{ id = "Roca", name = "Roca", hp = 10, reward = 2, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(120, 120, 120) },
-	{ id = "Cobre", name = "Cobre", hp = 50, reward = 12, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(184, 115, 51) },
-	{ id = "Hierro", name = "Hierro", hp = 300, reward = 80, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(165, 156, 148) },
-} :: { Ore }
+-- Pozos. Los ids de mineral son únicos entre pozos. El Pozo 3 no tiene minerales (próximamente).
+Config.Pits = {
+	{
+		id = 1,
+		name = "Mina Superficial",
+		ores = {
+			{ id = "Roca", name = "Roca", hp = 10, reward = 2, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(120, 120, 120) },
+			{ id = "Cobre", name = "Cobre", hp = 50, reward = 12, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(184, 115, 51) },
+			{ id = "Hierro", name = "Hierro", hp = 300, reward = 80, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(165, 156, 148) },
+		},
+		minTier = 1,
+		portalPrice = 0,
+		portalTo = 2,
+		wallColor = Color3.fromRGB(60, 50, 45),
+		wallMaterial = Enum.Material.Basalt,
+	},
+	{
+		id = 2,
+		name = "Caverna Cristalina",
+		ores = {
+			{ id = "Cuarzo", name = "Cuarzo", hp = 800, reward = 220, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(240, 215, 225), material = Enum.Material.Glass },
+			{ id = "Amatista", name = "Amatista", hp = 2000, reward = 600, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(150, 80, 200), material = Enum.Material.Glass },
+			{ id = "Esmeralda", name = "Esmeralda", hp = 5000, reward = 1700, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(40, 190, 110), material = Enum.Material.Glass },
+		},
+		minTier = 2,
+		portalPrice = 2500,
+		wallColor = Color3.fromRGB(70, 60, 105),
+		wallMaterial = Enum.Material.Slate,
+	},
+	{
+		id = 3,
+		name = "Núcleo Volcánico",
+		ores = {},
+		minTier = 3,
+		portalPrice = 0,
+		wallColor = Color3.fromRGB(95, 30, 25),
+		wallMaterial = Enum.Material.Basalt,
+	},
+} :: { PitDef }
+
+-- Tiers de pico: el índice es el tier.
+Config.Tiers = {
+	{ name = "Pico básico", price = 0, powerMult = 1 },
+	{ name = "Pico de hierro", price = 4000, powerMult = 2 },
+} :: { { name: string, price: number, powerMult: number } }
+Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 
 Config.Pit = {
 	Layers = 30,

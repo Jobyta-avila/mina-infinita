@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Formulas = require(Shared.Formulas)
 local MiningInput = require(Shared.MiningInput)
 local Remotes = require(Shared.Remotes)
 
@@ -20,9 +21,9 @@ local MiningController = {}
 
 local MAX_RAY = 100
 
-local maxHpByOre: { [string]: number } = {}
-for _, ore in Config.Ores do
-	maxHpByOre[ore.id] = ore.hp
+local function maxHpOf(oreId: string): number?
+	local ore = Formulas.oreById(oreId)
+	return if ore then ore.hp else nil
 end
 
 local press = MiningInput.new()
@@ -92,7 +93,7 @@ local function updateVisuals()
 		billboard.Parent = player:FindFirstChildOfClass("PlayerGui")
 		local oreId = target:GetAttribute("Ore") :: string
 		local hp = target:GetAttribute("HP") :: number
-		label.Text = string.format("%s · %d/%d", oreId, hp, maxHpByOre[oreId] or hp)
+		label.Text = string.format("%s · %d/%d", oreId, hp, maxHpOf(oreId) or hp)
 	else
 		highlight.Parent = nil
 		billboard.Parent = nil

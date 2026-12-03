@@ -233,7 +233,7 @@ function Hud.start()
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if root and root:IsA("BasePart") then
 				local layer = math.clamp(PitLayout.layerAtY(root.Position.Y - 3.5), 1, Config.Pit.Layers)
-				local ore = Formulas.oreForLayer(layer)
+				local ore = Formulas.oreForLayer(1, layer)
 				layerLabel.Text = string.format("Capa %d · %s", layer, if ore then ore.name else "")
 			end
 		else
