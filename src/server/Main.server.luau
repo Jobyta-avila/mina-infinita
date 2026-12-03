@@ -18,6 +18,7 @@ end
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local PlayerState = require(script.Parent.PlayerState)
 local Kit = require(script.Parent.Kit)
+local PitService = require(script.Parent.PitService)
 
 for _, name in { "HitBlock", "Travel", "BuyUpgrade", "Notify" } do
 	Remotes.get(name)
@@ -29,6 +30,10 @@ end
 
 local function onPlayerAdded(player: Player)
 	local state = PlayerState.new(player.UserId)
+	state.slot = PitService.allocateSlot(player.UserId)
+	if state.slot == nil then
+		warn("No quedan espacios de pozo libres para " .. player.Name)
+	end
 	PlayerState.register(player, state)
 	PlayerState.publish(player, state)
 
@@ -41,6 +46,10 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
+	local state = PlayerState.get(player)
+	if state and state.slot then
+		PitService.freeSlot(state.slot)
+	end
 	PlayerState.remove(player)
 end
 
