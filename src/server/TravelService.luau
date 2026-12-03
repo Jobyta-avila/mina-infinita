@@ -18,8 +18,8 @@ function TravelService.canTravel(state: PlayerState.State, now: number): boolean
 	return now - state.lastTravel >= Config.TeleportCooldown
 end
 
-function TravelService.deepestStartLayer(state: PlayerState.State): number
-	return math.max(1, state.deepestLayer)
+function TravelService.deepestStartLayer(state: PlayerState.State, pit: number): number
+	return math.max(1, PlayerState.deepestIn(state, pit))
 end
 
 -- Quien entró al juego cuando no quedaban pozos recibe uno en cuanto se libere.
@@ -70,8 +70,8 @@ local function intoPit(player: Player, state: PlayerState.State, layer: number):
 	end
 	local slot = state.slot :: number
 	local ok, err = pcall(function()
-		PitService.build(slot, state.userId, layer)
-		state.inPit = true
+		PitService.build(slot, state.userId, 1, layer)
+		state.pit = 1
 		moveTo(player, PitLayout.standPosition(slot, layer))
 		PlayerState.publish(player, state)
 	end)
@@ -87,7 +87,7 @@ function TravelService.enterMine(player: Player, state: PlayerState.State): Trav
 end
 
 function TravelService.toDeepest(player: Player, state: PlayerState.State): TravelResult
-	return intoPit(player, state, TravelService.deepestStartLayer(state))
+	return intoPit(player, state, TravelService.deepestStartLayer(state, 1))
 end
 
 -- Sale del pozo sin mover al jugador (por ejemplo, al morir): el pozo se borra.
@@ -95,7 +95,7 @@ function TravelService.leavePit(player: Player, state: PlayerState.State)
 	if state.slot then
 		PitService.clear(state.slot)
 	end
-	state.inPit = false
+	state.pit = nil
 	PlayerState.publish(player, state)
 end
 

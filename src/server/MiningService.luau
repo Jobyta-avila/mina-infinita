@@ -21,6 +21,10 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	if block:GetAttribute("Owner") ~= state.userId then
 		return "Rejected"
 	end
+	local pit = block:GetAttribute("Pit")
+	if typeof(pit) ~= "number" or pit ~= state.pit then
+		return "Rejected"
+	end
 	local hp = block:GetAttribute("HP")
 	local oreId = block:GetAttribute("Ore")
 	local layer = block:GetAttribute("Layer")
@@ -36,7 +40,7 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 		return "BackpackFull"
 	end
 
-	local remaining = hp - PlayerState.stat(state, "Power")
+	local remaining = hp - PlayerState.power(state)
 	if remaining > 0 then
 		block:SetAttribute("HP", remaining)
 		return "Hit"
@@ -44,8 +48,8 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 
 	block:Destroy()
 	Backpack.add(state.backpack, oreId)
-	if layer > state.deepestLayer then
-		state.deepestLayer = layer
+	if layer > PlayerState.deepestIn(state, pit) then
+		state.deepest[pit] = layer
 	end
 	-- Siempre, no solo al superar la profundidad: quien vuelve por la entrada también necesita capas nuevas.
 	if state.slot then

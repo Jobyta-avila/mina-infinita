@@ -6,10 +6,11 @@ local PlayerState = require(Server.PlayerState)
 local SLOT = 12
 local OWNER = 999
 
-local function setup()
-	PitService.build(SLOT, OWNER, 1)
+local function setup(pit: number?)
+	PitService.build(SLOT, OWNER, pit or 1, 1)
 	local state = PlayerState.new(OWNER)
 	state.slot = SLOT
+	state.pit = pit or 1
 	return state
 end
 
@@ -52,7 +53,7 @@ return {
 		t.eq(result, "Broken")
 		t.eq(block.Parent, nil)
 		t.eq(state.backpack.counts.Roca, 1)
-		t.eq(state.deepestLayer, 1)
+		t.eq(PlayerState.deepestIn(state, 1), 1)
 		PitService.clear(SLOT)
 	end,
 	["bloque de otro jugador o algo que no es bloque se rechaza"] = function(t)
@@ -92,17 +93,30 @@ return {
 		local state = setup()
 		local block = blockAt(6)
 		breakBlock(state, block, 100)
-		t.eq(state.deepestLayer, 6)
+		t.eq(PlayerState.deepestIn(state, 1), 6)
 		t.truthy(workspace.Pits["Slot_" .. SLOT].Blocks:FindFirstChild("Layer_11") ~= nil)
 		PitService.clear(SLOT)
 	end,
 	["volver por la entrada sigue creando capas al bajar"] = function(t)
 		local state = setup()
-		state.deepestLayer = 10
+		state.deepest[1] = 10
 		breakBlock(state, blockAt(6), 100)
 		local created = workspace.Pits["Slot_" .. SLOT].Blocks:FindFirstChild("Layer_7") ~= nil
 		PitService.clear(SLOT)
-		t.eq(state.deepestLayer, 10)
+		t.eq(PlayerState.deepestIn(state, 1), 10)
 		t.truthy(created, "falta la capa 7")
+	end,
+	["la capa más honda se cuenta por pozo"] = function(t)
+		local state = setup(2); state.tier = 2
+		local block = blockAt(1); block:SetAttribute("HP", 1)
+		local result = MiningService.applyHit(state, block, 100)
+		PitService.clear(SLOT)
+		t.eq(result, "Broken"); t.eq(PlayerState.deepestIn(state, 2), 1); t.eq(PlayerState.deepestIn(state, 1), 0)
+	end,
+	["un bloque de otro pozo se rechaza"] = function(t)
+		local state = setup(1); blockAt(1):SetAttribute("Pit", 2)
+		local result = MiningService.applyHit(state, blockAt(1), 100)
+		PitService.clear(SLOT)
+		t.eq(result, "Rejected")
 	end,
 }

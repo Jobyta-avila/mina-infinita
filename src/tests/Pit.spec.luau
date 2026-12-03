@@ -1,4 +1,5 @@
 local PitService = require(game:GetService("ServerScriptService").Server.PitService)
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local SLOT = 12
 local PER_LAYER = 6 * 6
@@ -6,13 +7,13 @@ local PER_LAYER = 6 * 6
 return {
 	["construir crea las capas cercanas"] = function(t)
 		PitService.clear(SLOT)
-		PitService.build(SLOT, 1, 1)
+		PitService.build(SLOT, 1, 1, 1)
 		t.eq(PitService.blockCount(SLOT), PER_LAYER * 6)
 		PitService.clear(SLOT)
 	end,
 	["ensureLayers no repite capas y precarga"] = function(t)
 		PitService.clear(SLOT)
-		PitService.build(SLOT, 1, 1)
+		PitService.build(SLOT, 1, 1, 1)
 		PitService.ensureLayers(SLOT, 1, 1)
 		t.eq(PitService.blockCount(SLOT), PER_LAYER * 6)
 		PitService.ensureLayers(SLOT, 1, 3)
@@ -21,7 +22,7 @@ return {
 	end,
 	["al bajar se borran las capas que quedan muy arriba"] = function(t)
 		PitService.clear(SLOT)
-		PitService.build(SLOT, 1, 1)
+		PitService.build(SLOT, 1, 1, 1)
 		PitService.ensureLayers(SLOT, 1, 10)
 		local blocks = workspace.Pits["Slot_" .. SLOT].Blocks
 		local count = PitService.blockCount(SLOT)
@@ -36,14 +37,14 @@ return {
 	end,
 	["construir cerca del fondo no pasa de la capa 30"] = function(t)
 		PitService.clear(SLOT)
-		PitService.build(SLOT, 1, 28)
+		PitService.build(SLOT, 1, 1, 28)
 		t.eq(PitService.blockCount(SLOT), PER_LAYER * 3)
 		PitService.clear(SLOT)
 		t.eq(PitService.blockCount(SLOT), 0)
 	end,
 	["los bloques llevan sus atributos"] = function(t)
 		PitService.clear(SLOT)
-		PitService.build(SLOT, 77, 1)
+		PitService.build(SLOT, 77, 1, 1)
 		local block = workspace.Pits["Slot_" .. SLOT].Blocks:FindFirstChildWhichIsA("BasePart", true) :: BasePart
 		t.eq(block:GetAttribute("Owner"), 77)
 		t.eq(block:GetAttribute("Slot"), SLOT)
@@ -76,9 +77,21 @@ return {
 	["liberar un espacio borra sus bloques"] = function(t)
 		local slot = PitService.allocateSlot(555)
 		t.truthy(slot ~= nil)
-		PitService.build(slot :: number, 555, 1)
+		PitService.build(slot :: number, 555, 1, 1)
 		t.truthy(PitService.blockCount(slot :: number) > 0)
 		PitService.freeSlot(slot :: number)
 		t.eq(PitService.blockCount(slot :: number), 0)
+	end,
+	["el Pozo 2 se arma con sus minerales y paredes"] = function(t)
+		PitService.build(SLOT, 1, 2, 1)
+		local slotFolder = workspace.Pits["Slot_" .. SLOT]
+		local block = slotFolder.Blocks.Layer_1:FindFirstChildWhichIsA("BasePart")
+		local ore, pitAttr, wall, current = block:GetAttribute("Ore"), block:GetAttribute("Pit"), slotFolder.Structure.ParedNorte.Color, PitService.currentPit(SLOT)
+		PitService.build(SLOT, 1, 1, 1)
+		local wallBack = slotFolder.Structure.ParedNorte.Color
+		PitService.clear(SLOT)
+		t.eq(ore, "Cuarzo"); t.eq(pitAttr, 2); t.eq(current, 2)
+		t.eq(wall, Config.Pits[2].wallColor); t.eq(wallBack, Config.Pits[1].wallColor)
+		t.eq(PitService.currentPit(SLOT), nil)
 	end,
 }

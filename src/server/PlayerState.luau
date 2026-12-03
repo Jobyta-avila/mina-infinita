@@ -13,9 +13,11 @@ export type State = {
 	money: number,
 	levels: { [string]: number },
 	backpack: Backpack.Backpack,
-	deepestLayer: number,
+	pit: number?, -- pozo en el que está (nil = en el spawn)
+	unlockedPit: number,
+	tier: number,
+	deepest: { [number]: number }, -- capa más honda por pozo
 	slot: number?,
-	inPit: boolean,
 	lastHit: number,
 	lastTravel: number,
 	travelling: boolean, -- hay un viaje en curso (evita que dos se pisen)
@@ -35,9 +37,11 @@ function PlayerState.new(userId: number): State
 		money = 0,
 		levels = levels,
 		backpack = Backpack.new(Formulas.statValue("Capacity", 0)),
-		deepestLayer = 0,
+		pit = nil,
+		unlockedPit = 1,
+		tier = 1,
+		deepest = {},
 		slot = nil,
-		inPit = false,
 		lastHit = 0,
 		lastTravel = -math.huge,
 		travelling = false,
@@ -46,6 +50,16 @@ end
 
 function PlayerState.stat(state: State, name: string): number
 	return Formulas.statValue(name, state.levels[name] or 0)
+end
+
+-- Capa más honda a la que llegó en un pozo (0 si nunca picó ahí).
+function PlayerState.deepestIn(state: State, pit: number): number
+	return state.deepest[pit] or 0
+end
+
+-- Poder efectivo: el de las mejoras por el multiplicador del pico.
+function PlayerState.power(state: State): number
+	return PlayerState.stat(state, "Power") * Formulas.tierPowerMult(state.tier)
 end
 
 -- Ajusta la capacidad de la mochila a su nivel actual, sin tocar lo que lleva.
@@ -70,11 +84,17 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("Money", state.money)
 	player:SetAttribute("BackpackUsed", state.backpack.used)
 	player:SetAttribute("BackpackCapacity", state.backpack.capacity)
-	player:SetAttribute("DeepestLayer", state.deepestLayer)
-	player:SetAttribute("InPit", state.inPit)
+	player:SetAttribute("Pit", state.pit or 0)
+	player:SetAttribute("InPit", state.pit ~= nil)
+	player:SetAttribute("UnlockedPit", state.unlockedPit)
+	player:SetAttribute("Tier", state.tier)
+	for index in Config.Pits do
+		player:SetAttribute("Deepest_" .. index, PlayerState.deepestIn(state, index))
+	end
 	for stat, level in state.levels do
 		player:SetAttribute("Level_" .. stat, level)
-		player:SetAttribute("Stat_" .. stat, PlayerState.stat(state, stat))
+		local value = if stat == "Power" then PlayerState.power(state) else PlayerState.stat(state, stat)
+		player:SetAttribute("Stat_" .. stat, value)
 	end
 end
 

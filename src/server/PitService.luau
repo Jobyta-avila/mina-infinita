@@ -14,6 +14,7 @@ local PitService = {}
 
 local owners: { [number]: number } = {} -- slot -> userId
 local generated: { [number]: { lo: number, hi: number } } = {} -- capas creadas por espacio
+local current: { [number]: number } = {} -- pozo armado en cada espacio
 
 local function pitsFolder(): Folder
 	local existing = workspace:FindFirstChild("Pits")
@@ -32,8 +33,6 @@ local function wallPart(name: string, size: Vector3, position: Vector3, parent: 
 	part.Anchored = true
 	part.Size = size
 	part.Position = position
-	part.Color = Color3.fromRGB(60, 50, 45)
-	part.Material = Enum.Material.Basalt
 	part:SetAttribute("Unbreakable", true)
 	part.Parent = parent
 end
@@ -58,6 +57,20 @@ local function buildStructure(slot: number, slotFolder: Instance)
 	structure.Parent = slotFolder
 end
 
+-- Pinta paredes y roca madre con el bioma del pozo.
+local function paint(slotFolder: Instance, pitDef: Config.PitDef)
+	local structure = slotFolder:FindFirstChild("Structure")
+	if not structure then
+		return
+	end
+	for _, part in structure:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Color = pitDef.wallColor
+			part.Material = pitDef.wallMaterial
+		end
+	end
+end
+
 local function slotFolder(slot: number): Instance
 	local root = pitsFolder()
 	local name = "Slot_" .. slot
@@ -79,8 +92,8 @@ local function blocksFolder(slot: number): Instance
 	return slotFolder(slot):FindFirstChild("Blocks") :: Instance
 end
 
-local function createLayer(slot: number, ownerUserId: number, layer: number, parent: Instance)
-	local ore = Formulas.oreForLayer(1, layer)
+local function createLayer(slot: number, ownerUserId: number, pit: number, layer: number, parent: Instance)
+	local ore = Formulas.oreForLayer(pit, layer)
 	if not ore then
 		return
 	end
@@ -100,16 +113,17 @@ local function createLayer(slot: number, ownerUserId: number, layer: number, par
 			block:SetAttribute("Layer", layer)
 			block:SetAttribute("Owner", ownerUserId)
 			block:SetAttribute("Slot", slot)
+			block:SetAttribute("Pit", pit)
 			block.Parent = layerFolder
 		end
 	end
 	layerFolder.Parent = parent
 end
 
-local function createLayers(slot: number, ownerUserId: number, fromLayer: number, toLayer: number)
+local function createLayers(slot: number, ownerUserId: number, pit: number, fromLayer: number, toLayer: number)
 	local parent = blocksFolder(slot)
 	for layer = fromLayer, toLayer do
-		createLayer(slot, ownerUserId, layer, parent)
+		createLayer(slot, ownerUserId, pit, layer, parent)
 	end
 end
 
@@ -129,24 +143,28 @@ function PitService.freeSlot(slot: number)
 end
 
 -- Borra el pozo y lo crea de nuevo desde fromLayer, con PreloadLayers capas más debajo.
-function PitService.build(slot: number, ownerUserId: number, fromLayer: number)
+function PitService.build(slot: number, ownerUserId: number, pit: number, fromLayer: number)
 	PitService.clear(slot)
+	local pitDef = Config.Pits[pit]
+	paint(slotFolder(slot), pitDef)
 	local from = math.clamp(fromLayer, 1, Pit.Layers)
 	local to = math.min(from + Pit.PreloadLayers, Pit.Layers)
-	createLayers(slot, ownerUserId, from, to)
+	createLayers(slot, ownerUserId, pit, from, to)
 	generated[slot] = { lo = from, hi = to }
+	current[slot] = pit
 end
 
 -- Crea las capas que falten hasta uptoLayer + PreloadLayers (nunca repite una capa)
 -- y borra las que quedan más de PreloadLayers por encima, para no acumular bloques.
 function PitService.ensureLayers(slot: number, ownerUserId: number, uptoLayer: number)
 	local range = generated[slot]
-	if not range then
+	local pit = current[slot]
+	if not range or not pit then
 		return
 	end
 	local target = math.min(uptoLayer + Pit.PreloadLayers, Pit.Layers)
 	if target > range.hi then
-		createLayers(slot, ownerUserId, range.hi + 1, target)
+		createLayers(slot, ownerUserId, pit, range.hi + 1, target)
 		range.hi = target
 	end
 	local keepFrom = uptoLayer - Pit.PreloadLayers
@@ -170,6 +188,12 @@ function PitService.clear(slot: number)
 		blocks:ClearAllChildren()
 	end
 	generated[slot] = nil
+	current[slot] = nil
+end
+
+-- Pozo armado ahora en el espacio (nil si no hay ninguno).
+function PitService.currentPit(slot: number): number?
+	return current[slot]
 end
 
 function PitService.blockCount(slot: number): number

@@ -16,12 +16,12 @@ return {
 	end,
 	["sin haber picado, la última profundidad es la capa 1"] = function(t)
 		local s = PlayerState.new(1)
-		t.eq(TravelService.deepestStartLayer(s), 1)
+		t.eq(TravelService.deepestStartLayer(s, 1), 1)
 	end,
 	["la última profundidad es la capa más honda"] = function(t)
 		local s = PlayerState.new(1)
-		s.deepestLayer = 17
-		t.eq(TravelService.deepestStartLayer(s), 17)
+		s.deepest[1] = 17
+		t.eq(TravelService.deepestStartLayer(s, 1), 17)
 	end,
 	["quien entró sin pozo libre recibe uno al viajar"] = function(t)
 		local s = PlayerState.new(4242)
