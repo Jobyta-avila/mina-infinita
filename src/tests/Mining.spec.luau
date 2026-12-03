@@ -7,7 +7,7 @@ local SLOT = 12
 local OWNER = 999
 
 local function setup(pit: number?)
-	PitService.build(SLOT, OWNER, pit or 1, 1)
+	PitService.build(SLOT, OWNER, pit or 1, 1, 1)
 	local state = PlayerState.new(OWNER)
 	state.slot = SLOT
 	state.pit = pit or 1

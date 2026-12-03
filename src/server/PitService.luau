@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
+local PitMemory = require(script.Parent.PitMemory)
 
 local Pit = Config.Pit
 
@@ -17,6 +18,7 @@ local PitService = {}
 local owners: { [number]: number } = {} -- slot -> userId
 local generated: { [number]: { lo: number, hi: number } } = {} -- capas creadas por espacio
 local current: { [number]: number } = {} -- pozo armado en cada espacio
+local memories: { [number]: PitMemory.Memory } = {} -- memoria que usa cada espacio
 
 local function pitsFolder(): Folder
 	local existing = workspace:FindFirstChild("Pits")
@@ -94,7 +96,7 @@ local function blocksFolder(slot: number): Instance
 	return slotFolder(slot):FindFirstChild("Blocks") :: Instance
 end
 
-local function createLayer(slot: number, ownerUserId: number, pit: number, layer: number, parent: Instance)
+local function createLayer(slot: number, ownerUserId: number, pit: number, layer: number, parent: Instance, mem: PitMemory.Memory?)
 	local ore = Formulas.oreForLayer(pit, layer)
 	if not ore then
 		return
@@ -103,6 +105,10 @@ local function createLayer(slot: number, ownerUserId: number, pit: number, layer
 	layerFolder.Name = "Layer_" .. layer
 	for x = 1, Pit.Width do
 		for z = 1, Pit.Width do
+			local remembered = if mem then PitMemory.hpAt(mem, layer, x, z) else nil
+			if remembered == 0 then
+				continue -- ya se rompió: no se vuelve a crear
+			end
 			local block = Instance.new("Part")
 			block.Name = ore.id
 			block.Anchored = true
@@ -111,7 +117,9 @@ local function createLayer(slot: number, ownerUserId: number, pit: number, layer
 			block.Color = ore.color
 			block.Material = ore.material or Enum.Material.Rock
 			block:SetAttribute("Ore", ore.id)
-			block:SetAttribute("HP", ore.hp)
+			block:SetAttribute("HP", remembered or ore.hp)
+			block:SetAttribute("X", x)
+			block:SetAttribute("Z", z)
 			block:SetAttribute("Layer", layer)
 			block:SetAttribute("Owner", ownerUserId)
 			block:SetAttribute("Slot", slot)
@@ -122,10 +130,10 @@ local function createLayer(slot: number, ownerUserId: number, pit: number, layer
 	layerFolder.Parent = parent
 end
 
-local function createLayers(slot: number, ownerUserId: number, pit: number, fromLayer: number, toLayer: number)
+local function createLayers(slot: number, ownerUserId: number, pit: number, fromLayer: number, toLayer: number, mem: PitMemory.Memory?)
 	local parent = blocksFolder(slot)
 	for layer = fromLayer, toLayer do
-		createLayer(slot, ownerUserId, pit, layer, parent)
+		createLayer(slot, ownerUserId, pit, layer, parent, mem)
 	end
 end
 
@@ -144,16 +152,24 @@ function PitService.freeSlot(slot: number)
 	owners[slot] = nil
 end
 
--- Borra el pozo y lo crea de nuevo desde fromLayer, con PreloadLayers capas más debajo.
-function PitService.build(slot: number, ownerUserId: number, pit: number, fromLayer: number)
+-- Borra el pozo y lo crea de nuevo desde fromLayer hasta uptoLayer + PreloadLayers,
+-- aplicando la memoria (bloques rotos o dañados) si se da.
+function PitService.build(slot: number, ownerUserId: number, pit: number, fromLayer: number, uptoLayer: number, mem: PitMemory.Memory?)
 	PitService.clear(slot)
 	local pitDef = Config.Pits[pit]
 	paint(slotFolder(slot), pitDef)
 	local from = math.clamp(fromLayer, 1, Pit.Layers)
-	local to = math.min(from + Pit.PreloadLayers, Pit.Layers)
-	createLayers(slot, ownerUserId, pit, from, to)
+	local upto = math.clamp(uptoLayer, 1, Pit.Layers)
+	local to = math.min(upto + Pit.PreloadLayers, Pit.Layers)
+	createLayers(slot, ownerUserId, pit, from, to, mem)
 	generated[slot] = { lo = from, hi = to }
 	current[slot] = pit
+	memories[slot] = mem
+end
+
+-- Memoria que usa el espacio (nil si no hay).
+function PitService.memoryOf(slot: number): PitMemory.Memory?
+	return memories[slot]
 end
 
 -- Crea las capas que falten hasta uptoLayer + PreloadLayers (nunca repite una capa)
@@ -166,7 +182,7 @@ function PitService.ensureLayers(slot: number, ownerUserId: number, uptoLayer: n
 	end
 	local target = math.min(uptoLayer + Pit.PreloadLayers, Pit.Layers)
 	if target > range.hi then
-		createLayers(slot, ownerUserId, pit, range.hi + 1, target)
+		createLayers(slot, ownerUserId, pit, range.hi + 1, target, memories[slot])
 		range.hi = target
 	end
 	local keepFrom = uptoLayer - Pit.PreloadLayers
@@ -179,6 +195,10 @@ function PitService.ensureLayers(slot: number, ownerUserId: number, uptoLayer: n
 			end
 		end
 		range.lo = keepFrom
+		local mem = memories[slot]
+		if mem then
+			PitMemory.trimAbove(mem, keepFrom)
+		end
 	end
 end
 
@@ -195,6 +215,7 @@ function PitService.clear(slot: number)
 	end
 	generated[slot] = nil
 	current[slot] = nil
+	memories[slot] = nil
 end
 
 -- Portal del espacio (nil si no hay).

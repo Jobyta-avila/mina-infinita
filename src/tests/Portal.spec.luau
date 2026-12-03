@@ -92,7 +92,7 @@ return {
 		t.eq(s.money, 1e9)
 	end,
 	["romper la capa 30 del Pozo 1 abre el portal"] = function(t)
-		PitService.build(SLOT, OWNER, 1, 30)
+		PitService.build(SLOT, OWNER, 1, 30, 30)
 		local s = PlayerState.new(OWNER)
 		s.slot = SLOT
 		s.pit = 1
@@ -111,7 +111,7 @@ return {
 		t.eq(PitService.portal(SLOT), nil, "el portal sigue tras limpiar")
 	end,
 	["PortalService.openIn solo devuelve el portal la primera vez"] = function(t)
-		PitService.build(SLOT, OWNER, 1, 30)
+		PitService.build(SLOT, OWNER, 1, 30, 30)
 		local s = PlayerState.new(OWNER)
 		s.slot = SLOT
 		s.pit = 1
@@ -122,7 +122,7 @@ return {
 		t.eq(second, nil, "la segunda vez ya estaba abierto")
 	end,
 	["applyHit avisa que abrió el portal solo en el primer bloque de la capa 30"] = function(t)
-		PitService.build(SLOT, OWNER, 1, 30)
+		PitService.build(SLOT, OWNER, 1, 30, 30)
 		local s = PlayerState.new(OWNER)
 		s.slot = SLOT
 		s.pit = 1
@@ -141,7 +141,7 @@ return {
 		t.eq(secondOpened, false)
 	end,
 	["al fondo del Pozo 2 no hay portal"] = function(t)
-		PitService.build(SLOT, OWNER, 2, 30)
+		PitService.build(SLOT, OWNER, 2, 30, 30)
 		local s = PlayerState.new(OWNER)
 		s.slot = SLOT
 		s.pit = 2
@@ -156,7 +156,7 @@ return {
 	["el portal de piezas simples apoya su base en el suelo y brilla"] = function(t)
 		local bottom, hasLight
 		withPortalTemplate(nil, function()
-			PitService.build(SLOT, OWNER, 1, 30)
+			PitService.build(SLOT, OWNER, 1, 30, 30)
 			local portal = PitService.openPortal(SLOT, OWNER, "x")
 			bottom = portal.Position.Y - portal.Size.X / 2
 			local light = portal:FindFirstChildOfClass("PointLight")
@@ -172,7 +172,7 @@ return {
 		mesh.Size = Vector3.new(8, 0.59, 8)
 		mesh.Material = Enum.Material.Slate
 		withPortalTemplate(mesh, function()
-			PitService.build(SLOT, OWNER, 1, 30)
+			PitService.build(SLOT, OWNER, 1, 30, 30)
 			local portal = PitService.openPortal(SLOT, OWNER, "x")
 			local placed = portal:FindFirstChildWhichIsA("MeshPart")
 			local origin = PitLayout.slotOrigin(SLOT)
@@ -197,7 +197,7 @@ return {
 		part.Parent = model
 		model.PrimaryPart = part
 		withPortalTemplate(model, function()
-			PitService.build(SLOT, OWNER, 1, 30)
+			PitService.build(SLOT, OWNER, 1, 30, 30)
 			local portal = PitService.openPortal(SLOT, OWNER, "x")
 			local placed = portal:FindFirstChildWhichIsA("Model")
 			local cf, size = placed:GetBoundingBox()

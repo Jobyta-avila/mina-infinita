@@ -77,7 +77,7 @@ local function intoPit(player: Player, state: PlayerState.State, pit: number, la
 	end
 	local slot = state.slot :: number
 	local ok, err = pcall(function()
-		PitService.build(slot, state.userId, pit, layer)
+		PitService.build(slot, state.userId, pit, layer, layer)
 		state.pit = pit
 		-- Quien ya llegó al fondo encuentra el portal abierto.
 		if PlayerState.deepestIn(state, pit) >= Config.Pit.Layers then
