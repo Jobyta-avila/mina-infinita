@@ -24,8 +24,8 @@ local NOTICES: { [string]: string } = {
 	NoSlot = "Todos los pozos están ocupados, prueba en un momento",
 }
 
--- Sonido de caja registradora al vender ("Money, Coins, Drop In Cash Register").
-local SELL_SOUND_ID = "rbxassetid://1319346243"
+-- Sonido al vender ("ching").
+local SELL_SOUND_ID = "rbxassetid://8807960350"
 
 local Hud = {}
 
