@@ -14,6 +14,12 @@ local HEAD_COLORS: { [number]: Color3 } = {
 	[2] = Color3.fromRGB(60, 62, 72),
 }
 
+-- Agarre del modelo importado por tier (el origen de la malla es el centro de su caja).
+local IMPORTED_GRIP: { [number]: { pos: Vector3, forward: Vector3, up: Vector3 } } = {
+	[1] = { pos = Vector3.new(0, -0.535, 0), forward = Vector3.new(0, 0, -1), up = Vector3.new(0, 1, 0) },
+	[2] = { pos = Vector3.new(0, -0.61, 0), forward = Vector3.new(0, 0, -1), up = Vector3.new(0, 1, 0) },
+}
+
 -- Mango importado de Blender (ServerStorage.Modelos.PicoTier<n>), si existe.
 local function importedHandle(tier: number): BasePart?
 	local folder = ServerStorage:FindFirstChild("Modelos")
@@ -21,6 +27,7 @@ local function importedHandle(tier: number): BasePart?
 	if model and model:IsA("BasePart") then
 		local handle = model:Clone()
 		handle.Name = "Handle"
+		handle.Anchored = false
 		handle.CanCollide = false
 		handle.Massless = true
 		return handle
@@ -39,6 +46,10 @@ function Kit.make(tier: number): Tool
 	local imported = importedHandle(tier)
 	if imported then
 		imported.Parent = tool
+		local grip = IMPORTED_GRIP[tier] or IMPORTED_GRIP[1]
+		tool.GripPos = grip.pos
+		tool.GripForward = grip.forward
+		tool.GripUp = grip.up
 		return tool
 	end
 

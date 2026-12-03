@@ -8,6 +8,47 @@ local PlayerState = require(Server.PlayerState)
 local SLOT = 12
 local OWNER = 999
 
+local ServerStorage = game:GetService("ServerStorage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
+local Config = require(ReplicatedStorage.Shared.Config)
+
+-- Pone (o quita, con nil) ServerStorage.Modelos.Portal mientras corre fn, y lo deja como estaba.
+local function withPortalTemplate(template, fn)
+	local folder = ServerStorage:FindFirstChild("Modelos")
+	local created = folder == nil
+	if created then
+		folder = Instance.new("Folder")
+		folder.Name = "Modelos"
+		folder.Parent = ServerStorage
+	end
+	local previous = folder:FindFirstChild("Portal")
+	if previous then
+		previous.Parent = nil
+	end
+	if template then
+		template.Name = "Portal"
+		template.Parent = folder
+	end
+	local ok, err = pcall(fn)
+	if template then
+		template:Destroy()
+	end
+	if previous then
+		previous.Parent = folder
+	end
+	if created then
+		folder:Destroy()
+	end
+	if not ok then
+		error(err, 0)
+	end
+end
+
+local function floorTop()
+	return PitLayout.slotOrigin(SLOT).Y - Config.Pit.Layers * Config.Pit.BlockSize
+end
+
 local function fakePortal(owner, to)
 	local p = Instance.new("Part")
 	p:SetAttribute("Owner", owner)
@@ -81,5 +122,58 @@ return {
 		local portal = PitService.portal(SLOT)
 		PitService.clear(SLOT)
 		t.eq(portal, nil)
+	end,
+	["el portal de piezas simples apoya su base en el suelo y brilla"] = function(t)
+		local bottom, hasLight
+		withPortalTemplate(nil, function()
+			PitService.build(SLOT, OWNER, 1, 30)
+			local portal = PitService.openPortal(SLOT, OWNER, "x")
+			bottom = portal.Position.Y - portal.Size.X / 2
+			local light = portal:FindFirstChildOfClass("PointLight")
+			hasLight = light ~= nil and light.Color.B > light.Color.G
+			PitService.clear(SLOT)
+		end)
+		t.near(bottom, floorTop(), 0.01, "base del portal")
+		t.truthy(hasLight, "falta la luz morada")
+	end,
+	["el portal importado (MeshPart) apoya su base en el suelo, centrado, con luz"] = function(t)
+		local bottom, offX, offZ, hasLight, mat
+		local mesh = Instance.new("MeshPart")
+		mesh.Size = Vector3.new(8, 0.59, 8)
+		mesh.Material = Enum.Material.Slate
+		withPortalTemplate(mesh, function()
+			PitService.build(SLOT, OWNER, 1, 30)
+			local portal = PitService.openPortal(SLOT, OWNER, "x")
+			local placed = portal:FindFirstChildWhichIsA("MeshPart")
+			local origin = PitLayout.slotOrigin(SLOT)
+			bottom = placed.Position.Y - placed.Size.Y / 2
+			offX = placed.Position.X - origin.X
+			offZ = placed.Position.Z - origin.Z
+			mat = placed.Material
+			hasLight = portal:FindFirstChildOfClass("PointLight") ~= nil
+			PitService.clear(SLOT)
+		end)
+		t.near(bottom, floorTop(), 0.01, "base del modelo")
+		t.near(offX, 0, 0.01)
+		t.near(offZ, 0, 0.01)
+		t.eq(mat, Enum.Material.Slate, "cambió el material")
+		t.truthy(hasLight, "falta la luz")
+	end,
+	["el portal importado como Model apoya su base en el suelo"] = function(t)
+		local bottom
+		local model = Instance.new("Model")
+		local part = Instance.new("Part")
+		part.Size = Vector3.new(8, 0.59, 8)
+		part.Parent = model
+		model.PrimaryPart = part
+		withPortalTemplate(model, function()
+			PitService.build(SLOT, OWNER, 1, 30)
+			local portal = PitService.openPortal(SLOT, OWNER, "x")
+			local placed = portal:FindFirstChildWhichIsA("Model")
+			local cf, size = placed:GetBoundingBox()
+			bottom = cf.Position.Y - size.Y / 2
+			PitService.clear(SLOT)
+		end)
+		t.near(bottom, floorTop(), 0.01, "base del modelo")
 	end,
 }

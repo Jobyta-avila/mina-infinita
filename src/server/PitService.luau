@@ -230,12 +230,12 @@ function PitService.openPortal(slot: number, ownerUserId: number, actionText: st
 	portal:SetAttribute("Owner", ownerUserId)
 	portal:SetAttribute("PortalTo", portalTo)
 	portal:SetAttribute("ActionText", actionText)
-	-- Si ya está el modelo de Blender, se pone como adorno encima del disco.
+	-- Si ya está el modelo de Blender, se pone sobre el suelo (por la base de su caja), centrado.
 	local models = ServerStorage:FindFirstChild("Modelos")
 	local template = models and models:FindFirstChild("Portal")
 	if template and (template:IsA("Model") or template:IsA("BasePart")) then
 		local clone = template:Clone()
-		local top = Vector3.new(origin.X, floorY + thickness, origin.Z)
+		local center = Vector3.new(origin.X, floorY, origin.Z)
 		if clone:IsA("Model") then
 			for _, d in clone:GetDescendants() do
 				if d:IsA("BasePart") then
@@ -245,18 +245,26 @@ function PitService.openPortal(slot: number, ownerUserId: number, actionText: st
 					d.CanTouch = false
 				end
 			end
-			clone:PivotTo(CFrame.new(top))
+			local boxCFrame, boxSize = clone:GetBoundingBox()
+			local pivotOffset = clone:GetPivot().Position - boxCFrame.Position
+			clone:PivotTo(CFrame.new(center + Vector3.new(0, boxSize.Y / 2, 0) + pivotOffset))
 		else
 			local part = clone :: BasePart
 			part.Anchored = true
 			part.CanCollide = false
 			part.CanQuery = false
 			part.CanTouch = false
-			part.Position = top + Vector3.new(0, part.Size.Y / 2, 0)
+			part.Position = center + Vector3.new(0, part.Size.Y / 2, 0)
 		end
 		clone.Parent = portal
 		portal.Transparency = 1
 	end
+	-- La emisión de Blender no pasa a Roblox: el brillo es una luz morada.
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(150, 80, 200)
+	light.Range = 14
+	light.Brightness = 2
+	light.Parent = portal
 	CollectionService:AddTag(portal, "Portal")
 	portal.Parent = slotFolder(slot)
 	return portal
