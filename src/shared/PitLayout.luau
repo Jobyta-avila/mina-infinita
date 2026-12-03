@@ -1,0 +1,37 @@
+--!strict
+-- Posiciones del pozo en el mundo. La cara superior de la capa 1 está a Origin.Y.
+
+local Config = require(script.Parent.Config)
+
+local Pit = Config.Pit
+
+local PitLayout = {}
+
+function PitLayout.slotOrigin(slot: number): Vector3
+	return Pit.Origin + Vector3.new((slot - 1) * Pit.SlotSpacing, 0, 0)
+end
+
+-- Centro del bloque (x, z entre 1 y Width) de una capa.
+function PitLayout.blockPosition(slot: number, layer: number, x: number, z: number): Vector3
+	local origin = PitLayout.slotOrigin(slot)
+	local half = Pit.Width / 2
+	return origin
+		+ Vector3.new(
+			(x - 0.5 - half) * Pit.BlockSize,
+			-(layer - 0.5) * Pit.BlockSize,
+			(z - 0.5 - half) * Pit.BlockSize
+		)
+end
+
+-- Punto 3 studs encima de la cara superior de la capa, en el centro del pozo.
+function PitLayout.standPosition(slot: number, layer: number): Vector3
+	local origin = PitLayout.slotOrigin(slot)
+	return origin + Vector3.new(0, -(layer - 1) * Pit.BlockSize + 3, 0)
+end
+
+-- Capa que contiene esa altura. Por encima del pozo devuelve 0 o menos.
+function PitLayout.layerAtY(y: number): number
+	return math.floor((Pit.Origin.Y - y) / Pit.BlockSize) + 1
+end
+
+return PitLayout
