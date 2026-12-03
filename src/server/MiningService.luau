@@ -8,6 +8,7 @@ local Backpack = require(Shared.Backpack)
 local Formulas = require(Shared.Formulas)
 local Config = require(Shared.Config)
 local PitService = require(script.Parent.PitService)
+local PitMemory = require(script.Parent.PitMemory)
 local PortalService = require(script.Parent.PortalService)
 local PlayerState = require(script.Parent.PlayerState)
 
@@ -32,7 +33,8 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	local hp = block:GetAttribute("HP")
 	local oreId = block:GetAttribute("Ore")
 	local layer = block:GetAttribute("Layer")
-	if typeof(hp) ~= "number" or typeof(oreId) ~= "string" or typeof(layer) ~= "number" then
+	local bx, bz = block:GetAttribute("X"), block:GetAttribute("Z")
+	if typeof(hp) ~= "number" or typeof(oreId) ~= "string" or typeof(layer) ~= "number" or typeof(bx) ~= "number" or typeof(bz) ~= "number" then
 		return "Rejected", false
 	end
 	if now - state.lastHit < Formulas.minHitInterval(PlayerState.stat(state, "Speed")) * Formulas.slowdown(state.tier, pit) then
@@ -44,12 +46,21 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 		return "BackpackFull", false
 	end
 
+	-- Cada golpe queda en la memoria del pozo (si el espacio tiene una).
+	local mem = if state.slot then PitService.memoryOf(state.slot) else nil
 	local remaining = hp - PlayerState.power(state)
 	if remaining > 0 then
 		block:SetAttribute("HP", remaining)
+		if mem then
+			PitMemory.record(mem, layer, bx, bz, remaining)
+		end
 		return "Hit", false
 	end
 
+	-- Se anota antes de ensureLayers, que puede recortar la memoria.
+	if mem then
+		PitMemory.record(mem, layer, bx, bz, 0)
+	end
 	block:Destroy()
 	local extracted = Formulas.canExtract(state.tier, pit)
 	if extracted then

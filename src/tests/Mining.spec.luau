@@ -2,6 +2,7 @@ local Server = game:GetService("ServerScriptService").Server
 local MiningService = require(Server.MiningService)
 local PitService = require(Server.PitService)
 local PlayerState = require(Server.PlayerState)
+local PitMemory = require(Server.PitMemory)
 
 local SLOT = 12
 local OWNER = 999
@@ -143,6 +144,48 @@ return {
 		PitService.clear(SLOT)
 		t.eq(result, "BrokenNoOre"); t.eq(state.backpack.used, 0)
 		t.eq(PlayerState.deepestIn(state, 2), 2); t.truthy(created, "falta la capa 7")
+	end,
+	["un golpe que no rompe queda anotado"] = function(t)
+		local mem = PitMemory.forPit({}, 1)
+		PitService.build(SLOT, OWNER, 1, 1, 1, mem)
+		local state = PlayerState.new(OWNER)
+		state.slot = SLOT
+		state.pit = 1
+		local block = blockAt(1)
+		local result = MiningService.applyHit(state, block, 100)
+		local x, z = block:GetAttribute("X") :: number, block:GetAttribute("Z") :: number
+		local noted, hp = PitMemory.hpAt(mem, 1, x, z), block:GetAttribute("HP")
+		PitService.clear(SLOT)
+		t.eq(result, "Hit")
+		t.eq(noted, hp)
+	end,
+	["romper queda anotado como 0"] = function(t)
+		local mem = PitMemory.forPit({}, 1)
+		PitService.build(SLOT, OWNER, 1, 1, 1, mem)
+		local state = PlayerState.new(OWNER)
+		state.slot = SLOT
+		state.pit = 1
+		local block = blockAt(1)
+		local x, z = block:GetAttribute("X") :: number, block:GetAttribute("Z") :: number
+		local result = breakBlock(state, block, 100)
+		local noted = PitMemory.hpAt(mem, 1, x, z)
+		PitService.clear(SLOT)
+		t.eq(result, "Broken")
+		t.eq(noted, 0)
+	end,
+	["sin X ni Z el golpe se rechaza"] = function(t)
+		local state = setup()
+		local fake = Instance.new("Part")
+		fake:SetAttribute("Owner", OWNER)
+		fake:SetAttribute("Pit", 1)
+		fake:SetAttribute("HP", 10)
+		fake:SetAttribute("Ore", "Roca")
+		fake:SetAttribute("Layer", 1)
+		fake.Parent = workspace
+		local result = MiningService.applyHit(state, fake, 100)
+		fake:Destroy()
+		PitService.clear(SLOT)
+		t.eq(result, "Rejected")
 	end,
 	["con el tier justo el Pozo 2 da mineral"] = function(t)
 		local state = setup(2); state.tier = 2
