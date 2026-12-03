@@ -93,14 +93,22 @@ Remotes.get("Travel").OnServerEvent:Connect(function(player: Player, dest: any)
 		else TravelService.toDeepest(player, state)
 	if result == "NoSlot" then
 		Notify:FireClient(player, "NoSlot")
+	elseif result == "Ok" then
+		Notify:FireClient(player, "Teleported")
 	end
 end)
 
 Prompts.setup({
 	MineEntrance = function(player: Player)
 		local state = PlayerState.get(player)
-		if state and TravelService.enterMine(player, state) == "NoSlot" then
+		if not state then
+			return
+		end
+		local result = TravelService.enterMine(player, state)
+		if result == "NoSlot" then
 			Notify:FireClient(player, "NoSlot")
+		elseif result == "Ok" then
+			Notify:FireClient(player, "Teleported")
 		end
 	end,
 	SellPoint = function(player: Player)

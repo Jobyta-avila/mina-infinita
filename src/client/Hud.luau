@@ -26,6 +26,8 @@ local NOTICES: { [string]: string } = {
 
 -- Sonido al vender ("ching").
 local SELL_SOUND_ID = "rbxassetid://8807960350"
+-- Sonido al teletransportarse ("Rising Whoosh Hissing Build Up Ascending Swoosh 2", Pro Sound Effects).
+local TELEPORT_SOUND_ID = "rbxassetid://9125805579"
 
 local Hud = {}
 
@@ -178,10 +180,17 @@ function Hud.start()
 	sellSound.SoundId = SELL_SOUND_ID
 	sellSound.Volume = 0.7
 	sellSound.Parent = SoundService
+	local teleportSound = Instance.new("Sound")
+	teleportSound.Name = "Teletransporte"
+	teleportSound.SoundId = TELEPORT_SOUND_ID
+	teleportSound.Volume = 0.6
+	teleportSound.Parent = SoundService
 
 	Remotes.get("Notify").OnClientEvent:Connect(function(code: string, amount: number?)
 		if code == "Sold" and typeof(amount) == "number" and amount > 0 then
 			sellSound:Play()
+		elseif code == "Teleported" then
+			teleportSound:Play()
 		end
 		local template = NOTICES[code]
 		if template then
