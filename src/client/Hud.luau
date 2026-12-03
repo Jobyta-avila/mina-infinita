@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
 local Remotes = require(Shared.Remotes)
+local UiStyle = require(Shared.UiStyle)
 
 local player = Players.LocalPlayer
 
@@ -63,26 +64,11 @@ local function textLabel(name: string, parent: Instance, order: number, width: n
 	return label
 end
 
-local function travelButton(name: string, text: string, parent: Instance, order: number): TextButton
-	local button = Instance.new("TextButton")
+local function travelButton(name: string, text: string, parent: Instance, order: number): ImageButton
+	local button = UiStyle.button("Primary", text)
 	button.Name = name
 	button.LayoutOrder = order
 	button.Size = UDim2.fromScale(1, 0.46)
-	button.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-	button.BackgroundTransparency = 0.15
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.TextScaled = true
-	button.Font = Enum.Font.GothamBold
-	button.Text = text
-	button.AutoButtonColor = true
-	maxText(button, 20)
-	corner(button, 8)
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0.06, 0)
-	pad.PaddingRight = UDim.new(0.06, 0)
-	pad.PaddingTop = UDim.new(0.12, 0)
-	pad.PaddingBottom = UDim.new(0.12, 0)
-	pad.Parent = button
 	button.Parent = parent
 	return button
 end
@@ -254,12 +240,15 @@ function Hud.start()
 		-- Cuenta atrás de los botones
 		local remaining = Config.TeleportCooldown - (os.clock() - lastTravel)
 		local waiting = remaining > 0
-		toSpawn.Text = if waiting then string.format("Al spawn (%d)", math.ceil(remaining)) else "Al spawn"
-		toDeepest.Text = if waiting
-			then string.format("A la última profundidad (%d)", math.ceil(remaining))
-			else "A la última profundidad"
-		toSpawn.BackgroundTransparency = if waiting then 0.6 else 0.15
-		toDeepest.BackgroundTransparency = if waiting then 0.6 else 0.15
+		UiStyle.setText(toSpawn, if waiting then string.format("Al spawn (%d)", math.ceil(remaining)) else "Al spawn")
+		UiStyle.setText(
+			toDeepest,
+			if waiting
+				then string.format("A la última profundidad (%d)", math.ceil(remaining))
+				else "A la última profundidad"
+		)
+		UiStyle.setKind(toSpawn, if waiting then "Disabled" else "Primary")
+		UiStyle.setKind(toDeepest, if waiting then "Disabled" else "Primary")
 	end)
 end
 

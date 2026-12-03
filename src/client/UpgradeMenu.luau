@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Formulas = require(Shared.Formulas)
 local Config = require(Shared.Config)
 local Remotes = require(Shared.Remotes)
+local UiStyle = require(Shared.UiStyle)
 
 local player = Players.LocalPlayer
 
@@ -108,24 +109,15 @@ function UpgradeMenu.start()
 	title.Font = Enum.Font.GothamBlack
 	title.Parent = header
 
-	local close = Instance.new("TextButton")
+	local close = UiStyle.button("Close", "Cerrar")
 	close.Name = "Cerrar"
 	close.AnchorPoint = Vector2.new(1, 0)
 	close.Position = UDim2.fromScale(1, 0)
 	close.Size = UDim2.fromScale(0.26, 1)
-	close.BackgroundColor3 = Color3.fromRGB(120, 50, 50)
-	close.TextColor3 = Color3.new(1, 1, 1)
-	close.TextScaled = true
-	close.Font = Enum.Font.GothamBold
-	close.Text = "Cerrar"
-	local closeLimit = Instance.new("UITextSizeConstraint")
-	closeLimit.MaxTextSize = 22
-	closeLimit.Parent = close
-	corner(close, 8)
 	close.Parent = header
 
 	-- Fila con texto a la izquierda y botón de compra a la derecha.
-	local function makeRow(name: string, order: number, onBuy: () -> ()): { info: TextLabel, buy: TextButton }
+	local function makeRow(name: string, order: number, onBuy: () -> ()): { info: TextLabel, buy: ImageButton }
 		local row = Instance.new("Frame")
 		row.Name = name
 		row.LayoutOrder = order
@@ -148,25 +140,17 @@ function UpgradeMenu.start()
 		infoLimit.Parent = info
 		info.Parent = row
 
-		local buy = Instance.new("TextButton")
+		local buy = UiStyle.button("Primary", "")
 		buy.Name = "Comprar"
 		buy.AnchorPoint = Vector2.new(1, 0.5)
 		buy.Position = UDim2.fromScale(0.97, 0.5)
 		buy.Size = UDim2.fromScale(0.3, 0.8)
-		buy.BackgroundColor3 = Color3.fromRGB(60, 150, 80)
-		buy.TextColor3 = Color3.new(1, 1, 1)
-		buy.TextScaled = true
-		buy.Font = Enum.Font.GothamBold
-		local buyLimit = Instance.new("UITextSizeConstraint")
-		buyLimit.MaxTextSize = 20
-		buyLimit.Parent = buy
-		corner(buy, 8)
 		buy.Parent = row
 		buy.Activated:Connect(onBuy)
 		return { info = info, buy = buy }
 	end
 
-	local rows: { [string]: { info: TextLabel, buy: TextButton } } = {}
+	local rows: { [string]: { info: TextLabel, buy: ImageButton } } = {}
 	for index, stat in STATS do
 		rows[stat.id] = makeRow(stat.id, index, function()
 			BuyUpgrade:FireServer(stat.id)
@@ -193,8 +177,8 @@ function UpgradeMenu.start()
 			end
 			if nextValue == current then
 				row.info.Text = string.format("%s  Nv %d  ·  %s", stat.name, level, formatStat(stat.id, current))
-				row.buy.Text = "Máximo"
-				row.buy.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+				UiStyle.setText(row.buy, "Máximo")
+				UiStyle.setKind(row.buy, "Disabled")
 			else
 				local cost = Formulas.upgradeCost(level)
 				row.info.Text = string.format(
@@ -204,19 +188,17 @@ function UpgradeMenu.start()
 					formatStat(stat.id, current),
 					formatStat(stat.id, nextValue)
 				)
-				row.buy.Text = "Comprar " .. Formulas.formatMoney(cost)
-				row.buy.BackgroundColor3 = if money >= cost then Color3.fromRGB(60, 150, 80) else Color3.fromRGB(90, 90, 90)
+				UiStyle.setText(row.buy, "Comprar " .. Formulas.formatMoney(cost))
+				UiStyle.setKind(row.buy, if money >= cost then "Primary" else "Disabled")
 			end
 		end
 		tierRow.info.Text = string.format("%s (Tier %d)  ·  Poder ×%d", tierDef.name, TIER_ID, tierDef.powerMult)
 		if (player:GetAttribute("Tier") or 1) >= TIER_ID then
-			tierRow.buy.Text = "Comprado"
-			tierRow.buy.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+			UiStyle.setText(tierRow.buy, "Comprado")
+			UiStyle.setKind(tierRow.buy, "Bought")
 		else
-			tierRow.buy.Text = "Comprar " .. Formulas.formatMoney(tierDef.price)
-			tierRow.buy.BackgroundColor3 = if money >= tierDef.price
-				then Color3.fromRGB(60, 150, 80)
-				else Color3.fromRGB(90, 90, 90)
+			UiStyle.setText(tierRow.buy, "Comprar " .. Formulas.formatMoney(tierDef.price))
+			UiStyle.setKind(tierRow.buy, if money >= tierDef.price then "Primary" else "Disabled")
 		end
 	end
 	player.AttributeChanged:Connect(function()
