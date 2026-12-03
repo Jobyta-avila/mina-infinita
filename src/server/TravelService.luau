@@ -105,14 +105,51 @@ local function travel(player: Player, state: PlayerState.State, destination: () 
 	return "Ok"
 end
 
+-- Las capas lo..layer-1 siguen en el mundo: se para sobre la capa en una columna cuyos bloques de todas esas capas
+-- estén rotos (la más cercana al centro). Sin columna así, se queda en la capa lo, sobre la que no hay nada.
+local function safeStandPosition(slot: number, mem: PitMemory.Memory, layer: number): Vector3
+	if layer <= mem.lo then
+		return PitLayout.standPosition(slot, mem.lo) -- nada encima: el centro es seguro
+	end
+	local center = (Config.Pit.Width + 1) / 2
+	local bestX, bestZ, bestDistance = nil, nil, math.huge
+	for x = 1, Config.Pit.Width do
+		for z = 1, Config.Pit.Width do
+			local open = true
+			for above = mem.lo, layer - 1 do
+				if PitMemory.hpAt(mem, above, x, z) ~= 0 then
+					open = false
+					break
+				end
+			end
+			local distance = (x - center) ^ 2 + (z - center) ^ 2
+			if open and distance < bestDistance then
+				bestX, bestZ, bestDistance = x, z, distance
+			end
+		end
+	end
+	if bestX and bestZ then
+		return PitLayout.standPositionAt(slot, layer, bestX, bestZ)
+	end
+	return PitLayout.standPosition(slot, mem.lo)
+end
+
 function TravelService.toPit(player: Player, state: PlayerState.State, pit: number, layer: number): TravelResult
 	return travel(player, state, function()
 		local slot = state.slot :: number
 		TravelService.ensurePit(state, pit)
 		state.pit = pit
 		local mem = PitMemory.forPit(state.memory, pit)
-		return PitLayout.standPosition(slot, math.max(layer, mem.lo))
+		return safeStandPosition(slot, mem, math.max(layer, mem.lo))
 	end)
+end
+
+-- Para el prestigio (Fase 2B): olvida los pozos y borra el armado, para que el próximo se arme nuevo desde la capa 1.
+function TravelService.resetPits(state: PlayerState.State)
+	PitMemory.reset(state.memory)
+	if state.slot then
+		PitService.clear(state.slot)
+	end
 end
 
 -- La entrada de la mina deja al jugador en la plataforma sobre su Pozo 1.

@@ -29,6 +29,12 @@ function PitLayout.standPosition(slot: number, layer: number): Vector3
 	return origin + Vector3.new(0, -(layer - 1) * Pit.BlockSize + 3, 0)
 end
 
+-- Punto 3 studs encima de la cara superior de la capa, en el centro de la columna (x, z).
+function PitLayout.standPositionAt(slot: number, layer: number, x: number, z: number): Vector3
+	local block = PitLayout.blockPosition(slot, layer, x, z)
+	return Vector3.new(block.X, PitLayout.standPosition(slot, layer).Y, block.Z)
+end
+
 -- Punto 3 studs encima del piso de la plataforma, sobre el marco sur (fuera de la abertura).
 function PitLayout.platformPosition(slot: number): Vector3
 	local origin = PitLayout.slotOrigin(slot)

@@ -46,6 +46,41 @@ local function blockExists(slot: number, layer: number): boolean
 	return found
 end
 
+-- Bloques de Blocks que tocan una caja de 2×5×2 alrededor del punto.
+local function blocksAround(slot: number, position: Vector3): number
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Pits["Slot_" .. slot].Blocks }
+	return #workspace:GetPartBoundsInBox(CFrame.new(position), Vector3.new(2, 5, 2), params)
+end
+
+local function findBlock(slot: number, layer: number, x: number, z: number): BasePart?
+	for _, d in workspace.Pits["Slot_" .. slot].Blocks:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("Layer") == layer and d:GetAttribute("X") == x and d:GetAttribute("Z") == z then
+			return d
+		end
+	end
+	return nil
+end
+
+-- Rompe (en memoria y en el mundo) el bloque (layer, x, z).
+local function breakAt(slot: number, layer: number, x: number, z: number)
+	PitMemory.record(PitService.memoryOf(slot) :: PitMemory.Memory, layer, x, z, 0)
+	local block = findBlock(slot, layer, x, z)
+	if block then
+		block:Destroy()
+	end
+end
+
+-- Daña (en memoria y en el mundo) el bloque (layer, x, z) dejándole hp de vida.
+local function damageAt(slot: number, layer: number, x: number, z: number, hp: number)
+	PitMemory.record(PitService.memoryOf(slot) :: PitMemory.Memory, layer, x, z, hp)
+	local block = findBlock(slot, layer, x, z)
+	if block then
+		block:SetAttribute("HP", hp)
+	end
+end
+
 local function cleanup(state: PlayerState.State, model: Model)
 	model:Destroy()
 	if state.slot then
@@ -232,5 +267,83 @@ return {
 		local expected = PitLayout.standPosition(slot, 6).Y
 		cleanup(s, model)
 		t.eq(y, expected)
+	end,
+	["teletransportar al pozo cae en una columna cavada, no dentro de bloques"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7009)
+		s.deepest[1] = 10
+		PitMemory.forPit(s.memory, 1).lo = 5
+		TravelService.toPit(player, s, 1, 1) -- arma las capas 5 a 15
+		local slot = s.slot :: number
+		for layer = 5, 9 do
+			breakAt(slot, layer, 2, 3)
+		end
+		TravelService.toSpawn(player, s)
+		TravelService.toDeepest(player, s, 1)
+		local position = model:GetPivot().Position
+		local expected = PitLayout.standPositionAt(slot, 10, 2, 3)
+		local around = blocksAround(slot, position)
+		cleanup(s, model)
+		t.truthy((position - expected).Magnitude < 0.01, "posición " .. tostring(position))
+		t.eq(around, 0)
+	end,
+	["sin columna cavada se queda en la capa más alta que existe"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7010)
+		s.deepest[1] = 10
+		PitMemory.forPit(s.memory, 1).lo = 5
+		TravelService.toDeepest(player, s, 1)
+		local slot = s.slot :: number
+		local position = model:GetPivot().Position
+		local around = blocksAround(slot, position)
+		cleanup(s, model)
+		t.truthy((position - PitLayout.standPosition(slot, 5)).Magnitude < 0.01, "posición " .. tostring(position))
+		t.eq(around, 0)
+	end,
+	["reiniciar los pozos los arma nuevos desde la capa 1"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7011)
+		TravelService.toPit(player, s, 1, 1)
+		local slot = s.slot :: number
+		breakBlock(slot, 1)
+		TravelService.toSpawn(player, s)
+		TravelService.resetPits(s)
+		TravelService.enterMine(player, s)
+		local exists = blockExists(slot, 1)
+		local mem = PitService.memoryOf(slot) :: PitMemory.Memory
+		local lo, empty = mem.lo, next(mem.blocks) == nil
+		cleanup(s, model)
+		t.eq(exists, true)
+		t.eq(lo, 1)
+		t.eq(empty, true)
+	end,
+	["un bloque dañado conserva su vida tras ir al spawn y volver"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7012)
+		TravelService.toPit(player, s, 1, 1)
+		local slot = s.slot :: number
+		damageAt(slot, 1, 2, 2, 3)
+		TravelService.toSpawn(player, s)
+		TravelService.toDeepest(player, s, 1)
+		local after = findBlock(slot, 1, 2, 2)
+		local hp = after and after:GetAttribute("HP")
+		cleanup(s, model)
+		t.eq(hp, 3)
+	end,
+	["tras morir y entrar por la entrada, lo roto sigue roto y lo dañado conserva su vida"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7013)
+		TravelService.toPit(player, s, 1, 1)
+		local slot = s.slot :: number
+		breakBlock(slot, 1)
+		damageAt(slot, 1, 2, 2, 3)
+		TravelService.leavePit(player, s)
+		TravelService.enterMine(player, s)
+		local broken = blockExists(slot, 1)
+		local after = findBlock(slot, 1, 2, 2)
+		local hp = after and after:GetAttribute("HP")
+		cleanup(s, model)
+		t.eq(broken, false)
+		t.eq(hp, 3)
 	end,
 }
