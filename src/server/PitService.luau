@@ -41,6 +41,38 @@ local function wallPart(name: string, size: Vector3, position: Vector3, parent: 
 	part.Parent = parent
 end
 
+-- Plataforma de obra: marco de tablones alrededor de la boca, con barandas afuera. La abertura queda libre.
+local function buildPlatform(slot: number, structure: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "Plataforma"
+	local origin = PitLayout.slotOrigin(slot)
+	local inner = Pit.Width * Pit.BlockSize
+	local width = Pit.PlatformWidth
+	local y = origin.Y + Pit.PlatformHeight
+	local plank = 1
+	local railHeight = 3
+	local railThick = 0.5
+	local reach = inner / 2 + width -- distancia del centro al borde exterior
+	local mid = inner / 2 + width / 2
+	local function wood(name: string, size: Vector3, position: Vector3)
+		wallPart(name, size, position, folder)
+		local part = folder:FindFirstChild(name) :: BasePart
+		part.Color = Color3.fromRGB(150, 105, 60)
+		part.Material = Enum.Material.Wood
+	end
+	wood("TablonSur", Vector3.new(inner + width * 2, plank, width), Vector3.new(origin.X, y, origin.Z + mid))
+	wood("TablonNorte", Vector3.new(inner + width * 2, plank, width), Vector3.new(origin.X, y, origin.Z - mid))
+	wood("TablonOeste", Vector3.new(width, plank, inner), Vector3.new(origin.X - mid, y, origin.Z))
+	wood("TablonEste", Vector3.new(width, plank, inner), Vector3.new(origin.X + mid, y, origin.Z))
+	local railY = y + plank / 2 + railHeight / 2
+	local edge = reach - railThick / 2
+	wood("BarandaSur", Vector3.new(reach * 2, railHeight, railThick), Vector3.new(origin.X, railY, origin.Z + edge))
+	wood("BarandaNorte", Vector3.new(reach * 2, railHeight, railThick), Vector3.new(origin.X, railY, origin.Z - edge))
+	wood("BarandaOeste", Vector3.new(railThick, railHeight, reach * 2), Vector3.new(origin.X - edge, railY, origin.Z))
+	wood("BarandaEste", Vector3.new(railThick, railHeight, reach * 2), Vector3.new(origin.X + edge, railY, origin.Z))
+	folder.Parent = structure
+end
+
 -- Paredes y suelo de roca madre: se crean una vez por espacio y no se borran.
 local function buildStructure(slot: number, slotFolder: Instance)
 	local structure = Instance.new("Folder")
@@ -58,6 +90,7 @@ local function buildStructure(slot: number, slotFolder: Instance)
 	wallPart("ParedOeste", Vector3.new(thick, height, inner), Vector3.new(origin.X - offset, centerY, origin.Z), structure)
 	wallPart("ParedEste", Vector3.new(thick, height, inner), Vector3.new(origin.X + offset, centerY, origin.Z), structure)
 	wallPart("RocaMadre", Vector3.new(inner + thick * 2, thick, inner + thick * 2), Vector3.new(origin.X, origin.Y - depth - thick / 2, origin.Z), structure)
+	buildPlatform(slot, structure)
 	structure.Parent = slotFolder
 end
 

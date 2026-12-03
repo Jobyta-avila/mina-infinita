@@ -2,6 +2,56 @@ local Server = game:GetService("ServerScriptService").Server
 local TravelService = require(Server.TravelService)
 local PitService = require(Server.PitService)
 local PlayerState = require(Server.PlayerState)
+local PitMemory = require(Server.PitMemory)
+local PitLayout = require(game:GetService("ReplicatedStorage").Shared.PitLayout)
+
+-- Jugador falso: un personaje con HumanoidRootPart y los métodos que usa el viaje.
+local function fakePlayer(): (any, Model)
+	local model = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Anchored = true
+	root.Parent = model
+	model.PrimaryPart = root
+	local player = {
+		Character = model,
+		SetAttribute = function() end,
+		RequestStreamAroundAsync = function() end,
+	}
+	return player, model
+end
+
+local function eachBlock(slot: number, layer: number, fn: (BasePart) -> ())
+	for _, d in workspace.Pits["Slot_" .. slot].Blocks:GetDescendants() do
+		if d:IsA("BasePart") and d:GetAttribute("Layer") == layer and d:GetAttribute("X") == 1 and d:GetAttribute("Z") == 1 then
+			fn(d)
+		end
+	end
+end
+
+-- Rompe el bloque (layer, 1, 1) del espacio como lo haría un golpe: lo borra y lo recuerda.
+local function breakBlock(slot: number, layer: number)
+	local mem = PitService.memoryOf(slot) :: PitMemory.Memory
+	PitMemory.record(mem, layer, 1, 1, 0)
+	eachBlock(slot, layer, function(block)
+		block:Destroy()
+	end)
+end
+
+local function blockExists(slot: number, layer: number): boolean
+	local found = false
+	eachBlock(slot, layer, function()
+		found = true
+	end)
+	return found
+end
+
+local function cleanup(state: PlayerState.State, model: Model)
+	model:Destroy()
+	if state.slot then
+		PitService.freeSlot(state.slot)
+	end
+end
 
 return {
 	["se puede viajar al empezar"] = function(t)
@@ -76,5 +126,111 @@ return {
 		t.eq(TravelService.tryBegin(s), false)
 		TravelService.finish(s)
 		t.eq(TravelService.tryBegin(s), true)
+	end,
+	["ir al spawn no borra el pozo"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7001)
+		TravelService.toPit(player, s, 1, 1)
+		TravelService.toSpawn(player, s)
+		local slot = s.slot :: number
+		local count, current = PitService.blockCount(slot), PitService.currentPit(slot)
+		cleanup(s, model)
+		t.truthy(count > 0, "el pozo se borró")
+		t.eq(current, 1)
+	end,
+	["morir no borra el pozo"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7002)
+		TravelService.toPit(player, s, 1, 1)
+		TravelService.leavePit(player, s)
+		local slot = s.slot :: number
+		local count, pit = PitService.blockCount(slot), s.pit
+		cleanup(s, model)
+		t.truthy(count > 0, "el pozo se borró")
+		t.eq(pit, nil)
+	end,
+	["volver al mismo pozo no lo rearma"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7003)
+		TravelService.toPit(player, s, 1, 1)
+		local slot = s.slot :: number
+		breakBlock(slot, 1)
+		TravelService.toSpawn(player, s)
+		TravelService.toDeepest(player, s, 1)
+		local exists = blockExists(slot, 1)
+		cleanup(s, model)
+		t.eq(exists, false)
+	end,
+	["cambiar de pozo y volver conserva la memoria"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7004)
+		TravelService.toPit(player, s, 1, 1)
+		local slot = s.slot :: number
+		breakBlock(slot, 1)
+		TravelService.toPit(player, s, 2, 1)
+		breakBlock(slot, 1)
+		TravelService.toPit(player, s, 1, 1)
+		local back1 = blockExists(slot, 1)
+		TravelService.toPit(player, s, 2, 1)
+		local back2 = blockExists(slot, 1)
+		cleanup(s, model)
+		t.eq(back1, false, "el Pozo 1 olvidó el bloque")
+		t.eq(back2, false, "el Pozo 2 olvidó el bloque")
+	end,
+	["la entrada rearma el Pozo 1 si había otro"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7005)
+		TravelService.toPit(player, s, 2, 1)
+		TravelService.enterMine(player, s)
+		local slot = s.slot :: number
+		local current = PitService.currentPit(slot)
+		local others = 0
+		for _, d in workspace.Pits["Slot_" .. slot].Blocks:GetDescendants() do
+			if d:IsA("BasePart") and d:GetAttribute("Pit") == 2 then
+				others += 1
+			end
+		end
+		cleanup(s, model)
+		t.eq(current, 1)
+		t.eq(others, 0)
+	end,
+	["la entrada lleva a la plataforma"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7006)
+		TravelService.enterMine(player, s)
+		local slot = s.slot :: number
+		local distance = (model:GetPivot().Position - PitLayout.platformPosition(slot)).Magnitude
+		local pit = s.pit
+		cleanup(s, model)
+		t.eq(pit, 1)
+		t.truthy(distance < 1, "lejos de la plataforma: " .. distance)
+	end,
+	["volver con el portal abierto no lo duplica"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7007)
+		s.deepest[1] = 30
+		TravelService.toDeepest(player, s, 1)
+		TravelService.toSpawn(player, s)
+		TravelService.toDeepest(player, s, 1)
+		local slot = s.slot :: number
+		local portals = 0
+		for _, c in workspace.Pits["Slot_" .. slot]:GetChildren() do
+			if c.Name == "Portal" then
+				portals += 1
+			end
+		end
+		cleanup(s, model)
+		t.eq(portals, 1)
+	end,
+	["por el portal se llega a una capa que existe"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7008)
+		PitMemory.forPit(s.memory, 2).lo = 6
+		TravelService.toPit(player, s, 2, 1)
+		local slot = s.slot :: number
+		local y = model:GetPivot().Position.Y
+		local expected = PitLayout.standPosition(slot, 6).Y
+		cleanup(s, model)
+		t.eq(y, expected)
 	end,
 }

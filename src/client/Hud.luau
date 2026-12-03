@@ -225,10 +225,15 @@ function Hud.start()
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if root and root:IsA("BasePart") then
-				local layer = math.clamp(PitLayout.layerAtY(root.Position.Y - 3.5), 1, Config.Pit.Layers)
+				local rawLayer = PitLayout.layerAtY(root.Position.Y - 3.5)
 				local pit = player:GetAttribute("Pit") or 1
-				local ore = Formulas.oreForLayer(pit, layer)
-				layerLabel.Text = string.format("Pozo %d · Capa %d · %s", pit, layer, if ore then ore.name else "")
+				if rawLayer < 1 then
+					layerLabel.Text = string.format("Pozo %d · Superficie", pit)
+				else
+					local layer = math.min(rawLayer, Config.Pit.Layers)
+					local ore = Formulas.oreForLayer(pit, layer)
+					layerLabel.Text = string.format("Pozo %d · Capa %d · %s", pit, layer, if ore then ore.name else "")
+				end
 			end
 		else
 			layerLabel.Text = "Spawn"

@@ -177,4 +177,20 @@ return {
 		PitService.clear(SLOT)
 		t.eq(found, false, "el bloque roto de la capa 7 se creó")
 	end,
+	["cada espacio tiene plataforma"] = function(t)
+		PitService.clear(SLOT)
+		PitService.build(SLOT, 1, 1, 1, 1)
+		local platform = workspace.Pits["Slot_" .. SLOT].Structure:FindFirstChild("Plataforma")
+		local unbreakable = 0
+		if platform then
+			for _, part in platform:GetChildren() do
+				if part:GetAttribute("Unbreakable") then
+					unbreakable += 1
+				end
+			end
+		end
+		PitService.clear(SLOT)
+		t.truthy(platform ~= nil, "falta la plataforma")
+		t.truthy(unbreakable > 0, "ninguna pieza es Unbreakable")
+	end,
 }

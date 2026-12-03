@@ -194,7 +194,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	Kit.give(player, if state then state.tier else 1)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid and humanoid:IsA("Humanoid") then
-		-- Morir dentro del pozo cuenta como salir: el pozo se borra.
+		-- Morir cuenta como salir: el pozo queda como estaba.
 		humanoid.Died:Connect(function()
 			local state = PlayerState.get(player)
 			if state then

@@ -1,5 +1,5 @@
 --!strict
--- Viajes: entrada de la mina, al spawn y a la última profundidad. Al salir del pozo, el pozo se borra.
+-- Viajes: entrada de la mina, al spawn y a la última profundidad. Salir no borra el pozo: se rearma desde su memoria al cambiar de pozo.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
+local PitMemory = require(script.Parent.PitMemory)
 local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
 local PortalService = require(script.Parent.PortalService)
@@ -68,22 +69,33 @@ function TravelService.canEnter(state: PlayerState.State, pit: any): boolean
 	return Formulas.pitAvailable(pit) and pit <= state.unlockedPit
 end
 
-local function intoPit(player: Player, state: PlayerState.State, pit: number, layer: number): TravelResult
+-- Arma el espacio con ese pozo solo si no es el que ya está armado (con su memoria).
+-- Quien ya llegó al fondo encuentra el portal abierto.
+function TravelService.ensurePit(state: PlayerState.State, pit: number)
+	local slot = state.slot :: number
+	if PitService.currentPit(slot) == pit then
+		return
+	end
+	local mem = PitMemory.forPit(state.memory, pit)
+	local deepest = PlayerState.deepestIn(state, pit)
+	PitService.build(slot, state.userId, pit, mem.lo, math.max(mem.lo, deepest), mem)
+	state.pit = pit -- el portal se abre según el pozo del estado
+	if deepest >= Config.Pit.Layers then
+		PortalService.openIn(state)
+	end
+end
+
+-- Un viaje completo: espacio, viaje en curso y destino. "destination" arma el pozo y devuelve a dónde ir.
+local function travel(player: Player, state: PlayerState.State, destination: () -> Vector3): TravelResult
 	if not TravelService.ensureSlot(state) then
 		return "NoSlot"
 	end
 	if not TravelService.tryBegin(state) then
 		return "Busy"
 	end
-	local slot = state.slot :: number
 	local ok, err = pcall(function()
-		PitService.build(slot, state.userId, pit, layer, layer)
-		state.pit = pit
-		-- Quien ya llegó al fondo encuentra el portal abierto.
-		if PlayerState.deepestIn(state, pit) >= Config.Pit.Layers then
-			PortalService.openIn(state)
-		end
-		moveTo(player, PitLayout.standPosition(slot, layer))
+		local position = destination()
+		moveTo(player, position)
 		PlayerState.publish(player, state)
 	end)
 	TravelService.finish(state) -- siempre, aunque falle, para no bloquear los viajes
@@ -94,22 +106,30 @@ local function intoPit(player: Player, state: PlayerState.State, pit: number, la
 end
 
 function TravelService.toPit(player: Player, state: PlayerState.State, pit: number, layer: number): TravelResult
-	return intoPit(player, state, pit, layer)
+	return travel(player, state, function()
+		local slot = state.slot :: number
+		TravelService.ensurePit(state, pit)
+		state.pit = pit
+		local mem = PitMemory.forPit(state.memory, pit)
+		return PitLayout.standPosition(slot, math.max(layer, mem.lo))
+	end)
 end
 
+-- La entrada de la mina deja al jugador en la plataforma sobre su Pozo 1.
 function TravelService.enterMine(player: Player, state: PlayerState.State): TravelResult
-	return TravelService.toPit(player, state, 1, 1)
+	return travel(player, state, function()
+		TravelService.ensurePit(state, 1)
+		state.pit = 1
+		return PitLayout.platformPosition(state.slot :: number)
+	end)
 end
 
 function TravelService.toDeepest(player: Player, state: PlayerState.State, pit: number): TravelResult
 	return TravelService.toPit(player, state, pit, TravelService.deepestStartLayer(state, pit))
 end
 
--- Sale del pozo sin mover al jugador (por ejemplo, al morir): el pozo se borra.
+-- Sale del pozo sin mover al jugador (por ejemplo, al morir): el pozo queda como estaba.
 function TravelService.leavePit(player: Player, state: PlayerState.State)
-	if state.slot then
-		PitService.clear(state.slot)
-	end
 	state.pit = nil
 	PlayerState.publish(player, state)
 end

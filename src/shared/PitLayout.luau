@@ -29,6 +29,13 @@ function PitLayout.standPosition(slot: number, layer: number): Vector3
 	return origin + Vector3.new(0, -(layer - 1) * Pit.BlockSize + 3, 0)
 end
 
+-- Punto 3 studs encima del piso de la plataforma, sobre el marco sur (fuera de la abertura).
+function PitLayout.platformPosition(slot: number): Vector3
+	local origin = PitLayout.slotOrigin(slot)
+	local inner = Pit.Width * Pit.BlockSize
+	return origin + Vector3.new(0, Pit.PlatformHeight + 0.5 + 3, inner / 2 + Pit.PlatformWidth / 2)
+end
+
 -- Capa que contiene esa altura. Por encima del pozo devuelve 0 o menos.
 function PitLayout.layerAtY(y: number): number
 	return math.floor((Pit.Origin.Y - y) / Pit.BlockSize) + 1
