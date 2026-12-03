@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
 local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
@@ -61,7 +62,12 @@ local function spawnPosition(): Vector3
 	return Vector3.new(0, 10, 0)
 end
 
-local function intoPit(player: Player, state: PlayerState.State, layer: number): TravelResult
+-- ¿Puede entrar a ese pozo? Acepta cualquier valor (el cliente puede mandar basura).
+function TravelService.canEnter(state: PlayerState.State, pit: any): boolean
+	return Formulas.pitAvailable(pit) and pit <= state.unlockedPit
+end
+
+local function intoPit(player: Player, state: PlayerState.State, pit: number, layer: number): TravelResult
 	if not TravelService.ensureSlot(state) then
 		return "NoSlot"
 	end
@@ -70,8 +76,8 @@ local function intoPit(player: Player, state: PlayerState.State, layer: number):
 	end
 	local slot = state.slot :: number
 	local ok, err = pcall(function()
-		PitService.build(slot, state.userId, 1, layer)
-		state.pit = 1
+		PitService.build(slot, state.userId, pit, layer)
+		state.pit = pit
 		moveTo(player, PitLayout.standPosition(slot, layer))
 		PlayerState.publish(player, state)
 	end)
@@ -82,12 +88,16 @@ local function intoPit(player: Player, state: PlayerState.State, layer: number):
 	return "Ok"
 end
 
-function TravelService.enterMine(player: Player, state: PlayerState.State): TravelResult
-	return intoPit(player, state, 1)
+function TravelService.toPit(player: Player, state: PlayerState.State, pit: number, layer: number): TravelResult
+	return intoPit(player, state, pit, layer)
 end
 
-function TravelService.toDeepest(player: Player, state: PlayerState.State): TravelResult
-	return intoPit(player, state, TravelService.deepestStartLayer(state, 1))
+function TravelService.enterMine(player: Player, state: PlayerState.State): TravelResult
+	return TravelService.toPit(player, state, 1, 1)
+end
+
+function TravelService.toDeepest(player: Player, state: PlayerState.State, pit: number): TravelResult
+	return TravelService.toPit(player, state, pit, TravelService.deepestStartLayer(state, pit))
 end
 
 -- Sale del pozo sin mover al jugador (por ejemplo, al morir): el pozo se borra.

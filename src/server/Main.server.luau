@@ -24,6 +24,7 @@ local ShopService = require(script.Parent.ShopService)
 local Prompts = require(script.Parent.Prompts)
 local TravelService = require(script.Parent.TravelService)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
 for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyTier", "Notify" } do
 	Remotes.get(name)
@@ -96,10 +97,14 @@ Remotes.get("BuyTier").OnServerEvent:Connect(function(player: Player, tier: any)
 	end
 end)
 
--- Botones de teletransporte del HUD, con espera entre usos.
+-- Teletransporte del HUD: "Spawn" o un número de pozo, con espera entre usos.
 Remotes.get("Travel").OnServerEvent:Connect(function(player: Player, dest: any)
 	local state = PlayerState.get(player)
-	if not state or (dest ~= "Spawn" and dest ~= "Deepest") then
+	if not state then
+		return
+	end
+	if dest ~= "Spawn" and not TravelService.canEnter(state, dest) then
+		Notify:FireClient(player, "PitLocked") -- antes de la espera: un pedido malo no la gasta
 		return
 	end
 	local now = os.clock()
@@ -110,11 +115,14 @@ Remotes.get("Travel").OnServerEvent:Connect(function(player: Player, dest: any)
 	state.lastTravel = now
 	local result = if dest == "Spawn"
 		then TravelService.toSpawn(player, state)
-		else TravelService.toDeepest(player, state)
+		else TravelService.toDeepest(player, state, dest :: number)
 	if result == "NoSlot" then
 		Notify:FireClient(player, "NoSlot")
 	elseif result == "Ok" then
 		Notify:FireClient(player, "Teleported")
+		if dest ~= "Spawn" and not Formulas.canExtract(state.tier, dest :: number) then
+			Notify:FireClient(player, "TierTooLow", Config.Pits[dest :: number].minTier)
+		end
 	end
 end)
 

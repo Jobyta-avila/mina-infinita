@@ -18,10 +18,25 @@ return {
 		local s = PlayerState.new(1)
 		t.eq(TravelService.deepestStartLayer(s, 1), 1)
 	end,
-	["la última profundidad es la capa más honda"] = function(t)
+	["solo se entra a pozos desbloqueados"] = function(t)
+		local s = PlayerState.new(1)
+		t.eq(TravelService.canEnter(s, 1), true)
+		t.eq(TravelService.canEnter(s, 2), false)
+		s.unlockedPit = 2
+		t.eq(TravelService.canEnter(s, 2), true)
+	end,
+	["destinos inválidos se rechazan"] = function(t)
+		local s = PlayerState.new(1)
+		s.unlockedPit = 3
+		for _, bad in { 0, 3, 99, 1.5, "1", nil, {}, 0 / 0 } do
+			t.eq(TravelService.canEnter(s, bad :: any), false, tostring(bad))
+		end
+	end,
+	["la última profundidad se cuenta por pozo"] = function(t)
 		local s = PlayerState.new(1)
 		s.deepest[1] = 17
 		t.eq(TravelService.deepestStartLayer(s, 1), 17)
+		t.eq(TravelService.deepestStartLayer(s, 2), 1)
 	end,
 	["quien entró sin pozo libre recibe uno al viajar"] = function(t)
 		local s = PlayerState.new(4242)

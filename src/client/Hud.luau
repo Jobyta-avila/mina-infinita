@@ -23,6 +23,7 @@ local NOTICES: { [string]: string } = {
 	AlreadyOwned = "Ya tienes ese pico",
 	TierTooLow = "Tu pico no puede extraer este mineral. Necesitas Tier %d",
 	Sold = "Vendiste por $%d",
+	PitLocked = "Ese pozo está bloqueado",
 	NoSlot = "Todos los pozos están ocupados, prueba en un momento",
 }
 
@@ -203,7 +204,7 @@ function Hud.start()
 	-- Espera entre teletransportes (el servidor también la aplica).
 	local Travel = Remotes.get("Travel")
 	local lastTravel = -math.huge
-	local function onTravel(dest: string)
+	local function onTravel(dest: string | number)
 		if os.clock() - lastTravel < Config.TeleportCooldown then
 			showNotice(NOTICES.Cooldown)
 			return
@@ -215,7 +216,7 @@ function Hud.start()
 		onTravel("Spawn")
 	end)
 	toDeepest.Activated:Connect(function()
-		onTravel("Deepest")
+		onTravel(1) -- temporal: la Tarea 8 reemplaza estos botones
 	end)
 
 	local function refreshStats()
