@@ -1,5 +1,5 @@
 --!strict
--- Pantalla del jugador: dinero, mochila, capa, botones de teletransporte y avisos.
+-- Pantalla del jugador: dinero, mochila, capa, botón de teletransporte y avisos.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
 local Remotes = require(Shared.Remotes)
+local TravelMenu = require(script.Parent.TravelMenu)
 local UiStyle = require(Shared.UiStyle)
 
 local player = Players.LocalPlayer
@@ -23,7 +24,7 @@ local NOTICES: { [string]: string } = {
 	MaxLevel = "Nivel máximo",
 	AlreadyOwned = "Ya tienes ese pico",
 	TierTooLow = "Tu pico no puede extraer este mineral. Necesitas Tier %d",
-	Sold = "Vendiste por $%d",
+	Sold = "Vendiste por %s",
 	PitLocked = "Ese pozo está bloqueado",
 	PortalFound = "Encontraste el portal a la %s",
 	PortalUnlocked = "¡Desbloqueaste la %s!",
@@ -62,15 +63,6 @@ local function textLabel(name: string, parent: Instance, order: number, width: n
 	maxText(label, 26)
 	label.Parent = parent
 	return label
-end
-
-local function travelButton(name: string, text: string, parent: Instance, order: number): ImageButton
-	local button = UiStyle.button("Primary", text)
-	button.Name = name
-	button.LayoutOrder = order
-	button.Size = UDim2.fromScale(1, 0.46)
-	button.Parent = parent
-	return button
 end
 
 function Hud.start()
@@ -113,25 +105,18 @@ function Hud.start()
 	local backpack = textLabel("Mochila", stats, 2, 0.36)
 	local layerLabel = textLabel("Capa", stats, 3, 0.36)
 
-	-- Botones de teletransporte (a la derecha, por encima del botón de saltar en móvil).
-	local travel = Instance.new("Frame")
-	travel.Name = "Teletransporte"
-	travel.AnchorPoint = Vector2.new(1, 0.5)
-	travel.Position = UDim2.fromScale(0.99, 0.4)
-	travel.Size = UDim2.fromScale(0.2, 0.2)
-	travel.BackgroundTransparency = 1
-	local travelList = Instance.new("UIListLayout")
-	travelList.SortOrder = Enum.SortOrder.LayoutOrder
-	travelList.Padding = UDim.new(0.08, 0)
-	travelList.Parent = travel
+	-- Botón que abre el menú de teletransporte (a la derecha, por encima del botón de saltar en móvil).
+	local openTravel = UiStyle.button("Primary", "Teletransportar")
+	openTravel.Name = "Teletransportar"
+	openTravel.AnchorPoint = Vector2.new(1, 0.5)
+	openTravel.Position = UDim2.fromScale(0.99, 0.4)
+	openTravel.Size = UDim2.fromScale(0.2, 0.1)
 	local travelSize = Instance.new("UISizeConstraint")
-	travelSize.MinSize = Vector2.new(130, 90)
-	travelSize.MaxSize = Vector2.new(260, 130)
-	travelSize.Parent = travel
-	travel.Parent = gui
-
-	local toSpawn = travelButton("AlSpawn", "Al spawn", travel, 1)
-	local toDeepest = travelButton("UltimaProfundidad", "A la última profundidad", travel, 2)
+	travelSize.MinSize = Vector2.new(130, 40)
+	travelSize.MaxSize = Vector2.new(260, 56)
+	travelSize.Parent = openTravel
+	openTravel.Parent = gui
+	TravelMenu.start(openTravel)
 
 	-- Aviso central.
 	local notice = Instance.new("TextLabel")
@@ -191,31 +176,17 @@ function Hud.start()
 					showNotice(string.format(template, def.name))
 				end
 			else
-				showNotice(if amount then string.format(template, amount) else template)
+				if code == "Sold" and amount then
+					showNotice(string.format(template, Formulas.formatMoney(amount)))
+				else
+					showNotice(if amount then string.format(template, amount) else template)
+				end
 			end
 		end
 	end)
 
-	-- Espera entre teletransportes (el servidor también la aplica).
-	local Travel = Remotes.get("Travel")
-	local lastTravel = -math.huge
-	local function onTravel(dest: string | number)
-		if os.clock() - lastTravel < Config.TeleportCooldown then
-			showNotice(NOTICES.Cooldown)
-			return
-		end
-		lastTravel = os.clock()
-		Travel:FireServer(dest)
-	end
-	toSpawn.Activated:Connect(function()
-		onTravel("Spawn")
-	end)
-	toDeepest.Activated:Connect(function()
-		onTravel(1) -- temporal: la Tarea 8 reemplaza estos botones
-	end)
-
 	local function refreshStats()
-		money.Text = "$" .. tostring(player:GetAttribute("Money") or 0)
+		money.Text = Formulas.formatMoney(player:GetAttribute("Money") or 0)
 		local used = player:GetAttribute("BackpackUsed") or 0
 		local capacity = player:GetAttribute("BackpackCapacity") or 0
 		backpack.Text = string.format("Mochila: %d / %d", used, capacity)
@@ -231,24 +202,13 @@ function Hud.start()
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if root and root:IsA("BasePart") then
 				local layer = math.clamp(PitLayout.layerAtY(root.Position.Y - 3.5), 1, Config.Pit.Layers)
-				local ore = Formulas.oreForLayer(1, layer)
-				layerLabel.Text = string.format("Capa %d · %s", layer, if ore then ore.name else "")
+				local pit = player:GetAttribute("Pit") or 1
+				local ore = Formulas.oreForLayer(pit, layer)
+				layerLabel.Text = string.format("Pozo %d · Capa %d · %s", pit, layer, if ore then ore.name else "")
 			end
 		else
 			layerLabel.Text = "Spawn"
 		end
-		-- Cuenta atrás de los botones
-		local remaining = Config.TeleportCooldown - (os.clock() - lastTravel)
-		local waiting = remaining > 0
-		UiStyle.setText(toSpawn, if waiting then string.format("Al spawn (%d)", math.ceil(remaining)) else "Al spawn")
-		UiStyle.setText(
-			toDeepest,
-			if waiting
-				then string.format("A la última profundidad (%d)", math.ceil(remaining))
-				else "A la última profundidad"
-		)
-		UiStyle.setKind(toSpawn, if waiting then "Disabled" else "Primary")
-		UiStyle.setKind(toDeepest, if waiting then "Disabled" else "Primary")
 	end)
 end
 
