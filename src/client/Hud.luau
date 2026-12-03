@@ -38,31 +38,34 @@ local TELEPORT_SOUND_ID = "rbxassetid://15675028888"
 
 local Hud = {}
 
-local function corner(parent: Instance, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
-end
-
 local function maxText(parent: Instance, size: number)
 	local limit = Instance.new("UITextSizeConstraint")
 	limit.MaxTextSize = size
 	limit.Parent = parent
 end
 
-local function textLabel(name: string, parent: Instance, order: number, width: number): TextLabel
+-- Panel con imagen y un texto encima. Devuelve el panel y el texto.
+local function hudPanel(name: string, parent: Instance, order: number, width: number): (ImageLabel, TextLabel)
+	local panel = UiStyle.image("PanelHUD")
+	panel.Name = name
+	panel.LayoutOrder = order
+	panel.Size = UDim2.fromScale(width, 1)
+	panel.Parent = parent
 	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.LayoutOrder = order
-	label.Size = UDim2.fromScale(width, 1)
+	label.Name = "Texto"
+	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextStrokeTransparency = 0.5
 	label.TextScaled = true
 	label.Font = Enum.Font.GothamBold
 	maxText(label, 26)
-	label.Parent = parent
-	return label
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.05, 0)
+	pad.PaddingRight = UDim.new(0.05, 0)
+	pad.Parent = label
+	label.Parent = panel
+	return panel, label
 end
 
 function Hud.start()
@@ -78,16 +81,8 @@ function Hud.start()
 	stats.Name = "Estado"
 	stats.AnchorPoint = Vector2.new(0.5, 0)
 	stats.Position = UDim2.fromScale(0.5, 0.01)
-	stats.Size = UDim2.fromScale(0.5, 0.07)
-	stats.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-	stats.BackgroundTransparency = 0.35
-	corner(stats, 10)
-	local statsPad = Instance.new("UIPadding")
-	statsPad.PaddingLeft = UDim.new(0.02, 0)
-	statsPad.PaddingRight = UDim.new(0.02, 0)
-	statsPad.PaddingTop = UDim.new(0.12, 0)
-	statsPad.PaddingBottom = UDim.new(0.12, 0)
-	statsPad.Parent = stats
+	stats.Size = UDim2.fromScale(0.6, 0.1)
+	stats.BackgroundTransparency = 1
 	local statsList = Instance.new("UIListLayout")
 	statsList.FillDirection = Enum.FillDirection.Horizontal
 	statsList.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -95,15 +90,29 @@ function Hud.start()
 	statsList.Padding = UDim.new(0.02, 0)
 	statsList.Parent = stats
 	local statsSize = Instance.new("UISizeConstraint")
-	statsSize.MinSize = Vector2.new(320, 32)
-	statsSize.MaxSize = Vector2.new(640, 52)
+	statsSize.MinSize = Vector2.new(360, 48)
+	statsSize.MaxSize = Vector2.new(720, 68)
 	statsSize.Parent = stats
 	stats.Parent = gui
 
-	local money = textLabel("Dinero", stats, 1, 0.24)
+	local _, money = hudPanel("Dinero", stats, 1, 0.24)
 	money.TextColor3 = Color3.fromRGB(255, 220, 90)
-	local backpack = textLabel("Mochila", stats, 2, 0.36)
-	local layerLabel = textLabel("Capa", stats, 3, 0.36)
+	local backpackPanel, backpack = hudPanel("Mochila", stats, 2, 0.36)
+	local _, layerLabel = hudPanel("Capa", stats, 3, 0.36)
+
+	-- Barra de mochila bajo el texto: el relleno crece con lo que llevas.
+	backpack.Size = UDim2.fromScale(1, 0.58)
+	local barBg = UiStyle.image("BarBg")
+	barBg.Name = "Barra"
+	barBg.AnchorPoint = Vector2.new(0.5, 1)
+	barBg.Position = UDim2.fromScale(0.5, 0.92)
+	barBg.Size = UDim2.fromScale(0.86, 0.3)
+	barBg.Parent = backpackPanel
+	local barFill = UiStyle.image("BarFill")
+	barFill.Name = "Relleno"
+	barFill.Size = UDim2.fromScale(0, 1)
+	barFill.Visible = false
+	barFill.Parent = barBg
 
 	-- Botón que abre el menú de teletransporte (a la derecha, por encima del botón de saltar en móvil).
 	local openTravel = UiStyle.button("Primary", "Teletransportar")
@@ -119,29 +128,38 @@ function Hud.start()
 	TravelMenu.start(openTravel)
 
 	-- Aviso central.
-	local notice = Instance.new("TextLabel")
+	local notice = UiStyle.image("BannerWarning")
 	notice.Name = "Aviso"
 	notice.AnchorPoint = Vector2.new(0.5, 0)
 	notice.Position = UDim2.fromScale(0.5, 0.11)
 	notice.Size = UDim2.fromScale(0.45, 0.07)
-	notice.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-	notice.BackgroundTransparency = 0.25
-	notice.TextColor3 = Color3.new(1, 1, 1)
-	notice.TextScaled = true
-	notice.Font = Enum.Font.GothamBold
 	notice.Visible = false
-	corner(notice, 8)
 	local noticeSize = Instance.new("UISizeConstraint")
 	noticeSize.MinSize = Vector2.new(220, 30)
 	noticeSize.MaxSize = Vector2.new(520, 56)
 	noticeSize.Parent = notice
+	local noticeText = Instance.new("TextLabel")
+	noticeText.Name = "Texto"
+	noticeText.Size = UDim2.fromScale(1, 1)
+	noticeText.BackgroundTransparency = 1
+	noticeText.TextColor3 = Color3.new(1, 1, 1)
+	noticeText.TextScaled = true
+	noticeText.Font = Enum.Font.GothamBold
+	maxText(noticeText, 24)
+	local noticePad = Instance.new("UIPadding")
+	noticePad.PaddingLeft = UDim.new(0.05, 0)
+	noticePad.PaddingRight = UDim.new(0.05, 0)
+	noticePad.PaddingTop = UDim.new(0.12, 0)
+	noticePad.PaddingBottom = UDim.new(0.12, 0)
+	noticePad.Parent = noticeText
+	noticeText.Parent = notice
 	notice.Parent = gui
 
 	local noticeToken = 0
 	local function showNotice(text: string)
 		noticeToken += 1
 		local token = noticeToken
-		notice.Text = text
+		noticeText.Text = text
 		notice.Visible = true
 		task.delay(2, function()
 			if token == noticeToken then
@@ -190,7 +208,13 @@ function Hud.start()
 		local used = player:GetAttribute("BackpackUsed") or 0
 		local capacity = player:GetAttribute("BackpackCapacity") or 0
 		backpack.Text = string.format("Mochila: %d / %d", used, capacity)
-		backpack.TextColor3 = if used >= capacity and capacity > 0 then Color3.fromRGB(255, 90, 90) else Color3.new(1, 1, 1)
+		local isFull = used >= capacity and capacity > 0
+		backpack.TextColor3 = if isFull then Color3.fromRGB(255, 90, 90) else Color3.new(1, 1, 1)
+		UiStyle.setKind(backpackPanel, if isFull then "PanelHUDAlert" else "PanelHUD")
+		UiStyle.setKind(barFill, if isFull then "BarFillFull" else "BarFill")
+		local ratio = if capacity > 0 then math.clamp(used / capacity, 0, 1) else 0
+		barFill.Size = UDim2.fromScale(ratio, 1)
+		barFill.Visible = used > 0
 	end
 	player.AttributeChanged:Connect(refreshStats)
 	refreshStats()

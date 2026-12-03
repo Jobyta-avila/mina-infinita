@@ -22,12 +22,6 @@ type Row = {
 	pit: number?, -- nil = spawn
 }
 
-local function corner(parent: Instance, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
-end
-
 local TravelMenu = {}
 
 function TravelMenu.start(openButton: ImageButton)
@@ -40,14 +34,11 @@ function TravelMenu.start(openButton: ImageButton)
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = Instance.new("Frame")
+	local panel = UiStyle.image("ModalWindow")
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromScale(0.6, 0.8)
-	panel.BackgroundColor3 = Color3.fromRGB(25, 28, 38)
-	panel.BackgroundTransparency = 0.05
-	corner(panel, 12)
 	local sizeLimit = Instance.new("UISizeConstraint")
 	sizeLimit.MinSize = Vector2.new(300, 220)
 	sizeLimit.MaxSize = Vector2.new(560, 440)
@@ -225,7 +216,7 @@ function TravelMenu.start(openButton: ImageButton)
 		end
 		shown = seconds
 		UiStyle.setText(openButton, if seconds > 0 then string.format("%s (%d)", BUTTON_TEXT, seconds) else BUTTON_TEXT)
-		UiStyle.setKind(openButton, if seconds > 0 then "Disabled" else "Primary")
+		UiStyle.setKind(openButton, if seconds > 0 then "Cooldown" else "Primary")
 		refresh()
 	end)
 	refresh()

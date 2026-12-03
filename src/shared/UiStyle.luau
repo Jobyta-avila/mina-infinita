@@ -1,56 +1,112 @@
 --!strict
--- Estilo común de botones. Las imágenes (hechas en Figma) se enchufan en Images; mientras estén vacías se usa el color de respaldo.
+-- Estilo común de botones y paneles. Las imágenes (hechas en Figma) van en Images; un id vacío usa el color de respaldo.
 
-export type Kind = "Primary" | "Disabled" | "Bought" | "Close" | "RowUnlocked" | "RowLocked" | "RowSoon"
+export type Kind =
+	"Primary"
+	| "Disabled"
+	| "Bought"
+	| "Cooldown"
+	| "Close"
+	| "RowUnlocked"
+	| "RowLocked"
+	| "RowSoon"
+	| "PanelHUD"
+	| "PanelHUDAlert"
+	| "BannerWarning"
+	| "BarBg"
+	| "BarFill"
+	| "BarFillFull"
+	| "ModalWindow"
+
+type Imageable = ImageButton | ImageLabel
 
 local UiStyle = {}
 
--- Único lugar con ids de imágenes de botones (la Tarea 9 los rellena).
+-- Único lugar con ids de imágenes. Están dibujadas a 2x: se usan con SliceScale 0.5.
+local BUTTON = Rect.new(16, 16, 112, 48)
+local ROW = Rect.new(16, 16, 240, 48)
+local BAR_FILL = Rect.new(10, 10, 54, 16)
 UiStyle.Images = {
-	Primary = { id = "", slice = Rect.new(16, 16, 48, 48) },
-	Disabled = { id = "", slice = Rect.new(16, 16, 48, 48) },
-	Bought = { id = "", slice = Rect.new(16, 16, 48, 48) },
-	Close = { id = "", slice = Rect.new(16, 16, 48, 48) },
-	RowUnlocked = { id = "", slice = Rect.new(16, 16, 48, 48) },
-	RowLocked = { id = "", slice = Rect.new(16, 16, 48, 48) },
-	RowSoon = { id = "", slice = Rect.new(16, 16, 48, 48) },
+	Primary = { id = "rbxassetid://114715823760011", slice = BUTTON },
+	Disabled = { id = "rbxassetid://131805929046004", slice = BUTTON },
+	Bought = { id = "rbxassetid://96074354255548", slice = BUTTON },
+	Cooldown = { id = "rbxassetid://126558818060727", slice = BUTTON },
+	Close = { id = "rbxassetid://129345998820562", slice = Rect.new(16, 16, 48, 48) },
+	RowUnlocked = { id = "rbxassetid://136853230588138", slice = ROW },
+	RowLocked = { id = "rbxassetid://94543452549063", slice = ROW },
+	RowSoon = { id = "rbxassetid://129270054523248", slice = ROW },
+	PanelHUD = { id = "rbxassetid://70584425402194", slice = BUTTON },
+	PanelHUDAlert = { id = "rbxassetid://103228795197493", slice = BUTTON },
+	BannerWarning = { id = "rbxassetid://71076281452014", slice = ROW },
+	BarBg = { id = "rbxassetid://119135925860179", slice = Rect.new(12, 12, 116, 20) },
+	BarFill = { id = "rbxassetid://86479652902611", slice = BAR_FILL },
+	BarFillFull = { id = "rbxassetid://135544009650642", slice = BAR_FILL },
+	ModalWindow = { id = "rbxassetid://80554264672167", slice = Rect.new(24, 24, 104, 104) },
 } :: { [Kind]: { id: string, slice: Rect } }
 
-UiStyle.LockIcon = ""
+UiStyle.LockIcon = "rbxassetid://72364881945370"
 
 UiStyle.Fallback = {
 	Primary = Color3.fromRGB(60, 150, 80),
 	Disabled = Color3.fromRGB(90, 90, 90),
 	Bought = Color3.fromRGB(70, 120, 120),
+	Cooldown = Color3.fromRGB(90, 90, 90),
 	Close = Color3.fromRGB(120, 50, 50),
 	RowUnlocked = Color3.fromRGB(40, 44, 58),
 	RowLocked = Color3.fromRGB(30, 32, 42),
 	RowSoon = Color3.fromRGB(34, 36, 46),
+	PanelHUD = Color3.fromRGB(20, 20, 25),
+	PanelHUDAlert = Color3.fromRGB(110, 30, 30),
+	BannerWarning = Color3.fromRGB(150, 40, 40),
+	BarBg = Color3.fromRGB(15, 15, 20),
+	BarFill = Color3.fromRGB(60, 150, 80),
+	BarFillFull = Color3.fromRGB(200, 60, 60),
+	ModalWindow = Color3.fromRGB(25, 28, 38),
 } :: { [Kind]: Color3 }
 
-local function apply(button: ImageButton, kind: Kind)
+local CORNER = "Esquinas"
+
+local function apply(gui: Imageable, kind: Kind)
 	local img = UiStyle.Images[kind]
+	local corner = gui:FindFirstChild(CORNER)
 	if img.id ~= "" then
-		button.Image = img.id
-		button.ScaleType = Enum.ScaleType.Slice
-		button.SliceCenter = img.slice
-		button.BackgroundTransparency = 1
+		gui.Image = img.id
+		gui.ScaleType = Enum.ScaleType.Slice
+		gui.SliceCenter = img.slice
+		gui.SliceScale = 0.5
+		gui.BackgroundTransparency = 1
+		if corner then
+			corner:Destroy()
+		end
 	else
-		button.Image = ""
-		button.BackgroundColor3 = UiStyle.Fallback[kind]
-		button.BackgroundTransparency = 0
+		gui.Image = ""
+		gui.ScaleType = Enum.ScaleType.Stretch
+		gui.SliceCenter = Rect.new(0, 0, 0, 0)
+		gui.SliceScale = 1
+		gui.BackgroundColor3 = UiStyle.Fallback[kind]
+		gui.BackgroundTransparency = 0
+		if not corner then
+			local c = Instance.new("UICorner")
+			c.Name = CORNER
+			c.CornerRadius = UDim.new(0, 8)
+			c.Parent = gui
+		end
 	end
+end
+
+-- Imagen sin texto (paneles, barras, ventanas).
+function UiStyle.image(kind: Kind): ImageLabel
+	local label = Instance.new("ImageLabel")
+	label.BorderSizePixel = 0
+	apply(label, kind)
+	return label
 end
 
 function UiStyle.button(kind: Kind, text: string): ImageButton
 	local button = Instance.new("ImageButton")
 	button.AutoButtonColor = true
+	button.BorderSizePixel = 0
 	apply(button, kind)
-	if UiStyle.Images[kind].id == "" then
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, 8)
-		c.Parent = button
-	end
 
 	local label = Instance.new("TextLabel")
 	label.Name = "Texto"
@@ -73,8 +129,9 @@ function UiStyle.button(kind: Kind, text: string): ImageButton
 	return button
 end
 
-function UiStyle.setKind(button: ImageButton, kind: Kind)
-	apply(button, kind)
+-- Cambia el aspecto de un botón o imagen creados con UiStyle.
+function UiStyle.setKind(gui: Imageable, kind: Kind)
+	apply(gui, kind)
 end
 
 function UiStyle.setText(button: ImageButton, text: string)
@@ -90,6 +147,7 @@ function UiStyle.lockIcon(): GuiObject
 		icon.Name = "Candado"
 		icon.BackgroundTransparency = 1
 		icon.Image = UiStyle.LockIcon
+		icon.ScaleType = Enum.ScaleType.Fit
 		return icon
 	end
 	local label = Instance.new("TextLabel")

@@ -1,26 +1,91 @@
 local UiStyle = require(game:GetService("ReplicatedStorage").Shared.UiStyle)
 
+-- Ejecuta f con los ids de imagen vacíos (modo respaldo) o con el id dado, y los restaura.
+local function withImage(kind: string, id: string, f: () -> ())
+	local saved = UiStyle.Images[kind]
+	UiStyle.Images[kind] = { id = id, slice = saved.slice }
+	local ok, err = pcall(f)
+	UiStyle.Images[kind] = saved
+	assert(ok, err)
+end
+
 return {
+	["todos los tipos tienen imagen con id y slice"] = function(t)
+		for kind, img in UiStyle.Images do
+			t.truthy(img.id:match("^rbxassetid://%d+$") ~= nil)
+			t.truthy(UiStyle.Fallback[kind] ~= nil)
+		end
+		t.eq(UiStyle.LockIcon:match("^rbxassetid://%d+$") ~= nil, true)
+	end,
 	["sin imagen el botón usa el color de respaldo"] = function(t)
-		local b = UiStyle.button("Primary", "Comprar")
-		t.truthy(b:IsA("ImageButton")); t.eq(b.Image, ""); t.truthy(b.BackgroundTransparency < 1)
-		t.eq(b.BackgroundColor3, UiStyle.Fallback.Primary); t.eq(b.Texto.Text, "Comprar")
+		withImage("Primary", "", function()
+			local b = UiStyle.button("Primary", "Comprar")
+			t.truthy(b:IsA("ImageButton")); t.eq(b.Image, ""); t.truthy(b.BackgroundTransparency < 1)
+			t.eq(b.BackgroundColor3, UiStyle.Fallback.Primary); t.eq(b.Texto.Text, "Comprar")
+			t.truthy(b:FindFirstChildOfClass("UICorner") ~= nil)
+			t.eq(b.ScaleType, Enum.ScaleType.Stretch)
+		end)
 	end,
 	["con imagen el botón usa la imagen estirada"] = function(t)
-		local saved = UiStyle.Images.Primary
-		UiStyle.Images.Primary = { id = "rbxassetid://1", slice = Rect.new(16, 16, 48, 48) }
-		local b = UiStyle.button("Primary", "Comprar")
-		UiStyle.Images.Primary = saved
-		t.eq(b.Image, "rbxassetid://1"); t.eq(b.ScaleType, Enum.ScaleType.Slice)
-		t.eq(b.SliceCenter, Rect.new(16, 16, 48, 48)); t.eq(b.BackgroundTransparency, 1); t.eq(b.Texto.Text, "Comprar")
+		withImage("Primary", "rbxassetid://1", function()
+			local b = UiStyle.button("Primary", "Comprar")
+			t.eq(b.Image, "rbxassetid://1"); t.eq(b.ScaleType, Enum.ScaleType.Slice)
+			t.eq(b.SliceCenter, UiStyle.Images.Primary.slice); t.eq(b.SliceScale, 0.5)
+			t.eq(b.BackgroundTransparency, 1); t.eq(b.Texto.Text, "Comprar")
+			t.eq(b:FindFirstChildOfClass("UICorner"), nil)
+		end)
 	end,
 	["cambiar de estado y de texto"] = function(t)
 		local b = UiStyle.button("Primary", "Comprar $10")
 		UiStyle.setKind(b, "Disabled"); UiStyle.setText(b, "Máximo")
-		t.eq(b.BackgroundColor3, UiStyle.Fallback.Disabled); t.eq(b.Texto.Text, "Máximo")
+		t.eq(b.Image, UiStyle.Images.Disabled.id); t.eq(b.Texto.Text, "Máximo")
+	end,
+	["setKind a modo imagen quita la esquina y pone slice"] = function(t)
+		local b
+		withImage("Disabled", "", function()
+			b = UiStyle.button("Disabled", "x")
+			t.truthy(b:FindFirstChildOfClass("UICorner") ~= nil)
+		end)
+		UiStyle.setKind(b, "Primary")
+		t.eq(b.Image, UiStyle.Images.Primary.id); t.eq(b.ScaleType, Enum.ScaleType.Slice)
+		t.eq(b.SliceCenter, UiStyle.Images.Primary.slice); t.eq(b.SliceScale, 0.5)
+		t.eq(b.BackgroundTransparency, 1); t.eq(b:FindFirstChildOfClass("UICorner"), nil)
+	end,
+	["cambios repetidos de imagen a respaldo y de vuelta"] = function(t)
+		local b = UiStyle.button("Primary", "x")
+		withImage("Disabled", "", function()
+			for _ = 1, 3 do
+				UiStyle.setKind(b, "Disabled")
+				t.eq(b.Image, ""); t.eq(b.ScaleType, Enum.ScaleType.Stretch); t.eq(b.SliceScale, 1)
+				t.eq(b.SliceCenter, Rect.new(0, 0, 0, 0)); t.eq(b.BackgroundColor3, UiStyle.Fallback.Disabled)
+				t.eq(b.BackgroundTransparency, 0)
+				local corners = 0
+				for _, c in b:GetChildren() do
+					if c:IsA("UICorner") then corners += 1 end
+				end
+				t.eq(corners, 1)
+				UiStyle.setKind(b, "Primary")
+				t.eq(b.ScaleType, Enum.ScaleType.Slice); t.eq(b.SliceScale, 0.5)
+				t.eq(b:FindFirstChildOfClass("UICorner"), nil)
+			end
+		end)
+	end,
+	["image crea un panel con imagen y setKind lo cambia"] = function(t)
+		local p = UiStyle.image("PanelHUD")
+		t.truthy(p:IsA("ImageLabel")); t.eq(p.Image, UiStyle.Images.PanelHUD.id)
+		UiStyle.setKind(p, "PanelHUDAlert")
+		t.eq(p.Image, UiStyle.Images.PanelHUDAlert.id); t.eq(p.ScaleType, Enum.ScaleType.Slice)
+	end,
+	["candado con imagen usa Fit"] = function(t)
+		local icon = UiStyle.lockIcon()
+		t.truthy(icon:IsA("ImageLabel")); t.eq((icon :: ImageLabel).Image, UiStyle.LockIcon)
+		t.eq((icon :: ImageLabel).ScaleType, Enum.ScaleType.Fit)
 	end,
 	["candado de respaldo"] = function(t)
+		local saved = UiStyle.LockIcon
+		UiStyle.LockIcon = ""
 		local icon = UiStyle.lockIcon()
+		UiStyle.LockIcon = saved
 		t.truthy(icon:IsA("TextLabel")); t.eq((icon :: TextLabel).Text, "🔒")
 	end,
 }

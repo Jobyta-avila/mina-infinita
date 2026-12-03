@@ -68,14 +68,11 @@ function UpgradeMenu.start()
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = Instance.new("Frame")
+	local panel = UiStyle.image("ModalWindow")
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.fromScale(0.5, 0.72)
-	panel.BackgroundColor3 = Color3.fromRGB(25, 28, 38)
-	panel.BackgroundTransparency = 0.05
-	corner(panel, 12)
 	local sizeLimit = Instance.new("UISizeConstraint")
 	sizeLimit.MinSize = Vector2.new(300, 220)
 	sizeLimit.MaxSize = Vector2.new(560, 440)
