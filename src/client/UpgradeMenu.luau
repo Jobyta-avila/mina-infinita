@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Formulas = require(Shared.Formulas)
@@ -21,6 +22,9 @@ local STATS = {
 }
 
 local CLOSE_DISTANCE = 16
+
+-- Sonido de forja al comprar una mejora ("Metal Impact Sledge Hammer Hits On 5 Ft I-Beam 14", Pro Sound Effects).
+local UPGRADE_SOUND_ID = "rbxassetid://9125672731"
 
 local function formatStat(stat: string, value: number): string
 	if stat == "Speed" then
@@ -41,6 +45,18 @@ local UpgradeMenu = {}
 
 function UpgradeMenu.start()
 	local BuyUpgrade = Remotes.get("BuyUpgrade")
+
+	-- Suena solo cuando el servidor confirma la compra.
+	local upgradeSound = Instance.new("Sound")
+	upgradeSound.Name = "Mejora"
+	upgradeSound.SoundId = UPGRADE_SOUND_ID
+	upgradeSound.Volume = 0.6
+	upgradeSound.Parent = SoundService
+	Remotes.get("Notify").OnClientEvent:Connect(function(code: string)
+		if code == "Upgraded" then
+			upgradeSound:Play()
+		end
+	end)
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "MenuMejoras"

@@ -70,6 +70,7 @@ Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: a
 	local ok, reason = ShopService.buyUpgrade(state, stat)
 	if ok then
 		PlayerState.publish(player, state)
+		Notify:FireClient(player, "Upgraded", stat)
 	else
 		Notify:FireClient(player, reason)
 	end
