@@ -10,6 +10,7 @@ local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Formulas = require(Shared.Formulas)
+local Config = require(Shared.Config)
 local Remotes = require(Shared.Remotes)
 
 local player = Players.LocalPlayer
@@ -45,6 +46,7 @@ local UpgradeMenu = {}
 
 function UpgradeMenu.start()
 	local BuyUpgrade = Remotes.get("BuyUpgrade")
+	local BuyTier = Remotes.get("BuyTier")
 
 	-- Suena solo cuando el servidor confirma la compra.
 	local upgradeSound = Instance.new("Sound")
@@ -69,13 +71,13 @@ function UpgradeMenu.start()
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.5, 0.62)
+	panel.Size = UDim2.fromScale(0.5, 0.72)
 	panel.BackgroundColor3 = Color3.fromRGB(25, 28, 38)
 	panel.BackgroundTransparency = 0.05
 	corner(panel, 12)
 	local sizeLimit = Instance.new("UISizeConstraint")
 	sizeLimit.MinSize = Vector2.new(300, 220)
-	sizeLimit.MaxSize = Vector2.new(560, 380)
+	sizeLimit.MaxSize = Vector2.new(560, 440)
 	sizeLimit.Parent = panel
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0.04, 0)
@@ -85,7 +87,7 @@ function UpgradeMenu.start()
 	pad.Parent = panel
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0.025, 0)
+	list.Padding = UDim.new(0.02, 0)
 	list.Parent = panel
 	panel.Parent = gui
 
@@ -122,12 +124,12 @@ function UpgradeMenu.start()
 	corner(close, 8)
 	close.Parent = header
 
-	local rows: { [string]: { info: TextLabel, buy: TextButton } } = {}
-	for index, stat in STATS do
+	-- Fila con texto a la izquierda y botón de compra a la derecha.
+	local function makeRow(name: string, order: number, onBuy: () -> ()): { info: TextLabel, buy: TextButton }
 		local row = Instance.new("Frame")
-		row.Name = stat.id
-		row.LayoutOrder = index
-		row.Size = UDim2.fromScale(1, 0.17)
+		row.Name = name
+		row.LayoutOrder = order
+		row.Size = UDim2.fromScale(1, 0.13)
 		row.BackgroundColor3 = Color3.fromRGB(40, 44, 58)
 		corner(row, 8)
 		row.Parent = panel
@@ -160,12 +162,21 @@ function UpgradeMenu.start()
 		buyLimit.Parent = buy
 		corner(buy, 8)
 		buy.Parent = row
-		buy.Activated:Connect(function()
+		buy.Activated:Connect(onBuy)
+		return { info = info, buy = buy }
+	end
+
+	local rows: { [string]: { info: TextLabel, buy: TextButton } } = {}
+	for index, stat in STATS do
+		rows[stat.id] = makeRow(stat.id, index, function()
 			BuyUpgrade:FireServer(stat.id)
 		end)
-
-		rows[stat.id] = { info = info, buy = buy }
 	end
+	local TIER_ID = 2
+	local tierDef = Config.Tiers[TIER_ID]
+	local tierRow = makeRow("Tier", #STATS + 1, function()
+		BuyTier:FireServer(TIER_ID)
+	end)
 
 	local function refresh()
 		local money = player:GetAttribute("Money") or 0
@@ -174,6 +185,12 @@ function UpgradeMenu.start()
 			local current = Formulas.statValue(stat.id, level)
 			local nextValue = Formulas.statValue(stat.id, level + 1)
 			local row = rows[stat.id]
+			if stat.id == "Power" then
+				-- El Poder se muestra con el multiplicador del pico.
+				local mult = Formulas.tierPowerMult(player:GetAttribute("Tier") or 1)
+				current *= mult
+				nextValue *= mult
+			end
 			if nextValue == current then
 				row.info.Text = string.format("%s  Nv %d  ·  %s", stat.name, level, formatStat(stat.id, current))
 				row.buy.Text = "Máximo"
@@ -187,9 +204,19 @@ function UpgradeMenu.start()
 					formatStat(stat.id, current),
 					formatStat(stat.id, nextValue)
 				)
-				row.buy.Text = "Comprar $" .. cost
+				row.buy.Text = "Comprar " .. Formulas.formatMoney(cost)
 				row.buy.BackgroundColor3 = if money >= cost then Color3.fromRGB(60, 150, 80) else Color3.fromRGB(90, 90, 90)
 			end
+		end
+		tierRow.info.Text = string.format("%s (Tier %d)  ·  Poder ×%d", tierDef.name, TIER_ID, tierDef.powerMult)
+		if (player:GetAttribute("Tier") or 1) >= TIER_ID then
+			tierRow.buy.Text = "Comprado"
+			tierRow.buy.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
+		else
+			tierRow.buy.Text = "Comprar " .. Formulas.formatMoney(tierDef.price)
+			tierRow.buy.BackgroundColor3 = if money >= tierDef.price
+				then Color3.fromRGB(60, 150, 80)
+				else Color3.fromRGB(90, 90, 90)
 		end
 	end
 	player.AttributeChanged:Connect(function()

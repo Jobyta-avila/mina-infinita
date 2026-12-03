@@ -1,13 +1,46 @@
 --!strict
--- Kit inicial: el pico básico. (La mochila es una estadística; en la Fase 1 no tiene modelo.)
+-- Picos del jugador, uno por tier. (La mochila es una estadística; no tiene modelo.)
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 
 local Kit = {}
 
-local function makePickaxe(): Tool
+-- Colores de la cabeza por tier, para el pico armado con piezas.
+local HEAD_COLORS: { [number]: Color3 } = {
+	[1] = Color3.fromRGB(150, 150, 155),
+	[2] = Color3.fromRGB(60, 62, 72),
+}
+
+-- Mango importado de Blender (ServerStorage.Modelos.PicoTier<n>), si existe.
+local function importedHandle(tier: number): BasePart?
+	local folder = ServerStorage:FindFirstChild("Modelos")
+	local model = folder and folder:FindFirstChild("PicoTier" .. tier)
+	if model and model:IsA("BasePart") then
+		local handle = model:Clone()
+		handle.Name = "Handle"
+		handle.CanCollide = false
+		handle.Massless = true
+		return handle
+	end
+	return nil
+end
+
+function Kit.make(tier: number): Tool
+	local def = Config.Tiers[tier]
 	local tool = Instance.new("Tool")
 	tool.Name = "Pico"
 	tool.CanBeDropped = false
-	tool.ToolTip = "Pico básico"
+	tool.ToolTip = if def then def.name else "Pico"
+	tool:SetAttribute("Tier", tier)
+
+	local imported = importedHandle(tier)
+	if imported then
+		imported.Parent = tool
+		return tool
+	end
 
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
@@ -21,7 +54,7 @@ local function makePickaxe(): Tool
 	local head = Instance.new("Part")
 	head.Name = "Cabeza"
 	head.Size = Vector3.new(2, 0.4, 0.4)
-	head.Color = Color3.fromRGB(150, 150, 155)
+	head.Color = HEAD_COLORS[tier] or HEAD_COLORS[1]
 	head.Material = Enum.Material.Metal
 	head.CanCollide = false
 	head.Massless = true
@@ -37,8 +70,8 @@ local function makePickaxe(): Tool
 	return tool
 end
 
--- Da el pico si el jugador no lo tiene ya (en la mochila de Roblox o en la mano).
-function Kit.give(player: Player)
+-- Da el pico del tier si el jugador no lo tiene ya (en la mochila de Roblox o en la mano).
+function Kit.give(player: Player, tier: number)
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if not backpack then
 		return
@@ -47,7 +80,34 @@ function Kit.give(player: Player)
 	if backpack:FindFirstChild("Pico") or (character and character:FindFirstChild("Pico")) then
 		return
 	end
-	makePickaxe().Parent = backpack
+	Kit.make(tier).Parent = backpack
+end
+
+-- Cambia el pico por el del nuevo tier; si estaba en la mano, lo vuelve a equipar.
+function Kit.swap(player: Player, tier: number)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return
+	end
+	local character = player.Character
+	local equipped = character and character:FindFirstChild("Pico")
+	local wasEquipped = equipped ~= nil and equipped:IsA("Tool")
+	if equipped then
+		equipped:Destroy()
+	end
+	local stored = backpack:FindFirstChild("Pico")
+	while stored do
+		stored:Destroy()
+		stored = backpack:FindFirstChild("Pico")
+	end
+	local tool = Kit.make(tier)
+	tool.Parent = backpack
+	if wasEquipped and character then
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid:EquipTool(tool)
+		end
+	end
 end
 
 return Kit

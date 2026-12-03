@@ -52,4 +52,40 @@ return {
 		ShopService.buyUpgrade(s, "Capacity")
 		t.eq(s.backpack.capacity, 25)
 	end,
+	["comprar el pico de hierro cobra y sube el tier"] = function(t)
+		local s = PlayerState.new(1)
+		s.money = 4000
+		t.eq(ShopService.buyTier(s, 2), true)
+		t.eq(s.money, 0)
+		t.eq(s.tier, 2)
+	end,
+	["sin dinero no se compra el pico"] = function(t)
+		local s = PlayerState.new(1)
+		s.money = 3999
+		local ok, reason = ShopService.buyTier(s, 2)
+		t.eq(ok, false)
+		t.eq(reason, "NotEnoughMoney")
+		t.eq(s.tier, 1)
+		t.eq(s.money, 3999)
+	end,
+	["el pico ya comprado no se cobra otra vez"] = function(t)
+		local s = PlayerState.new(1)
+		s.tier = 2
+		s.money = 10000
+		local ok, reason = ShopService.buyTier(s, 2)
+		t.eq(ok, false)
+		t.eq(reason, "AlreadyOwned")
+		t.eq(s.money, 10000)
+	end,
+	["un tier inventado se rechaza"] = function(t)
+		local s = PlayerState.new(1)
+		s.money = 1e9
+		for _, bad in { 3, "2", 1.5, 0 / 0, nil, {} } do
+			local ok, reason = ShopService.buyTier(s, bad :: any)
+			t.eq(ok, false)
+			t.eq(reason, "UnknownTier")
+		end
+		t.eq(s.tier, 1)
+		t.eq(s.money, 1e9)
+	end,
 }

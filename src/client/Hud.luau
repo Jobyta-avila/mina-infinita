@@ -20,6 +20,8 @@ local NOTICES: { [string]: string } = {
 	Cooldown = "Espera unos segundos para teletransportarte",
 	NotEnoughMoney = "No tienes suficiente dinero",
 	MaxLevel = "Nivel máximo",
+	AlreadyOwned = "Ya tienes ese pico",
+	TierTooLow = "Tu pico no puede extraer este mineral. Necesitas Tier %d",
 	Sold = "Vendiste por $%d",
 	NoSlot = "Todos los pozos están ocupados, prueba en un momento",
 }

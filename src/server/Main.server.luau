@@ -25,7 +25,7 @@ local Prompts = require(script.Parent.Prompts)
 local TravelService = require(script.Parent.TravelService)
 local Config = require(ReplicatedStorage.Shared.Config)
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "Notify" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyTier", "Notify" } do
 	Remotes.get(name)
 end
 
@@ -80,6 +80,22 @@ Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: a
 	end
 end)
 
+-- Compra del siguiente pico pedida desde el menú.
+Remotes.get("BuyTier").OnServerEvent:Connect(function(player: Player, tier: any)
+	local state = PlayerState.get(player)
+	if not state then
+		return
+	end
+	local ok, reason = ShopService.buyTier(state, tier)
+	if ok then
+		PlayerState.publish(player, state)
+		Kit.swap(player, state.tier)
+		Notify:FireClient(player, "Upgraded", "Tier")
+	else
+		Notify:FireClient(player, reason)
+	end
+end)
+
 -- Botones de teletransporte del HUD, con espera entre usos.
 Remotes.get("Travel").OnServerEvent:Connect(function(player: Player, dest: any)
 	local state = PlayerState.get(player)
@@ -127,7 +143,8 @@ Prompts.setup({
 })
 
 local function onCharacterAdded(player: Player, character: Model)
-	Kit.give(player)
+	local state = PlayerState.get(player)
+	Kit.give(player, if state then state.tier else 1)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid and humanoid:IsA("Humanoid") then
 		-- Morir dentro del pozo cuenta como salir: el pozo se borra.

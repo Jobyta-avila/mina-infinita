@@ -4,7 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { HitBlock = true, Travel = true, BuyUpgrade = true, Notify = true }
+local NAMES = { HitBlock = true, Travel = true, BuyUpgrade = true, BuyTier = true, Notify = true }
 
 local Remotes = {}
 
