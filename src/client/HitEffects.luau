@@ -1,13 +1,45 @@
 --!strict
--- Efectos de picar, solo visuales y solo en este cliente: el golpe del brazo, el polvo,
--- las esquirlas y el temblor del bloque. El daño real lo sigue decidiendo el servidor.
+-- Efectos de picar, solo en este cliente: el golpe del brazo, el polvo, las esquirlas,
+-- el temblor del bloque y el sonido. El daño real lo sigue decidiendo el servidor.
 
+local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
 
 local HitEffects = {}
 
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+-- Sonidos de la biblioteca de Roblox (Pro Sound Effects, gratis para cualquier juego).
+local SOUNDS = {
+	hit = { id = "rbxassetid://9118630399", volume = 0.6 }, -- Rock Impacts 5
+	broken = { id = "rbxassetid://9119037874", volume = 0.9 }, -- Shale Break 15
+}
+
+-- Se cargan al empezar para que el primer golpe no salga mudo.
+task.spawn(function()
+	local preload = {}
+	for _, sound in SOUNDS do
+		local instance = Instance.new("Sound")
+		instance.SoundId = sound.id
+		table.insert(preload, instance)
+	end
+	pcall(function()
+		ContentProvider:PreloadAsync(preload)
+	end)
+end)
+
+-- Sonido en 3D desde el punto del golpe, con un tono un poco distinto cada vez para que no canse.
+local function playAt(attachment: Attachment, sound: { id: string, volume: number })
+	local instance = Instance.new("Sound")
+	instance.SoundId = sound.id
+	instance.Volume = sound.volume
+	instance.PlaybackSpeed = 0.9 + math.random() * 0.2
+	instance.RollOffMinDistance = 10
+	instance.RollOffMaxDistance = 80
+	instance.Parent = attachment
+	instance:Play()
+end
 
 -- Copia que tiembla en lugar de cada bloque golpeado (el bloque real nunca se mueve).
 local ghosts: { [BasePart]: BasePart } = setmetatable({}, { __mode = "k" }) :: any
@@ -16,7 +48,7 @@ local function lighter(color: Color3, amount: number): Color3
 	return color:Lerp(Color3.new(1, 1, 1), amount)
 end
 
-local function dust(position: Vector3, normal: Vector3, color: Color3, amount: number, size: number)
+local function dust(position: Vector3, normal: Vector3, color: Color3, amount: number, size: number): Attachment
 	local attachment = Instance.new("Attachment")
 	attachment.CFrame = CFrame.lookAt(position, position + normal)
 	local emitter = Instance.new("ParticleEmitter")
@@ -43,6 +75,7 @@ local function dust(position: Vector3, normal: Vector3, color: Color3, amount: n
 	attachment.Parent = workspace.Terrain
 	emitter:Emit(amount)
 	Debris:AddItem(attachment, 1.2)
+	return attachment
 end
 
 -- Trocitos del mismo material que saltan y caen.
@@ -113,14 +146,14 @@ end
 
 -- Cada golpe: polvo y esquirlas desde el punto donde pega el pico, y el bloque tiembla.
 function HitEffects.hit(block: BasePart, position: Vector3, normal: Vector3)
-	dust(position, normal, block.Color, 8, 1)
+	playAt(dust(position, normal, block.Color, 8, 1), SOUNDS.hit)
 	chips(position, normal, block.Color, block.Material, 2, 0.35)
 	shake(block)
 end
 
 -- Al romperse: una nube más grande y más trozos, desde donde estaba el bloque.
 function HitEffects.broken(color: Color3, material: Enum.Material, center: Vector3, blockSize: number)
-	dust(center, Vector3.yAxis, color, 22, blockSize * 0.6)
+	playAt(dust(center, Vector3.yAxis, color, 22, blockSize * 0.6), SOUNDS.broken)
 	chips(center, Vector3.yAxis, color, material, 7, blockSize * 0.22)
 end
 
