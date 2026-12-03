@@ -26,8 +26,8 @@ local NOTICES: { [string]: string } = {
 
 -- Sonido al vender ("ching").
 local SELL_SOUND_ID = "rbxassetid://8807960350"
--- Sonido al teletransportarse ("Rising Whoosh Hissing Build Up Ascending Swoosh 2", Pro Sound Effects).
-local TELEPORT_SOUND_ID = "rbxassetid://9125805579"
+-- Sonido al teletransportarse ("Roblox_UI_Whoosh_02", sonido oficial de Roblox, 0.5 s).
+local TELEPORT_SOUND_ID = "rbxassetid://15675028888"
 
 local Hud = {}
 
