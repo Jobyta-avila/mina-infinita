@@ -1,0 +1,67 @@
+-- Construye el mapa provisional del spawn en el lugar abierto de Studio (modo edición).
+-- Uso: pegar en la barra de comandos de Studio (o ejecutar por Studio MCP) y guardar el lugar.
+-- No forma parte del juego: Rojo no lo sincroniza.
+
+local CollectionService = game:GetService("CollectionService")
+local old = workspace:FindFirstChild("Spawn")
+if old then
+	old:Destroy()
+end
+local spawnFolder = Instance.new("Folder")
+spawnFolder.Name = "Spawn"
+
+local function label(part, text, color)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(220, 50)
+	gui.StudsOffset = Vector3.new(0, part.Size.Y / 2 + 2.5, 0)
+	gui.MaxDistance = 120
+	local tl = Instance.new("TextLabel")
+	tl.Size = UDim2.fromScale(1, 1)
+	tl.BackgroundTransparency = 1
+	tl.Text = text
+	tl.TextScaled = true
+	tl.Font = Enum.Font.GothamBlack
+	tl.TextColor3 = color
+	tl.TextStrokeTransparency = 0.2
+	tl.Parent = gui
+	gui.Parent = part
+end
+
+local function stand(name, tag, size, pos, color, material, text)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.Position = pos
+	p.Color = color
+	p.Material = material
+	if tag then
+		CollectionService:AddTag(p, tag)
+	end
+	label(p, text, Color3.new(1, 1, 1))
+	p.Parent = spawnFolder
+	return p
+end
+
+local plaza = Instance.new("Part")
+plaza.Name = "Plaza"
+plaza.Anchored = true
+plaza.Size = Vector3.new(80, 1, 80)
+plaza.Position = Vector3.new(0, 0, 0)
+plaza.Material = Enum.Material.Cobblestone
+plaza.Color = Color3.fromRGB(130, 125, 115)
+plaza.Parent = spawnFolder
+
+local sl = workspace:FindFirstChildOfClass("SpawnLocation") or Instance.new("SpawnLocation")
+sl.Anchored = true
+sl.Position = Vector3.new(0, 1, 0)
+sl.Duration = 0
+sl.Parent = spawnFolder
+
+stand("EntradaMina", "MineEntrance", Vector3.new(12, 10, 2), Vector3.new(0, 5.5, -30), Color3.fromRGB(45, 35, 30), Enum.Material.Slate, "Entrada a la mina")
+stand("PuntoVenta", "SellPoint", Vector3.new(8, 4, 4), Vector3.new(-22, 2.5, -8), Color3.fromRGB(60, 160, 80), Enum.Material.WoodPlanks, "Vender")
+stand("StandMejoras", "UpgradeStand", Vector3.new(8, 4, 4), Vector3.new(22, 2.5, -8), Color3.fromRGB(60, 110, 200), Enum.Material.WoodPlanks, "Mejoras")
+stand("StandSkins", nil, Vector3.new(8, 4, 4), Vector3.new(22, 2.5, 14), Color3.fromRGB(150, 70, 170), Enum.Material.WoodPlanks, "Skins — Próximamente")
+stand("Leaderboards", nil, Vector3.new(10, 8, 1), Vector3.new(-22, 4.5, 14), Color3.fromRGB(70, 70, 70), Enum.Material.SmoothPlastic, "Leaderboards — Próximamente")
+
+spawnFolder.Parent = workspace

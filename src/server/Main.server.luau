@@ -20,6 +20,8 @@ local PlayerState = require(script.Parent.PlayerState)
 local Kit = require(script.Parent.Kit)
 local PitService = require(script.Parent.PitService)
 local MiningService = require(script.Parent.MiningService)
+local ShopService = require(script.Parent.ShopService)
+local Prompts = require(script.Parent.Prompts)
 local Config = require(ReplicatedStorage.Shared.Config)
 
 for _, name in { "HitBlock", "Travel", "BuyUpgrade", "Notify" } do
@@ -55,6 +57,32 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 		Notify:FireClient(player, "BottomReached")
 	end
 end)
+
+-- Compra de mejoras pedida desde el menú del cliente.
+Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: any)
+	local state = PlayerState.get(player)
+	if not state then
+		return
+	end
+	local ok, reason = ShopService.buyUpgrade(state, stat)
+	if ok then
+		PlayerState.publish(player, state)
+	else
+		Notify:FireClient(player, reason)
+	end
+end)
+
+Prompts.setup({
+	SellPoint = function(player: Player)
+		local state = PlayerState.get(player)
+		if not state then
+			return
+		end
+		local earned = ShopService.sell(state)
+		PlayerState.publish(player, state)
+		Notify:FireClient(player, "Sold", earned)
+	end,
+})
 
 local function onCharacterAdded(player: Player, _character: Model)
 	Kit.give(player)
