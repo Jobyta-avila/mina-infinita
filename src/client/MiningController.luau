@@ -56,8 +56,14 @@ local function aimTarget(): BasePart?
 	if not camera or not character then
 		return nil
 	end
-	local screen = pointer or UserInputService:GetMouseLocation()
-	local ray = camera:ViewportPointToRay(screen.X, screen.Y)
+	-- El toque viene en coordenadas de pantalla (sin la barra de Roblox); el ratón, en coordenadas del viewport.
+	local ray
+	if pointer then
+		ray = camera:ScreenPointToRay(pointer.X, pointer.Y)
+	else
+		local mouse = UserInputService:GetMouseLocation()
+		ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
+	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
