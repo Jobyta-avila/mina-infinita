@@ -41,8 +41,49 @@ local function wallPart(name: string, size: Vector3, position: Vector3, parent: 
 	part.Parent = parent
 end
 
+-- Plataforma de Blender (ServerStorage.Modelos.Plataforma): se clona con la abertura centrada sobre el pozo
+-- y el piso a Origin.Y + PlatformHeight. Devuelve false si el modelo no existe.
+local function buildPlatformModel(slot: number, structure: Instance): boolean
+	local models = ServerStorage:FindFirstChild("Modelos")
+	local template = models and models:FindFirstChild("Plataforma")
+	if not template or not (template:IsA("BasePart") or template:IsA("Model")) then
+		return false
+	end
+	local clone = template:Clone()
+	clone.Name = "Plataforma"
+	local origin = PitLayout.slotOrigin(slot)
+	local floorY = origin.Y + Pit.PlatformHeight - Pit.PlatformModelDeck -- base del modelo
+	local parts: { BasePart } = {}
+	if clone:IsA("BasePart") then
+		table.insert(parts, clone)
+	else
+		for _, d in clone:GetDescendants() do
+			if d:IsA("BasePart") then
+				table.insert(parts, d)
+			end
+		end
+	end
+	for _, part in parts do
+		part.Anchored = true
+		part:SetAttribute("Unbreakable", true)
+	end
+	if clone:IsA("BasePart") then
+		clone.Position = Vector3.new(origin.X, floorY + clone.Size.Y / 2, origin.Z)
+	else
+		local model = clone :: Model
+		local boxCFrame, boxSize = model:GetBoundingBox()
+		local pivotOffset = model:GetPivot().Position - boxCFrame.Position
+		model:PivotTo(CFrame.new(Vector3.new(origin.X, floorY + boxSize.Y / 2, origin.Z) + pivotOffset))
+	end
+	clone.Parent = structure
+	return true
+end
+
 -- Plataforma de obra: marco de tablones alrededor de la boca, con barandas afuera. La abertura queda libre.
 local function buildPlatform(slot: number, structure: Instance)
+	if buildPlatformModel(slot, structure) then
+		return
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Plataforma"
 	local origin = PitLayout.slotOrigin(slot)
@@ -101,7 +142,7 @@ local function paint(slotFolder: Instance, pitDef: Config.PitDef)
 		return
 	end
 	for _, part in structure:GetChildren() do
-		if part:IsA("BasePart") then
+		if part:IsA("BasePart") and part.Name ~= "Plataforma" then -- el modelo de la plataforma lleva su propia textura
 			part.Color = pitDef.wallColor
 			part.Material = pitDef.wallMaterial
 		end

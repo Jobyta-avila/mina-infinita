@@ -88,6 +88,7 @@ Config.Pit = {
 	Origin = Vector3.new(2000, 0, 0),
 	PlatformWidth = 8, -- ancho del marco de la plataforma alrededor de la boca
 	PlatformHeight = 12, -- altura del piso de la plataforma sobre la cara superior de la capa 1
+	PlatformModelDeck = 11.88, -- altura del piso sobre la base del modelo de Blender (medida en la malla)
 }
 
 Config.Upgrades = {

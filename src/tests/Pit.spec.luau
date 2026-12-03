@@ -6,6 +6,54 @@ local PitMemory = require(game:GetService("ServerScriptService").Server.PitMemor
 local SLOT = 12
 local PER_LAYER = 6 * 6
 
+local ServerStorage = game:GetService("ServerStorage")
+local PitLayout = require(game:GetService("ReplicatedStorage").Shared.PitLayout)
+
+-- Pone (o quita, con nil) ServerStorage.Modelos.Plataforma mientras corre fn, y lo deja como estaba.
+-- La estructura del espacio se arma una sola vez, así que se borra antes y después.
+local function withPlatformTemplate(template, fn)
+	local folder = ServerStorage:FindFirstChild("Modelos")
+	local created = folder == nil
+	if created then
+		folder = Instance.new("Folder")
+		folder.Name = "Modelos"
+		folder.Parent = ServerStorage
+	end
+	local previous = {}
+	for _, child in folder:GetChildren() do
+		if child.Name == "Plataforma" then
+			table.insert(previous, child)
+			child.Parent = nil
+		end
+	end
+	if template then
+		template.Name = "Plataforma"
+		template.Parent = folder
+	end
+	local function resetSlot()
+		PitService.clear(SLOT)
+		local existing = workspace:FindFirstChild("Pits") and workspace.Pits:FindFirstChild("Slot_" .. SLOT)
+		if existing then
+			existing:Destroy()
+		end
+	end
+	resetSlot()
+	local ok, err = pcall(fn)
+	resetSlot()
+	if template then
+		template:Destroy()
+	end
+	for _, child in previous do
+		child.Parent = folder
+	end
+	if created then
+		folder:Destroy()
+	end
+	if not ok then
+		error(err, 0)
+	end
+end
+
 return {
 	["construir crea las capas cercanas"] = function(t)
 		PitService.clear(SLOT)
@@ -177,20 +225,49 @@ return {
 		PitService.clear(SLOT)
 		t.eq(found, false, "el bloque roto de la capa 7 se creó")
 	end,
-	["cada espacio tiene plataforma"] = function(t)
-		PitService.clear(SLOT)
-		PitService.build(SLOT, 1, 1, 1, 1)
-		local platform = workspace.Pits["Slot_" .. SLOT].Structure:FindFirstChild("Plataforma")
-		local unbreakable = 0
-		if platform then
-			for _, part in platform:GetChildren() do
-				if part:GetAttribute("Unbreakable") then
-					unbreakable += 1
+	["sin modelo, cada espacio tiene plataforma de piezas simples"] = function(t)
+		local platform, unbreakable = nil, 0
+		withPlatformTemplate(nil, function()
+			PitService.build(SLOT, 1, 1, 1, 1)
+			platform = workspace.Pits["Slot_" .. SLOT].Structure:FindFirstChild("Plataforma")
+			if platform then
+				for _, part in platform:GetChildren() do
+					if part:GetAttribute("Unbreakable") then
+						unbreakable += 1
+					end
 				end
 			end
-		end
-		PitService.clear(SLOT)
+		end)
 		t.truthy(platform ~= nil, "falta la plataforma")
 		t.truthy(unbreakable > 0, "ninguna pieza es Unbreakable")
+	end,
+	["si hay modelo de plataforma, se usa"] = function(t)
+		local fake = Instance.new("Part")
+		fake.Size = Vector3.new(40, 20, 40)
+		local found, anchored, unbreakable, className, position, count
+		withPlatformTemplate(fake, function()
+			PitService.build(SLOT, 1, 1, 1, 1)
+			local structure = workspace.Pits["Slot_" .. SLOT].Structure
+			local platform = structure:FindFirstChild("Plataforma") :: BasePart?
+			found = platform ~= nil
+			count = #structure:GetChildren()
+			if platform then
+				className = platform.ClassName
+				anchored = platform.Anchored
+				unbreakable = platform:GetAttribute("Unbreakable")
+				position = platform.Position
+			end
+		end)
+		local origin = PitLayout.slotOrigin(SLOT)
+		t.truthy(found, "falta la plataforma")
+		t.eq(className, "Part", "no es un clon del modelo")
+		t.eq(anchored, true)
+		t.eq(unbreakable, true)
+		t.eq(position.X, origin.X)
+		t.eq(position.Z, origin.Z)
+		-- el piso (base + PlatformModelDeck) queda a Origin.Y + PlatformHeight
+		local deckY = position.Y - 10 + Config.Pit.PlatformModelDeck
+		t.truthy(math.abs(deckY - (origin.Y + Config.Pit.PlatformHeight)) < 0.01, "piso a otra altura")
+		t.eq(count, 6, "paredes, roca madre y una sola plataforma")
 	end,
 }
