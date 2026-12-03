@@ -11,6 +11,8 @@ local Config = require(Shared.Config)
 local MiningInput = require(Shared.MiningInput)
 local Remotes = require(Shared.Remotes)
 
+local HitEffects = require(script.Parent.HitEffects)
+
 local player = Players.LocalPlayer
 local HitBlock = Remotes.get("HitBlock")
 
@@ -26,6 +28,10 @@ end
 local press = MiningInput.new()
 local lastSent = 0
 local target: BasePart? = nil
+local aimPoint = Vector3.zero
+local aimNormal = Vector3.yAxis
+local BREAK_WINDOW = 1.5 -- segundos: si el bloque desaparece justo después de golpearlo, se rompió
+local watched: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any -- bloque -> último golpe
 
 local highlight = Instance.new("Highlight")
 highlight.FillTransparency = 0.7
@@ -71,6 +77,8 @@ local function aimTarget(): BasePart?
 	local result = workspace:Raycast(ray.Origin, ray.Direction * MAX_RAY, params)
 	local hit = result and result.Instance
 	if hit and hit:IsA("BasePart") and hit:GetAttribute("Ore") ~= nil then
+		aimPoint = result.Position
+		aimNormal = result.Normal
 		return hit
 	end
 	return nil
@@ -89,6 +97,46 @@ local function updateVisuals()
 		highlight.Parent = nil
 		billboard.Parent = nil
 	end
+end
+
+local function inReach(block: BasePart): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return root ~= nil and root:IsA("BasePart") and (block.Position - root.Position).Magnitude <= Config.Reach
+end
+
+-- La primera vez que se golpea un bloque se vigila: si el servidor lo quita poco después, se rompió.
+local function watchForBreak(block: BasePart)
+	local first = watched[block] == nil
+	watched[block] = os.clock()
+	if not first then
+		return
+	end
+	local color, material, center = block.Color, block.Material, block.Position
+	local size = block.Size.X
+	local connection
+	connection = block.AncestryChanged:Connect(function(child, parent)
+		if child ~= block or parent ~= nil then
+			return
+		end
+		connection:Disconnect()
+		local last = watched[block]
+		watched[block] = nil
+		if last and os.clock() - last <= BREAK_WINDOW then
+			HitEffects.broken(color, material, center, size)
+		end
+	end)
+end
+
+local function strike(block: BasePart)
+	local character = player.Character
+	local tool = character and character:FindFirstChild("Pico")
+	if tool and tool:IsA("Tool") then
+		HitEffects.swing(tool)
+	end
+	watchForBreak(block) -- antes del temblor, para guardar la posición real del bloque
+	HitEffects.hit(block, aimPoint, aimNormal)
+	HitBlock:FireServer(block)
 end
 
 function MiningController.start()
@@ -110,13 +158,13 @@ function MiningController.start()
 		end
 		target = aimTarget()
 		updateVisuals()
-		if press.holding and target then
+		if press.holding and target and inReach(target) then
 			local speed = player:GetAttribute("Stat_Speed")
 			local interval = 1 / (if typeof(speed) == "number" and speed > 0 then speed else 1)
 			local now = os.clock()
 			if now - lastSent >= interval then
 				lastSent = now
-				HitBlock:FireServer(target)
+				strike(target)
 			end
 		end
 	end)
