@@ -44,7 +44,7 @@ UiStyle.Images = {
 	ModalWindow = { id = "rbxassetid://80554264672167", slice = Rect.new(24, 24, 104, 104) },
 } :: { [Kind]: { id: string, slice: Rect } }
 
-UiStyle.LockIcon = "rbxassetid://72364881945370"
+UiStyle.LockIcon = "rbxassetid://100138150763979"
 
 UiStyle.Fallback = {
 	Primary = Color3.fromRGB(60, 150, 80),
