@@ -17,36 +17,37 @@ export type HitResult = "Rejected" | "Hit" | "Broken" | "BrokenNoOre" | "Backpac
 
 local MiningService = {}
 
-function MiningService.applyHit(state: PlayerState.State, block: Instance, now: number): HitResult
+-- El segundo valor es true solo si este golpe creó el portal (primera vez por pozo construido).
+function MiningService.applyHit(state: PlayerState.State, block: Instance, now: number): (HitResult, boolean)
 	if typeof(block) ~= "Instance" or not block:IsA("BasePart") or block.Parent == nil then
-		return "Rejected"
+		return "Rejected", false
 	end
 	if block:GetAttribute("Owner") ~= state.userId then
-		return "Rejected"
+		return "Rejected", false
 	end
 	local pit = block:GetAttribute("Pit")
 	if typeof(pit) ~= "number" or pit ~= state.pit then
-		return "Rejected"
+		return "Rejected", false
 	end
 	local hp = block:GetAttribute("HP")
 	local oreId = block:GetAttribute("Ore")
 	local layer = block:GetAttribute("Layer")
 	if typeof(hp) ~= "number" or typeof(oreId) ~= "string" or typeof(layer) ~= "number" then
-		return "Rejected"
+		return "Rejected", false
 	end
 	if now - state.lastHit < Formulas.minHitInterval(PlayerState.stat(state, "Speed")) * Formulas.slowdown(state.tier, pit) then
-		return "Rejected"
+		return "Rejected", false
 	end
 	state.lastHit = now
 	-- Con la mochila llena no se pica: hay que ir a vender.
 	if state.backpack.used >= state.backpack.capacity then
-		return "BackpackFull"
+		return "BackpackFull", false
 	end
 
 	local remaining = hp - PlayerState.power(state)
 	if remaining > 0 then
 		block:SetAttribute("HP", remaining)
-		return "Hit"
+		return "Hit", false
 	end
 
 	block:Destroy()
@@ -61,11 +62,12 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	if state.slot then
 		PitService.ensureLayers(state.slot, state.userId, layer)
 	end
+	local opened = false
 	-- Al romper el fondo de un pozo con salida, aparece el portal.
 	if layer == Config.Pit.Layers and state.pit and Config.Pits[state.pit].portalTo then
-		PortalService.openIn(state)
+		opened = PortalService.openIn(state) ~= nil
 	end
-	return if extracted then "Broken" else "BrokenNoOre"
+	return (if extracted then "Broken" else "BrokenNoOre"), opened
 end
 
 return MiningService

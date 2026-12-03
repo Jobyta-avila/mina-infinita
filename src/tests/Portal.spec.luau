@@ -110,6 +110,36 @@ return {
 		t.eq(tagged, true)
 		t.eq(PitService.portal(SLOT), nil, "el portal sigue tras limpiar")
 	end,
+	["PortalService.openIn solo devuelve el portal la primera vez"] = function(t)
+		PitService.build(SLOT, OWNER, 1, 30)
+		local s = PlayerState.new(OWNER)
+		s.slot = SLOT
+		s.pit = 1
+		local first = PortalService.openIn(s)
+		local second = PortalService.openIn(s)
+		PitService.clear(SLOT)
+		t.truthy(first, "la primera vez debe crear el portal")
+		t.eq(second, nil, "la segunda vez ya estaba abierto")
+	end,
+	["applyHit avisa que abrió el portal solo en el primer bloque de la capa 30"] = function(t)
+		PitService.build(SLOT, OWNER, 1, 30)
+		local s = PlayerState.new(OWNER)
+		s.slot = SLOT
+		s.pit = 1
+		local blocks = {}
+		for _, b in workspace.Pits["Slot_" .. SLOT].Blocks.Layer_30:GetChildren() do
+			if b:IsA("BasePart") then
+				table.insert(blocks, b)
+			end
+		end
+		blocks[1]:SetAttribute("HP", 1)
+		blocks[2]:SetAttribute("HP", 1)
+		local _, firstOpened = MiningService.applyHit(s, blocks[1], 100)
+		local _, secondOpened = MiningService.applyHit(s, blocks[2], 101)
+		PitService.clear(SLOT)
+		t.eq(firstOpened, true)
+		t.eq(secondOpened, false)
+	end,
 	["al fondo del Pozo 2 no hay portal"] = function(t)
 		PitService.build(SLOT, OWNER, 2, 30)
 		local s = PlayerState.new(OWNER)

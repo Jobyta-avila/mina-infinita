@@ -48,7 +48,7 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 		return
 	end
 	local layer = block:GetAttribute("Layer")
-	local result = MiningService.applyHit(state, block, os.clock())
+	local result, portalOpened = MiningService.applyHit(state, block, os.clock())
 	if result == "Rejected" then
 		return
 	end
@@ -60,7 +60,10 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	if (result == "Broken" or result == "BrokenNoOre") and layer == Config.Pit.Layers then
 		local def = Config.Pits[state.pit]
 		if def and def.portalTo then
-			Notify:FireClient(player, "PortalFound", def.portalTo)
+			-- Solo cuando el portal se crea de verdad, no en cada bloque de la capa.
+			if portalOpened then
+				Notify:FireClient(player, "PortalFound", def.portalTo)
+			end
 		else
 			Notify:FireClient(player, "BottomReached")
 		end
