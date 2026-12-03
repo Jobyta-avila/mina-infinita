@@ -172,7 +172,11 @@ function MiningController.start()
 		updateVisuals()
 		if press.holding and target and inReach(target) then
 			local speed = player:GetAttribute("Stat_Speed")
-			local interval = 1 / (if typeof(speed) == "number" and speed > 0 then speed else 1)
+			local tier, pit = player:GetAttribute("Tier"), player:GetAttribute("Pit")
+			local slowdown = if typeof(tier) == "number" and typeof(pit) == "number" and pit > 0
+				then Formulas.slowdown(tier, pit)
+				else 1
+			local interval = slowdown / (if typeof(speed) == "number" and speed > 0 then speed else 1)
 			local now = os.clock()
 			if now - lastSent >= interval then
 				lastSent = now

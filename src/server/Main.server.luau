@@ -51,7 +51,11 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 		return
 	end
 	PlayerState.publish(player, state)
-	if result == "Broken" and layer == Config.Pit.Layers then
+	if result == "BrokenNoOre" then
+		local def = Config.Pits[state.pit]
+		Notify:FireClient(player, "TierTooLow", if def then def.minTier else nil)
+	end
+	if (result == "Broken" or result == "BrokenNoOre") and layer == Config.Pit.Layers then
 		Notify:FireClient(player, "BottomReached")
 	end
 	-- Avisa al intentar picar con la mochila llena y también en el golpe que la llena.

@@ -9,8 +9,9 @@ local Formulas = require(Shared.Formulas)
 local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
 
+-- "BrokenNoOre": se rompió sin dar mineral porque el tier es bajo.
 -- "BackpackFull": la mochila está llena, así que el golpe no hace nada.
-export type HitResult = "Rejected" | "Hit" | "Broken" | "BackpackFull"
+export type HitResult = "Rejected" | "Hit" | "Broken" | "BrokenNoOre" | "BackpackFull"
 
 local MiningService = {}
 
@@ -31,7 +32,7 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	if typeof(hp) ~= "number" or typeof(oreId) ~= "string" or typeof(layer) ~= "number" then
 		return "Rejected"
 	end
-	if now - state.lastHit < Formulas.minHitInterval(PlayerState.stat(state, "Speed")) then
+	if now - state.lastHit < Formulas.minHitInterval(PlayerState.stat(state, "Speed")) * Formulas.slowdown(state.tier, pit) then
 		return "Rejected"
 	end
 	state.lastHit = now
@@ -47,7 +48,10 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	end
 
 	block:Destroy()
-	Backpack.add(state.backpack, oreId)
+	local extracted = Formulas.canExtract(state.tier, pit)
+	if extracted then
+		Backpack.add(state.backpack, oreId)
+	end
 	if layer > PlayerState.deepestIn(state, pit) then
 		state.deepest[pit] = layer
 	end
@@ -55,7 +59,7 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	if state.slot then
 		PitService.ensureLayers(state.slot, state.userId, layer)
 	end
-	return "Broken"
+	return if extracted then "Broken" else "BrokenNoOre"
 end
 
 return MiningService

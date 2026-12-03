@@ -119,4 +119,36 @@ return {
 		PitService.clear(SLOT)
 		t.eq(result, "Rejected")
 	end,
+	["el pico de hierro duplica el daño"] = function(t)
+		local state = setup(1); state.tier = 2
+		local block = blockAt(1)
+		MiningService.applyHit(state, block, 100)
+		local hp = block:GetAttribute("HP"); PitService.clear(SLOT)
+		t.eq(hp, 6)
+	end,
+	["con tier bajo en el Pozo 2 se pica a la mitad de ritmo"] = function(t)
+		local state = setup(2) -- tier 1, Velocidad 2: intervalo 0.4 × 2 = 0.8
+		local block = blockAt(1)
+		local a = MiningService.applyHit(state, block, 100)
+		local b = MiningService.applyHit(state, block, 100.5)
+		local c = MiningService.applyHit(state, block, 100.9)
+		PitService.clear(SLOT)
+		t.eq(a, "Hit"); t.eq(b, "Rejected"); t.eq(c, "Hit")
+	end,
+	["con tier bajo el bloque se rompe sin dar mineral"] = function(t)
+		local state = setup(2)
+		local block = blockAt(2); block:SetAttribute("HP", 1)
+		local result = MiningService.applyHit(state, block, 100)
+		local created = workspace.Pits["Slot_" .. SLOT].Blocks:FindFirstChild("Layer_7") ~= nil
+		PitService.clear(SLOT)
+		t.eq(result, "BrokenNoOre"); t.eq(state.backpack.used, 0)
+		t.eq(PlayerState.deepestIn(state, 2), 2); t.truthy(created, "falta la capa 7")
+	end,
+	["con el tier justo el Pozo 2 da mineral"] = function(t)
+		local state = setup(2); state.tier = 2
+		local block = blockAt(1); block:SetAttribute("HP", 1)
+		local result = MiningService.applyHit(state, block, 100)
+		PitService.clear(SLOT)
+		t.eq(result, "Broken"); t.eq(state.backpack.counts.Cuarzo, 1)
+	end,
 }
