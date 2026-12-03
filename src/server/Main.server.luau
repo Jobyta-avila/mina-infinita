@@ -22,6 +22,7 @@ local PitService = require(script.Parent.PitService)
 local MiningService = require(script.Parent.MiningService)
 local ShopService = require(script.Parent.ShopService)
 local Prompts = require(script.Parent.Prompts)
+local TravelService = require(script.Parent.TravelService)
 local Config = require(ReplicatedStorage.Shared.Config)
 
 for _, name in { "HitBlock", "Travel", "BuyUpgrade", "Notify" } do
@@ -72,7 +73,32 @@ Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: a
 	end
 end)
 
+-- Botones de teletransporte del HUD, con espera entre usos.
+Remotes.get("Travel").OnServerEvent:Connect(function(player: Player, dest: any)
+	local state = PlayerState.get(player)
+	if not state or (dest ~= "Spawn" and dest ~= "Deepest") then
+		return
+	end
+	local now = os.clock()
+	if not TravelService.canTravel(state, now) then
+		Notify:FireClient(player, "Cooldown")
+		return
+	end
+	state.lastTravel = now
+	if dest == "Spawn" then
+		TravelService.toSpawn(player, state)
+	else
+		TravelService.toDeepest(player, state)
+	end
+end)
+
 Prompts.setup({
+	MineEntrance = function(player: Player)
+		local state = PlayerState.get(player)
+		if state then
+			TravelService.enterMine(player, state)
+		end
+	end,
 	SellPoint = function(player: Player)
 		local state = PlayerState.get(player)
 		if not state then
@@ -84,8 +110,18 @@ Prompts.setup({
 	end,
 })
 
-local function onCharacterAdded(player: Player, _character: Model)
+local function onCharacterAdded(player: Player, character: Model)
 	Kit.give(player)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if humanoid and humanoid:IsA("Humanoid") then
+		-- Morir dentro del pozo cuenta como salir: el pozo se borra.
+		humanoid.Died:Connect(function()
+			local state = PlayerState.get(player)
+			if state then
+				TravelService.leavePit(player, state)
+			end
+		end)
+	end
 end
 
 local function onPlayerAdded(player: Player)
