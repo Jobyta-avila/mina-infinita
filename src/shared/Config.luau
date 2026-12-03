@@ -51,9 +51,9 @@ Config.Pits = {
 		id = 2,
 		name = "Caverna Cristalina",
 		ores = {
-			{ id = "Cuarzo", name = "Cuarzo", hp = 800, reward = 220, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(240, 215, 225), material = Enum.Material.Glass },
-			{ id = "Amatista", name = "Amatista", hp = 2000, reward = 600, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(150, 80, 200), material = Enum.Material.Glass },
-			{ id = "Esmeralda", name = "Esmeralda", hp = 5000, reward = 1700, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(40, 190, 110), material = Enum.Material.Glass },
+			{ id = "Cuarzo", name = "Cuarzo", hp = 800, reward = 270, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(240, 215, 225), material = Enum.Material.Glass },
+			{ id = "Amatista", name = "Amatista", hp = 2000, reward = 800, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(150, 80, 200), material = Enum.Material.Glass },
+			{ id = "Esmeralda", name = "Esmeralda", hp = 5000, reward = 2500, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(40, 190, 110), material = Enum.Material.Glass },
 		},
 		minTier = 2,
 		portalPrice = 2500,
@@ -74,7 +74,7 @@ Config.Pits = {
 -- Tiers de pico: el índice es el tier.
 Config.Tiers = {
 	{ name = "Pico básico", price = 0, powerMult = 1 },
-	{ name = "Pico de hierro", price = 4000, powerMult = 2 },
+	{ name = "Pico de hierro", price = 3500, powerMult = 2 },
 } :: { { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 

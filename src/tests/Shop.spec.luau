@@ -54,19 +54,19 @@ return {
 	end,
 	["comprar el pico de hierro cobra y sube el tier"] = function(t)
 		local s = PlayerState.new(1)
-		s.money = 4000
+		s.money = 3500 -- precio del Tier 2 en Config
 		t.eq(ShopService.buyTier(s, 2), true)
 		t.eq(s.money, 0)
 		t.eq(s.tier, 2)
 	end,
 	["sin dinero no se compra el pico"] = function(t)
 		local s = PlayerState.new(1)
-		s.money = 3999
+		s.money = 3499
 		local ok, reason = ShopService.buyTier(s, 2)
 		t.eq(ok, false)
 		t.eq(reason, "NotEnoughMoney")
 		t.eq(s.tier, 1)
-		t.eq(s.money, 3999)
+		t.eq(s.money, 3499)
 	end,
 	["el pico ya comprado no se cobra otra vez"] = function(t)
 		local s = PlayerState.new(1)

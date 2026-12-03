@@ -22,8 +22,8 @@ return {
 		t.eq(F.oreForLayer(1, 0), nil); t.eq(F.oreForLayer(3, 1), nil); t.eq(F.oreForLayer(9, 1), nil)
 	end,
 	["valor de venta con minerales de varios pozos"] = function(t)
-		t.eq(F.sellValue({ Cuarzo = 1, Hierro = 1 }, 1), 300)
-		t.eq(F.sellValue({ Esmeralda = 2 }, 1.5), 5100)
+		t.eq(F.sellValue({ Cuarzo = 1, Hierro = 1 }, 1), 350) -- Cuarzo 270 + Hierro 80
+		t.eq(F.sellValue({ Esmeralda = 2 }, 1.5), 7500) -- Esmeralda 2,500 c/u
 	end,
 	["mineral por id"] = function(t)
 		t.eq(F.oreById("Amatista").hp, 2000); t.eq(F.oreById("Roca").reward, 2); t.eq(F.oreById("Nada"), nil)

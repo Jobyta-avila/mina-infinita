@@ -1,23 +1,30 @@
 -- Prueba de ritmo de la Fase 2A. No lo sincroniza Rojo: se pasa su contenido a execute_luau (datamodel Edit).
--- Supuestos: un jugador nuevo pica capa por capa; al llenar la mochila va a vender y vuelve a lo más hondo.
---   Cada viaje cuesta TRIP_OVERHEAD s: 5 de espera al salir + 10 caminando a vender + 5 de espera al volver.
---   Pozo 1: compra siempre la mejora más barata que alcance. Al llegar al fondo ahorra: portal, luego Tier 2;
---   mientras ahorra solo compra la mejora más barata si cuesta menos del 10% de la meta actual.
---   En el fondo sigue picando el mineral de la última capa (Hierro). Variantes: BPL bloques picados por capa.
+-- Supuestos (constantes de abajo):
+--   - Pica capa por capa; BLOCKS_PER_LAYER bloques por capa (1 = túnel, 4 = como la Fase 1, 8). Todo bloque roto va a la mochila.
+--   - Pozo 1: compra la mejora más barata al vender. Al llegar al fondo ahorra: portal, luego Tier 2;
+--     mientras ahorra solo compra la mejora más barata si cuesta menos del SAVE_FRACTION de la meta.
+--   - En el fondo sigue picando el mineral de la última capa (Hierro).
+--   - Realismo: el jugador no pica el 100% del tiempo (UPTIME), baja y apunta en cada capa (LAYER_MOVE_SECONDS),
+--     y cada viaje de venta cuesta TRIP_OVERHEAD (espera al salir + caminar a vender + espera al volver).
 local Config = require(game.ReplicatedStorage.Shared.Config)
 local Formulas = require(game.ReplicatedStorage.Shared.Formulas)
 
-local TRIP_OVERHEAD = Config.TeleportCooldown + 10 + Config.TeleportCooldown
-local STATS = { "Power", "Speed", "Value", "Capacity" }
+local UPTIME = 0.8 -- fracción del tiempo picando de verdad (el resto: apuntar, moverse, mirar el menú)
+local LAYER_MOVE_SECONDS = 1 -- bajar un nivel y apuntar al siguiente bloque
+local WALK_TO_SELL_SECONDS = 10
+local TRIP_OVERHEAD = Config.TeleportCooldown + WALK_TO_SELL_SECONDS + Config.TeleportCooldown
 local SAVE_FRACTION = 0.1
+local VARIANTS = { 1, 4, 8 } -- bloques picados por capa
+local STATS = { "Power", "Speed", "Value", "Capacity" }
+local FIRST_TIER = 1
+local TIER2 = 2
+local NO_SLOWDOWN = 1
+local BOTTOM = Config.Pit.Layers
+local PIT1, PIT2 = 1, 2
 
-local function hitsFor(hp, power)
-	return math.ceil(hp / power)
-end
-
--- segundos por bloque
+-- segundos por bloque (slow = factor de lentitud)
 local function blockTime(ore, power, speed, slow)
-	return hitsFor(ore.hp, power) * slow / speed
+	return math.ceil(ore.hp / power) * slow / speed / UPTIME
 end
 
 local function cheapest(levels)
@@ -35,29 +42,28 @@ end
 
 local function simulate(bpl)
 	local levels = { Power = 0, Speed = 0, Value = 0, Capacity = 0 }
-	local tier, money, t = 1, 0, 0
-	local used, haul = 0, 0 -- unidades y recompensa sin multiplicar
+	local tier, money, t = FIRST_TIER, 0, 0
+	local used, haul = 0, 0
 	local portalAt, tier2At, bottomAt
 	local hasPortal = false
+	local portalPrice = Config.Pits[PIT2].portalPrice
+	local tier2Price = Config.Tiers[TIER2].price
 	local function power() return Formulas.statValue("Power", levels.Power) * Formulas.tierPowerMult(tier) end
-	local function goal()
-		if not hasPortal then return Config.Pits[2].portalPrice end
-		return Config.Tiers[2].price
-	end
+	local function goal() return if hasPortal then tier2Price else portalPrice end
 	local function sell()
 		t += TRIP_OVERHEAD
 		money += math.floor(haul * Formulas.statValue("Value", levels.Value))
 		used, haul = 0, 0
 		while true do
 			if bottomAt then
-				if not hasPortal and money >= Config.Pits[2].portalPrice then
-					money -= Config.Pits[2].portalPrice
+				if not hasPortal and money >= portalPrice then
+					money -= portalPrice
 					hasPortal, portalAt = true, t
 					continue
 				end
-				if hasPortal and money >= Config.Tiers[2].price then
-					money -= Config.Tiers[2].price
-					tier, tier2At = 2, t
+				if hasPortal and money >= tier2Price then
+					money -= tier2Price
+					tier, tier2At = TIER2, t
 					return
 				end
 			end
@@ -69,19 +75,20 @@ local function simulate(bpl)
 	end
 	local function mine(ore)
 		if used >= Formulas.statValue("Capacity", levels.Capacity) then sell() end
-		t += blockTime(ore, power(), Formulas.statValue("Speed", levels.Speed), 1)
+		t += blockTime(ore, power(), Formulas.statValue("Speed", levels.Speed), NO_SLOWDOWN)
 		used += 1
 		haul += ore.reward
 	end
-	for layer = 1, Config.Pit.Layers do
-		local ore = Formulas.oreForLayer(1, layer)
+	for layer = 1, BOTTOM do
+		local ore = Formulas.oreForLayer(PIT1, layer)
+		t += LAYER_MOVE_SECONDS
 		for _ = 1, bpl do mine(ore) end
 	end
 	bottomAt = t
-	local hierro = Formulas.oreForLayer(1, Config.Pit.Layers)
-	while not tier2At do
+	sell() -- en el fondo va a vender enseguida para ver si ya le alcanza el portal
+	local hierro = Formulas.oreForLayer(PIT1, BOTTOM)
+	while not tier2At and t < 3600 do
 		mine(hierro)
-		if t > 3600 then break end
 	end
 	return { bottom = bottomAt / 60, portal = portalAt and portalAt / 60, tier2 = tier2At and tier2At / 60, levels = levels }
 end
@@ -97,19 +104,17 @@ local function rate(ore, levels, tier, slow)
 end
 
 local out = {}
-for _, bpl in { 1, 4 } do
+for _, bpl in VARIANTS do
 	local r = simulate(bpl)
 	local lv = r.levels
-	table.insert(out, string.format("BPL=%d: fondo Pozo 1 %.1f min, portal %.1f min, portal+Tier 2 %s min | niveles P%d V%d Val%d C%d",
+	table.insert(out, string.format("BPL=%d: fondo Pozo 1 %.1f min, portal %.1f min, portal+Tier 2 %s min | niveles P%d S%d Val%d C%d",
 		bpl, r.bottom, r.portal or -1, r.tier2 and string.format("%.1f", r.tier2) or "NO", lv.Power, lv.Speed, lv.Value, lv.Capacity))
-	local h = rate(Formulas.oreForLayer(1, 30), lv, 2, 1)
+	local h = rate(Formulas.oreForLayer(PIT1, BOTTOM), lv, TIER2, NO_SLOWDOWN)
 	local line = string.format("   $/min con Tier 2: Hierro (Pozo 1) %.0f", h)
-	for _, ore in Config.Pits[2].ores do
-		local v = rate(ore, lv, 2, 1)
-		line ..= string.format(" | %s %.0f (%s)", ore.id, v, if v > h then "mayor" else "MENOR")
+	for _, ore in Config.Pits[PIT2].ores do
+		local v = rate(ore, lv, TIER2, NO_SLOWDOWN)
+		line ..= string.format(" | %s %.0f (%+.0f%%)", ore.id, v, (v / h - 1) * 100)
 	end
 	table.insert(out, line)
-	table.insert(out, string.format("   $/min con Tier 1 (ref): Hierro %.0f",
-		rate(Formulas.oreForLayer(1, 30), lv, 1, 1)))
 end
 return table.concat(out, "\n")
