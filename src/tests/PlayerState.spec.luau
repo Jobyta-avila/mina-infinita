@@ -28,4 +28,15 @@ return {
 		t.eq(s.backpack.used, 3)
 		t.eq(s.backpack.counts.Roca, 3)
 	end,
+	["el estado nuevo trae lo permanente en cero"] = function(t)
+		local s = PlayerState.new(1)
+		t.eq(s.crystals, 0); t.eq(s.prestiges, 0); t.eq(s.roundEarned, 0)
+		t.eq(s.perks.Fuerza, 0); t.eq(s.perks.Tasador, 0); t.eq(s.perks.Capital, 0)
+		t.eq(s.saveEnabled, false); t.eq(s.loadFailed, false); t.eq(s.permDirty, false)
+	end,
+	["Fuerza de cristal multiplica el poder"] = function(t)
+		local s = PlayerState.new(1)
+		s.perks.Fuerza = 2
+		t.eq(PlayerState.power(s), 3)
+	end,
 }

@@ -23,6 +23,13 @@ export type State = {
 	lastTravel: number,
 	travelling: boolean, -- hay un viaje en curso (evita que dos se pisen)
 	memory: { [number]: PitMemory.Memory }, -- bloques rotos/dañados por pozo
+	crystals: number, -- permanente
+	perks: { [string]: number }, -- permanente: nivel de cada mejora de cristal
+	prestiges: number, -- permanente
+	roundEarned: number, -- dinero cobrado en esta ronda (se reinicia al prestigiar)
+	permDirty: boolean, -- hay cambios permanentes sin guardar
+	saveEnabled: boolean, -- true solo si la carga salió bien
+	loadFailed: boolean,
 }
 
 local PlayerState = {}
@@ -33,6 +40,10 @@ function PlayerState.new(userId: number): State
 	local levels = {}
 	for stat in Config.Upgrades do
 		levels[stat] = 0
+	end
+	local perks = {}
+	for id in Config.Prestige.Perks do
+		perks[id] = 0
 	end
 	return {
 		userId = userId,
@@ -48,6 +59,13 @@ function PlayerState.new(userId: number): State
 		lastTravel = -math.huge,
 		travelling = false,
 		memory = {},
+		crystals = 0,
+		perks = perks,
+		prestiges = 0,
+		roundEarned = 0,
+		permDirty = false,
+		saveEnabled = false,
+		loadFailed = false,
 	}
 end
 
@@ -60,9 +78,14 @@ function PlayerState.deepestIn(state: State, pit: number): number
 	return state.deepest[pit] or 0
 end
 
--- Poder efectivo: el de las mejoras por el multiplicador del pico.
+-- Poder efectivo: el de las mejoras por el multiplicador del pico y por Fuerza de cristal.
 function PlayerState.power(state: State): number
-	return PlayerState.stat(state, "Power") * Formulas.tierPowerMult(state.tier)
+	return PlayerState.stat(state, "Power") * Formulas.tierPowerMult(state.tier) * Formulas.perkEffect("Fuerza", state.perks.Fuerza or 0)
+end
+
+-- Multiplicador de venta: mejoras de Valor por Ojo de tasador.
+function PlayerState.valueMult(state: State): number
+	return PlayerState.stat(state, "Value") * Formulas.perkEffect("Tasador", state.perks.Tasador or 0)
 end
 
 -- Ajusta la capacidad de la mochila a su nivel actual, sin tocar lo que lleva.
@@ -96,9 +119,18 @@ function PlayerState.publish(player: Player, state: State)
 	end
 	for stat, level in state.levels do
 		player:SetAttribute("Level_" .. stat, level)
-		local value = if stat == "Power" then PlayerState.power(state) else PlayerState.stat(state, stat)
+		local value = if stat == "Power" then PlayerState.power(state) elseif stat == "Value" then PlayerState.valueMult(state) else PlayerState.stat(state, stat)
 		player:SetAttribute("Stat_" .. stat, value)
 	end
+	player:SetAttribute("Crystals", state.crystals)
+	player:SetAttribute("Prestiges", state.prestiges)
+	player:SetAttribute("RoundEarned", state.roundEarned)
+	player:SetAttribute("CrystalsOnPrestige", Formulas.crystalsFor(state.roundEarned, state.unlockedPit))
+	player:SetAttribute("CanPrestige", state.unlockedPit >= Config.Prestige.MinPit)
+	for id in Config.Prestige.Perks do
+		player:SetAttribute("Perk_" .. id, state.perks[id] or 0)
+	end
+	player:SetAttribute("SaveDisabled", state.loadFailed)
 end
 
 return PlayerState

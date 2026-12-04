@@ -98,4 +98,28 @@ function Formulas.minHitInterval(speed: number): number
 	return Config.HitTolerance / speed
 end
 
+
+-- Cristales que da prestigiar: raíz de lo ganado en la ronda más un bono por cada pozo desbloqueado después del 1.
+function Formulas.crystalsFor(roundEarned: number, unlockedPit: number): number
+	local P = Config.Prestige
+	return math.floor(math.sqrt(math.max(roundEarned, 0) / P.EarnedDivisor)) + P.PerPit * (unlockedPit - 1)
+end
+
+-- Costo en Cristales del nivel siguiente (level + 1) de una mejora permanente.
+function Formulas.perkCost(perk: string, level: number): number
+	local def = Config.Prestige.Perks[perk]
+	assert(def, "mejora permanente desconocida: " .. tostring(perk))
+	return def.costPerLevel * (level + 1)
+end
+
+-- Efecto de una mejora permanente: Fuerza y Tasador son multiplicadores; Capital son dólares.
+function Formulas.perkEffect(perk: string, level: number): number
+	local def = Config.Prestige.Perks[perk]
+	assert(def, "mejora permanente desconocida: " .. tostring(perk))
+	if perk == "Capital" then
+		return def.perLevel * level
+	end
+	return 1 + def.perLevel * level
+end
+
 return Formulas

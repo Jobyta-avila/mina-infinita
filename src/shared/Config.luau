@@ -29,6 +29,8 @@ export type UpgradeDef = {
 	max: number?,
 }
 
+export type PerkDef = { name: string, costPerLevel: number, perLevel: number, max: number, order: number }
+
 local Config = {}
 
 -- Pozos. Los ids de mineral son únicos entre pozos. El Pozo 3 no tiene minerales (próximamente).
@@ -103,5 +105,26 @@ Config.UpgradeCostGrowth = 1.15
 Config.TeleportCooldown = 5
 Config.Reach = 12
 Config.HitTolerance = 0.8
+
+
+Config.Prestige = {
+	MinPit = 2, -- hay que haber desbloqueado este pozo para prestigiar
+	EarnedDivisor = 1000, -- Cristales = floor(sqrt(roundEarned / EarnedDivisor)) + PerPit × (unlockedPit − 1)
+	PerPit = 3,
+	ConfirmSeconds = 3, -- el botón "Prestigiar" pide un segundo toque durante este tiempo
+	Perks = {
+		Fuerza = { name = "Fuerza de cristal", costPerLevel = 3, perLevel = 0.25, max = 10, order = 1 },
+		Tasador = { name = "Ojo de tasador", costPerLevel = 3, perLevel = 0.2, max = 10, order = 2 },
+		Capital = { name = "Capital inicial", costPerLevel = 2, perLevel = 500, max = 10, order = 3 },
+	} :: { [string]: PerkDef },
+}
+
+Config.Save = {
+	StoreName = "Permanente_v1",
+	Version = 1,
+	Retries = 3, -- intentos por carga o guardado
+	RetryBaseSeconds = 1, -- espera antes del intento n+1: RetryBaseSeconds × 2^(n−1)
+	AutosaveSeconds = 60,
+}
 
 return Config

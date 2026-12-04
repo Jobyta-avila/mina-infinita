@@ -88,4 +88,19 @@ return {
 		t.eq(s.tier, 1)
 		t.eq(s.money, 1e9)
 	end,
+	["vender suma lo ganado en la ronda"] = function(t)
+		local s = PlayerState.new(1)
+		s.backpack.counts = { Roca = 3, Cobre = 1 }; s.backpack.used = 4
+		ShopService.sell(s)
+		t.eq(s.roundEarned, 18)
+		s.backpack.counts = { Roca = 3, Cobre = 1 }; s.backpack.used = 4
+		ShopService.sell(s)
+		t.eq(s.roundEarned, 36)
+	end,
+	["Ojo de tasador sube la venta"] = function(t)
+		local s = PlayerState.new(1)
+		s.perks.Tasador = 1
+		s.backpack.counts = { Roca = 3, Cobre = 1 }; s.backpack.used = 4
+		t.eq(ShopService.sell(s), 21)
+	end,
 }

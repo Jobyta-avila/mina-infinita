@@ -13,8 +13,9 @@ local ShopService = {}
 
 -- Cobra todo lo que lleva la mochila y la vacía. Devuelve lo cobrado.
 function ShopService.sell(state: PlayerState.State): number
-	local earned = Formulas.sellValue(state.backpack.counts, PlayerState.stat(state, "Value"))
+	local earned = Formulas.sellValue(state.backpack.counts, PlayerState.valueMult(state))
 	state.money += earned
+	state.roundEarned += earned
 	Backpack.clear(state.backpack)
 	return earned
 end

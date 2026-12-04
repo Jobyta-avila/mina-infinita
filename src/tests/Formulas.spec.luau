@@ -58,4 +58,23 @@ return {
 	["intervalo mínimo entre golpes"] = function(t)
 		t.near(F.minHitInterval(2), 0.4, 1e-9)
 	end,
+	["cristales por ronda"] = function(t)
+		t.eq(F.crystalsFor(0, 1), 0)
+		t.eq(F.crystalsFor(999, 1), 0)
+		t.eq(F.crystalsFor(10000, 2), 6)
+		t.eq(F.crystalsFor(50000, 2), 10)
+		t.eq(F.crystalsFor(200000, 2), 17)
+	end,
+	["costo de las mejoras permanentes"] = function(t)
+		t.eq(F.perkCost("Fuerza", 0), 3)
+		t.eq(F.perkCost("Fuerza", 1), 6)
+		t.eq(F.perkCost("Tasador", 2), 9)
+		t.eq(F.perkCost("Capital", 0), 2)
+	end,
+	["efecto de las mejoras permanentes"] = function(t)
+		t.eq(F.perkEffect("Fuerza", 2), 1.5)
+		t.near(F.perkEffect("Tasador", 1), 1.2, 1e-9)
+		t.eq(F.perkEffect("Capital", 3), 1500)
+		t.eq(F.perkEffect("Fuerza", 0), 1)
+	end,
 }
