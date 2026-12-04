@@ -29,7 +29,18 @@ local NOTICES: { [string]: string } = {
 	PortalFound = "Encontraste el portal a la %s",
 	PortalUnlocked = "¡Desbloqueaste la %s!",
 	NoSlot = "Todos los pozos están ocupados, prueba en un momento",
+	Busy = "Espera a que termine el viaje",
+	Prestiged = "¡Prestigio! +%d Cristales",
+	PerkBought = "Mejora permanente comprada",
+	NotReady = "Llega a la Caverna Cristalina para prestigiar",
+	NotAtSpawn = "Vuelve al spawn para prestigiar",
+	NotEnoughCrystals = "No tienes suficientes Cristales",
+	UnknownPerk = "Esa mejora no existe",
+	LoadFailed = "No se pudo cargar tu progreso. Esta partida no se guardará.",
 }
+
+-- Segundos que dura cada aviso (por defecto 2).
+local NOTICE_SECONDS: { [string]: number } = { LoadFailed = 6 }
 
 -- Sonido al vender ("ching").
 local SELL_SOUND_ID = "rbxassetid://8807960350"
@@ -95,10 +106,21 @@ function Hud.start()
 	statsSize.Parent = stats
 	stats.Parent = gui
 
-	local _, money = hudPanel("Dinero", stats, 1, 0.24)
+	local _, money = hudPanel("Dinero", stats, 1, 0.19)
 	money.TextColor3 = Color3.fromRGB(255, 220, 90)
-	local backpackPanel, backpack = hudPanel("Mochila", stats, 2, 0.36)
-	local _, layerLabel = hudPanel("Capa", stats, 3, 0.36)
+	-- Cristales: ícono (o 💎) a la izquierda y la cantidad a la derecha.
+	local crystalPanel, crystals = hudPanel("Cristales", stats, 2, 0.15)
+	crystals.TextColor3 = Color3.fromRGB(200, 150, 255)
+	local crystalPad = crystals:FindFirstChildOfClass("UIPadding")
+	if crystalPad then
+		crystalPad.PaddingLeft = UDim.new(0.34, 0)
+	end
+	local crystalIcon = UiStyle.crystalIcon()
+	crystalIcon.Position = UDim2.fromScale(0.06, 0.12)
+	crystalIcon.Size = UDim2.fromScale(0.3, 0.76)
+	crystalIcon.Parent = crystalPanel
+	local backpackPanel, backpack = hudPanel("Mochila", stats, 3, 0.29)
+	local _, layerLabel = hudPanel("Capa", stats, 4, 0.29)
 
 	-- Barra de mochila bajo el texto: el relleno crece con lo que llevas.
 	backpack.Size = UDim2.fromScale(1, 0.58)
@@ -156,12 +178,12 @@ function Hud.start()
 	notice.Parent = gui
 
 	local noticeToken = 0
-	local function showNotice(text: string)
+	local function showNotice(text: string, seconds: number?)
 		noticeToken += 1
 		local token = noticeToken
 		noticeText.Text = text
 		notice.Visible = true
-		task.delay(2, function()
+		task.delay(seconds or 2, function()
 			if token == noticeToken then
 				notice.Visible = false
 			end
@@ -180,7 +202,20 @@ function Hud.start()
 	teleportSound.Volume = 0.6
 	teleportSound.Parent = SoundService
 
+	-- El aviso de carga fallida puede llegar antes de que el cliente escuche: también sale al ver SaveDisabled. Solo una vez.
+	local loadFailedShown = false
+	local function showLoadFailed()
+		if not loadFailedShown then
+			loadFailedShown = true
+			showNotice(NOTICES.LoadFailed, NOTICE_SECONDS.LoadFailed)
+		end
+	end
+
 	Remotes.get("Notify").OnClientEvent:Connect(function(code: string, amount: number?)
+		if code == "LoadFailed" then
+			showLoadFailed()
+			return
+		end
 		if code == "Sold" and typeof(amount) == "number" and amount > 0 then
 			sellSound:Play()
 		elseif code == "Teleported" then
@@ -197,7 +232,7 @@ function Hud.start()
 				if code == "Sold" and amount then
 					showNotice(string.format(template, Formulas.formatMoney(amount)))
 				else
-					showNotice(if amount then string.format(template, amount) else template)
+					showNotice(if amount then string.format(template, amount) else template, NOTICE_SECONDS[code])
 				end
 			end
 		end
@@ -205,6 +240,10 @@ function Hud.start()
 
 	local function refreshStats()
 		money.Text = Formulas.formatMoney(player:GetAttribute("Money") or 0)
+		crystals.Text = tostring(player:GetAttribute("Crystals") or 0)
+		if player:GetAttribute("SaveDisabled") == true then
+			showLoadFailed()
+		end
 		local used = player:GetAttribute("BackpackUsed") or 0
 		local capacity = player:GetAttribute("BackpackCapacity") or 0
 		backpack.Text = string.format("Mochila: %d / %d", used, capacity)

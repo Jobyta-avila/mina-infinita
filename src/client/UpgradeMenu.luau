@@ -28,13 +28,22 @@ local CLOSE_DISTANCE = 16
 -- Sonido de forja al comprar una mejora ("Metal Impact Sledge Hammer Hits On 5 Ft I-Beam 14", Pro Sound Effects).
 local UPGRADE_SOUND_ID = "rbxassetid://9125672731"
 
+-- Hasta 2 decimales, sin ceros sobrantes (los multiplicadores de cristal dan 3.75, 1.32...).
+local function trimNumber(value: number): string
+	local rounded = math.round(value * 100) / 100
+	if rounded == math.floor(rounded) then
+		return string.format("%d", rounded)
+	end
+	return (string.format("%.2f", rounded):gsub("0+$", ""))
+end
+
 local function formatStat(stat: string, value: number): string
 	if stat == "Speed" then
 		return string.format("%.1f/s", value)
 	elseif stat == "Value" then
-		return string.format("x%.1f", value)
+		return "x" .. trimNumber(value)
 	end
-	return tostring(value)
+	return trimNumber(value)
 end
 
 local function corner(parent: Instance, radius: number)
@@ -167,8 +176,14 @@ function UpgradeMenu.start()
 			local nextValue = Formulas.statValue(stat.id, level + 1)
 			local row = rows[stat.id]
 			if stat.id == "Power" then
-				-- El Poder se muestra con el multiplicador del pico.
+				-- El Poder se muestra con el multiplicador del pico y la mejora permanente Fuerza (igual que el servidor).
 				local mult = Formulas.tierPowerMult(player:GetAttribute("Tier") or 1)
+					* Formulas.perkEffect("Fuerza", player:GetAttribute("Perk_Fuerza") or 0)
+				current *= mult
+				nextValue *= mult
+			elseif stat.id == "Value" then
+				-- El Valor se muestra con Ojo de tasador.
+				local mult = Formulas.perkEffect("Tasador", player:GetAttribute("Perk_Tasador") or 0)
 				current *= mult
 				nextValue *= mult
 			end
