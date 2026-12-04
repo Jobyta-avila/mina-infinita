@@ -112,4 +112,18 @@ return {
 		t.eq(store2.updates, 3)
 		t.eq(s2.permDirty, true)
 	end,
+	["un cambio durante el guardado queda pendiente"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		s.permDirty = true
+		local base = store.UpdateAsync
+		function store:UpdateAsync(key: string, fn: (any) -> any)
+			s.crystals += 1
+			s.permDirty = true
+			return base(self, key, fn)
+		end
+		t.eq(SaveService.save(store, s, noWait), true)
+		t.eq(s.permDirty, true)
+	end,
 }

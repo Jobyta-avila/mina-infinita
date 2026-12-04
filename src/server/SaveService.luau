@@ -99,14 +99,16 @@ function SaveService.save(store: Store, state: PlayerState.State, wait: ((second
 	if not state.saveEnabled then
 		return false
 	end
+	-- Se limpia antes de tomar la foto: un cambio que llegue mientras el guardado espera vuelve a marcarla.
+	state.permDirty = false
 	local data = SaveService.snapshot(state)
 	local ok = attempt(function()
 		store:UpdateAsync(SaveService.key(state.userId), function()
 			return data
 		end)
 	end, wait)
-	if ok then
-		state.permDirty = false
+	if not ok then
+		state.permDirty = true
 	end
 	return ok
 end
