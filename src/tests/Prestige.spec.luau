@@ -154,4 +154,20 @@ return {
 		t.eq(ok2, false)
 		t.eq(reason2, "UnknownPerk")
 	end,
+	["la confirmación del prestigio ignora un doble clic rápido"] = function(t)
+		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+		t.eq(Config.Prestige.ConfirmMinSeconds, 0.4)
+		t.truthy(Config.Prestige.ConfirmMinSeconds < Config.Prestige.ConfirmSeconds, "el mínimo cabe en la ventana")
+	end,
+	["el desglose del panel suma los Cristales del prestigio"] = function(t)
+		local ReplicatedStorage = game:GetService("ReplicatedStorage")
+		local Config = require(ReplicatedStorage.Shared.Config)
+		local Formulas = require(ReplicatedStorage.Shared.Formulas)
+		for _, case in { { 0, 1 }, { 4000, 2 }, { 250000, 4 } } do
+			local earned, pit = case[1], case[2]
+			local fromMoney = Formulas.crystalsFor(earned, 1)
+			local fromPits = Config.Prestige.PerPit * (pit - 1)
+			t.eq(fromMoney + fromPits, Formulas.crystalsFor(earned, pit))
+		end
+	end,
 }

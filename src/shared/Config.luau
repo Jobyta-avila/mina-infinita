@@ -112,6 +112,7 @@ Config.Prestige = {
 	EarnedDivisor = 1000, -- Cristales = floor(sqrt(roundEarned / EarnedDivisor)) + PerPit × (unlockedPit − 1)
 	PerPit = 3,
 	ConfirmSeconds = 3, -- el botón "Prestigiar" pide un segundo toque durante este tiempo
+	ConfirmMinSeconds = 0.4, -- el segundo toque se ignora si llega antes de esto (evita que un doble clic confirme)
 	Perks = {
 		Fuerza = { name = "Fuerza de cristal", costPerLevel = 3, perLevel = 0.4, max = 10, order = 1 },
 		Tasador = { name = "Ojo de tasador", costPerLevel = 3, perLevel = 0.2, max = 10, order = 2 },

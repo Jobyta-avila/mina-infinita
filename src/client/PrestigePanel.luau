@@ -285,6 +285,7 @@ function PrestigePanel.start()
 	-- Estado del botón de confirmación.
 	local confirmToken = 0
 	local confirming = false
+	local confirmStartedAt = 0
 	local function resetConfirm()
 		confirmToken += 1
 		confirming = false
@@ -295,11 +296,16 @@ function PrestigePanel.start()
 			return
 		end
 		if confirming then
+			-- Un doble clic rápido no confirma: el segundo toque tiene que ser a propósito.
+			if os.clock() - confirmStartedAt < Config.Prestige.ConfirmMinSeconds then
+				return
+			end
 			resetConfirm()
 			Prestige:FireServer()
 			return
 		end
 		confirming = true
+		confirmStartedAt = os.clock()
 		confirmToken += 1
 		local token = confirmToken
 		UiStyle.setText(prestigeButton, CONFIRM_TEXT)
@@ -314,10 +320,15 @@ function PrestigePanel.start()
 		local can = player:GetAttribute("CanPrestige") == true
 		local onPrestige = player:GetAttribute("CrystalsOnPrestige") or 0
 		gain.Text = string.format("Recibirás %d Cristales", onPrestige)
+		-- Desglose (diseño §6.7): la parte del dinero ganado y la de los pozos, que juntas dan la ganancia.
+		local roundEarned = player:GetAttribute("RoundEarned") or 0
+		local unlockedPit = player:GetAttribute("UnlockedPit") or 1
 		breakdown.Text = string.format(
-			"Ganado en esta ronda: %s  ·  Pozos alcanzados: %d",
-			Formulas.formatMoney(player:GetAttribute("RoundEarned") or 0),
-			player:GetAttribute("UnlockedPit") or 1
+			"%d por el dinero ganado (%s)\n+%d por los pozos (%d desbloqueados)",
+			Formulas.crystalsFor(roundEarned, 1),
+			Formulas.formatMoney(roundEarned),
+			Config.Prestige.PerPit * (unlockedPit - 1),
+			unlockedPit
 		)
 		warning.Visible = (player:GetAttribute("BackpackUsed") or 0) > 0
 		prestigeButton.Visible = can
