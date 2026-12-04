@@ -20,6 +20,50 @@ local function blockAt(layer: number): BasePart
 	return folder:FindFirstChildWhichIsA("BasePart") :: BasePart
 end
 
+-- Arma el pozo 1 con ServerStorage.Modelos.Block_Stone preparado por `prepare` (el real se aparta y se
+-- devuelve al final) y cuenta cómo quedó un bloque de la capa 1 (Roca).
+local function withStoneModel(prepare: (Folder) -> ()): { [string]: any }
+	local ServerStorage = game:GetService("ServerStorage")
+	local folder = ServerStorage:FindFirstChild("Modelos") :: Folder?
+	local created = folder == nil
+	if not folder then
+		local f = Instance.new("Folder")
+		f.Name = "Modelos"
+		f.Parent = ServerStorage
+		folder = f
+	end
+	local modelos = folder :: Folder
+	local original = modelos:FindFirstChild("Block_Stone")
+	if original then
+		original.Parent = nil
+	end
+	prepare(modelos)
+	PitService.build(SLOT, OWNER, 1, 1, 1)
+	local block = blockAt(1)
+	local fake = modelos:FindFirstChild("Block_Stone")
+	local seen = {
+		marca = block:GetAttribute("Marca"),
+		name = block.Name,
+		class = block.ClassName,
+		size = block.Size,
+		anchored = block.Anchored,
+		hp = block:GetAttribute("HP"),
+		color = block.Color,
+		fakeSize = fake and (fake :: BasePart).Size,
+	}
+	PitService.clear(SLOT)
+	if fake then
+		fake:Destroy()
+	end
+	if original then
+		original.Parent = modelos
+	end
+	if created then
+		modelos:Destroy()
+	end
+	return seen
+end
+
 -- Golpea con tiempos válidos hasta que el resultado deje de ser "Hit".
 local function breakBlock(state, block, startTime: number): (string, number)
 	local now = startTime
@@ -193,5 +237,30 @@ return {
 		local result = MiningService.applyHit(state, block, 100)
 		PitService.clear(SLOT)
 		t.eq(result, "Broken"); t.eq(state.backpack.counts.Cuarzo, 1)
+	end,
+	["si hay modelo del mineral, el bloque es una copia del modelo"] = function(t)
+		local fake
+		local seen = withStoneModel(function(folder)
+			fake = Instance.new("Part")
+			fake.Name = "Block_Stone"
+			fake.Size = Vector3.one
+			fake.Anchored = false
+			fake:SetAttribute("Marca", true)
+			fake.Parent = folder
+		end)
+		t.truthy(seen.marca, "no usó el modelo")
+		t.eq(seen.name, "Roca")
+		t.eq(seen.size, Vector3.one * 4)
+		t.eq(seen.anchored, true)
+		t.eq(seen.hp, 10)
+		t.eq(seen.color, Color3.fromRGB(120, 120, 120))
+		t.eq(seen.fakeSize, Vector3.one) -- el modelo de ServerStorage no se toca
+	end,
+	["sin modelo del mineral, el bloque es una pieza simple"] = function(t)
+		local seen = withStoneModel(function() end)
+		t.eq(seen.marca, nil)
+		t.eq(seen.class, "Part")
+		t.eq(seen.size, Vector3.one * 4)
+		t.eq(seen.color, Color3.fromRGB(120, 120, 120))
 	end,
 }

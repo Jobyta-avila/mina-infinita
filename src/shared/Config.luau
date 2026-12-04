@@ -10,6 +10,7 @@ export type Ore = {
 	lastLayer: number,
 	color: Color3,
 	material: Enum.Material?, -- si falta, Rock
+	model: string?, -- nombre del modelo en ServerStorage.Modelos; si falta o no existe, pieza simple
 }
 
 export type PitDef = {
@@ -39,9 +40,9 @@ Config.Pits = {
 		id = 1,
 		name = "Mina Superficial",
 		ores = {
-			{ id = "Roca", name = "Roca", hp = 10, reward = 2, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(120, 120, 120) },
-			{ id = "Cobre", name = "Cobre", hp = 50, reward = 12, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(184, 115, 51) },
-			{ id = "Hierro", name = "Hierro", hp = 300, reward = 80, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(165, 156, 148) },
+			{ id = "Roca", name = "Roca", hp = 10, reward = 2, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(120, 120, 120), model = "Block_Stone" },
+			{ id = "Cobre", name = "Cobre", hp = 50, reward = 12, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(184, 115, 51), model = "Block_Copper" },
+			{ id = "Hierro", name = "Hierro", hp = 300, reward = 80, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(165, 156, 148), model = "Block_Iron" },
 		},
 		minTier = 1,
 		portalPrice = 0,

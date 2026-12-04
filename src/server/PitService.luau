@@ -31,6 +31,20 @@ local function pitsFolder(): Folder
 	return folder
 end
 
+-- Bloque de un mineral: copia del modelo de Blender (ServerStorage.Modelos) si existe; si no, una pieza simple.
+-- El color se pone igual: en el modelo no se ve (manda la textura), pero los efectos del golpe lo usan.
+local function oreBlock(ore: Config.Ore): BasePart
+	local folder = ServerStorage:FindFirstChild("Modelos")
+	local model = ore.model and folder and folder:FindFirstChild(ore.model)
+	if model and model:IsA("BasePart") then
+		local block = model:Clone()
+		block:ClearAllChildren()
+		block.CanCollide = true
+		return block
+	end
+	return Instance.new("Part")
+end
+
 local function wallPart(name: string, size: Vector3, position: Vector3, parent: Instance)
 	local part = Instance.new("Part")
 	part.Name = name
@@ -183,7 +197,7 @@ local function createLayer(slot: number, ownerUserId: number, pit: number, layer
 			if remembered == 0 then
 				continue -- ya se rompió: no se vuelve a crear
 			end
-			local block = Instance.new("Part")
+			local block = oreBlock(ore)
 			block.Name = ore.id
 			block.Anchored = true
 			block.Size = Vector3.one * Pit.BlockSize

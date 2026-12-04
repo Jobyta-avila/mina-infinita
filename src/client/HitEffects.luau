@@ -105,15 +105,18 @@ end
 local function shake(block: BasePart)
 	local ghost = ghosts[block]
 	if not ghost then
-		local copy = Instance.new("Part")
+		-- Copia del bloque tal cual (pieza simple o modelo de Blender), sin sus atributos ni hijos.
+		local copy = block:Clone()
+		copy:ClearAllChildren()
+		for name in copy:GetAttributes() do
+			copy:SetAttribute(name, nil)
+		end
 		copy.Name = "Temblor"
 		copy.Anchored = true
 		copy.CanCollide = false
 		copy.CanQuery = false
 		copy.CanTouch = false
-		copy.Size = block.Size
-		copy.Color = block.Color
-		copy.Material = block.Material
+		copy.LocalTransparencyModifier = 0
 		copy.Parent = workspace
 		ghost = copy
 		ghosts[block] = copy
