@@ -222,10 +222,20 @@ return {
 		local fake = Instance.new("MeshPart")
 		fake.Size = Vector3.new(0.56, 1.13, 0.56)
 		fake:SetAttribute("Marca", true)
+		Instance.new("SurfaceAppearance").Parent = fake -- su aspecto se conserva
+		Instance.new("PointLight").Parent = fake -- una luz suelta del modelo no se copia
 		withLampModel(fake, function()
 			local character, hand = fakeCharacter("LeftHand")
 			local main = Kit.attachLamp(character)
 			t.truthy(main ~= nil and main:GetAttribute("Marca"), "no usó el modelo")
+			t.truthy(main:FindFirstChildOfClass("SurfaceAppearance") ~= nil, "perdió su SurfaceAppearance")
+			local lights = 0
+			for _, d in main:GetDescendants() do
+				if d:IsA("Light") then
+					lights += 1
+				end
+			end
+			t.eq(lights, 1, "luces en la lámpara")
 			checkLamp(t, character, hand, main)
 			character:Destroy()
 		end)

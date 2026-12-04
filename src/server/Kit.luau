@@ -191,7 +191,13 @@ function Kit.attachLamp(character: Model): BasePart?
 	local template = folder and folder:FindFirstChild("Prop_MinerLamp")
 	if template and template:IsA("BasePart") then
 		local clone = template:Clone()
-		clone:ClearAllChildren()
+		-- Se quitan luces, soldaduras y scripts que traiga el modelo; su aspecto (SurfaceAppearance, Decal...) se queda.
+		for _, child in clone:GetChildren() do
+			if child:IsA("Light") or child:IsA("JointInstance") or child:IsA("WeldConstraint")
+				or child:IsA("Attachment") or child:IsA("LuaSourceContainer") then
+				child:Destroy()
+			end
+		end
 		loose(clone)
 		lamp, main, top = clone, clone, clone.Size.Y / 2
 	else

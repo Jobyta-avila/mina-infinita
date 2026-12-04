@@ -267,6 +267,15 @@ local function onCharacterAdded(player: Player, character: Model)
 	local state = PlayerState.get(player)
 	Kit.give(player, if state then state.tier else 1)
 	local humanoid = character:WaitForChild("Humanoid", 10)
+	if humanoid and humanoid:IsA("Humanoid") then
+		-- Morir cuenta como salir: el pozo queda como estaba.
+		humanoid.Died:Connect(function()
+			local state = PlayerState.get(player)
+			if state then
+				TravelService.leavePit(player, state)
+			end
+		end)
+	end
 	if state and state.hasLamp then
 		-- La mano llega con el resto del cuerpo; R15 trae LeftHand y R6 Left Arm.
 		local waited = 0
@@ -276,15 +285,6 @@ local function onCharacterAdded(player: Player, character: Model)
 		if character.Parent and state.hasLamp then
 			Kit.attachLamp(character)
 		end
-	end
-	if humanoid and humanoid:IsA("Humanoid") then
-		-- Morir cuenta como salir: el pozo queda como estaba.
-		humanoid.Died:Connect(function()
-			local state = PlayerState.get(player)
-			if state then
-				TravelService.leavePit(player, state)
-			end
-		end)
 	end
 end
 
