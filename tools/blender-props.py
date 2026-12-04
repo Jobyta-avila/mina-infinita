@@ -301,6 +301,56 @@ def leaderboard_frame():
     return k
 
 
+def chest_base():
+    """Base del cofre: caja de madera 3 x 2.4 x 1.4 con herrajes dorados. Origen en el centro de su base."""
+    k = Kit()
+    k.box((0, 0, 0.7), (2.9, 2.3, 1.4), 'wood_m', bevel=0.08)
+    k.box((0, 0, 0.12), (3.0, 2.4, 0.24), 'wood_d', bevel=0.05)                     # zócalo
+    for sx in (-1, 1):
+        k.box((sx * 0.8, 0, 0.7), (0.26, 2.4, 1.4), 'gold', bevel=0.03)             # flejes
+        for sy in (-1, 1):
+            k.box((sx * 1.35, sy * 1.05, 0.7), (0.3, 0.3, 1.4), 'gold_d', bevel=0.04)  # esquineros
+    return k
+
+
+def chest_lid():
+    """Tapa del cofre en z 1.4..2.0 (en el mismo marco que la base); la cara trasera (+Y) queda al ras."""
+    k = Kit()
+    k.box((0, 0.0, 1.525), (2.9, 2.3, 0.25), 'wood_l', bevel=0.05)
+    k.box((0, 0.2, 1.75), (2.9, 1.9, 0.2), 'wood_l', bevel=0.05)
+    k.box((0, 0.45, 1.915), (2.9, 1.4, 0.13), 'wood_l', bevel=0.04)
+    for sx in (-1, 1):                                                               # flejes que siguen la curva
+        x = sx * 0.8
+        k.box((x, 0.0, 1.525), (0.26, 2.4, 0.25), 'gold', bevel=0.03)
+        k.box((x, 0.2, 1.75), (0.26, 2.0, 0.2), 'gold', bevel=0.03)
+        k.box((x, 0.45, 1.925), (0.26, 1.5, 0.15), 'gold', bevel=0.03)
+        k.box((sx * 1.35, -1.05, 1.525), (0.3, 0.3, 0.25), 'gold_d', bevel=0.04)    # esquineros delanteros
+        k.box((sx * 1.35, 1.05, 1.525), (0.3, 0.3, 0.25), 'gold_d', bevel=0.04)
+    k.box((0, -1.13, 1.58), (0.5, 0.1, 0.34), 'gold', bevel=0.03)                    # placa de la cerradura
+    k.box((0, -1.17, 1.58), (0.1, 0.06, 0.14), 'metal_d', bevel=0)
+    return k
+
+
+def wall_lantern():
+    """Farol de pared 1.2 x 1.0 x 2.0: placa trasera en +Y, brazo de metal, jaula y vidrio. Se centra al final."""
+    k = Kit()
+    k.box((0, 0.45, 1.0), (1.2, 0.1, 2.0), 'metal_d', bevel=0.04)                    # placa (se centra luego)
+    ly = 0.35 - 0.5                                                                   # centro del farol en y
+    z = 0.0
+    k.box((0, 0.1, z + 1.75), (0.16, 0.7, 0.16), 'metal', bevel=0.02)                 # brazo
+    k.box((0, 0.22, z + 1.5), (0.1, 0.1, 0.5), 'metal', bevel=0, rot=(-45, 0, 0))   # tornapunta
+    k.box((0, ly, z + 1.55), (0.1, 0.1, 0.3), 'metal_d', bevel=0)                    # gancho
+    k.box((0, ly, z + 0.45), (0.7, 0.7, 0.16), 'metal_d', bevel=0.03)                # base
+    k.box((0, ly, z + 0.9), (0.46, 0.46, 0.76), 'glow', bevel=0.03)                  # vidrio
+    for dx in (-0.27, 0.27):
+        for dy in (-0.27, 0.27):
+            k.box((dx, ly + dy, z + 0.9), (0.08, 0.08, 0.8), 'metal', bevel=0)       # jaula
+    k.cyl((0, ly, z + 1.3), 0.49, 0.3, 'metal_d', r2=0.08, segs=4, spin=45)           # techito
+    for sz in (-1, 1):
+        rivets(k, [(sx * 0.4, 0.38, 1.0 + sz * 0.8) for sx in (-1, 1)], s=0.16)
+    return k
+
+
 # El panel liso del tablero: el frente queda en y = -0.2 (mira a -Y).
 PANEL_SIZE = (7.2, 0.2, 6.4)
 PANEL_CENTER = (0.0, -0.1, 4.95)
@@ -348,6 +398,53 @@ def main():
             "min": [round(min(c[i] for c in co), 2) for i in range(3)],
             "max": [round(max(c[i] for c in co), 2) for i in range(3)],
         }
+    out.update(chest_and_lantern(img, col))
+    return out
+
+
+def _bbox(me):
+    co = [v.co for v in me.vertices]
+    return [(min(c[i] for c in co), max(c[i] for c in co)) for i in range(3)]
+
+
+def _place(col, name, me, img, parent=None):
+    me.materials.clear()
+    me.materials.append(material(name + "_Mat", img))
+    ob = bpy.data.objects.get(name) or bpy.data.objects.new(name, me)
+    ob.data = me
+    if ob.name not in col.objects:
+        col.objects.link(ob)
+    ob.parent = parent
+    ob.matrix_parent_inverse = Matrix.Identity(4)
+    ob.rotation_euler = (0, 0, 0)
+    ob.scale = (1, 1, 1)
+    return ob
+
+
+def chest_and_lantern(img, col):
+    """Prop_Chest (Empty + Prop_Chest_Base + Prop_Chest_Tapa, en Roblox se renombran Base/Tapa) y Prop_WallLantern."""
+    out = {}
+    root = bpy.data.objects.get("Prop_Chest") or bpy.data.objects.new("Prop_Chest", None)
+    root.empty_display_type = 'PLAIN_AXES'
+    if root.name not in col.objects:
+        col.objects.link(root)
+    root.location = (70, 30, 0)
+    root.rotation_euler = (0, 0, 0)
+    root.scale = (1, 1, 1)
+    for name, fn in (("Prop_Chest_Base", chest_base), ("Prop_Chest_Tapa", chest_lid)):
+        ob = _place(col, name, fn().finish(name), img, parent=root)
+        ob.location = (0, 0, 0)
+    # farol: un solo objeto, origen en el centro de su caja
+    me = wall_lantern().finish("Prop_WallLantern")
+    bb = _bbox(me)
+    me.transform(Matrix.Translation(Vector([-(a + b) / 2 for a, b in bb])))
+    me.update()
+    ob = _place(col, "Prop_WallLantern", me, img)
+    ob.location = (76, 30, 1.0)
+    bpy.context.view_layer.update()
+    for ob in [bpy.data.objects[n] for n in ("Prop_Chest_Base", "Prop_Chest_Tapa", "Prop_WallLantern")]:
+        out[ob.name] = {"dims": [round(d, 3) for d in ob.dimensions],
+                        "bbox": [[round(a, 3), round(b, 3)] for a, b in _bbox(ob.data)]}
     return out
 
 
