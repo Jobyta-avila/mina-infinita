@@ -14,11 +14,14 @@ local HEAD_COLORS: { [number]: Color3 } = {
 	[2] = Color3.fromRGB(60, 62, 72),
 }
 
--- Agarre del modelo importado por tier (el origen de la malla es el centro de su caja).
-local IMPORTED_GRIP: { [number]: { pos: Vector3, forward: Vector3, up: Vector3 } } = {
-	[1] = { pos = Vector3.new(0, -0.535, 0), forward = Vector3.new(0, 0, -1), up = Vector3.new(0, 1, 0) },
-	[2] = { pos = Vector3.new(0, -0.61, 0), forward = Vector3.new(0, 0, -1), up = Vector3.new(0, 1, 0) },
+-- Altura del agarre del modelo importado por tier (el origen de la malla es el centro de su caja).
+local IMPORTED_GRIP_POS: { [number]: Vector3 } = {
+	[1] = Vector3.new(0, -0.535, 0),
+	[2] = Vector3.new(0, -0.61, 0),
 }
+
+-- La cabeza del pico va a lo largo del eje X del mango; girado 90° en Y, las puntas miran al frente.
+local HEAD_FORWARD = CFrame.Angles(0, math.rad(90), 0)
 
 -- Mango importado de Blender (ServerStorage.Modelos.PicoTier<n>), si existe.
 local function importedHandle(tier: number): BasePart?
@@ -46,10 +49,7 @@ function Kit.make(tier: number): Tool
 	local imported = importedHandle(tier)
 	if imported then
 		imported.Parent = tool
-		local grip = IMPORTED_GRIP[tier] or IMPORTED_GRIP[1]
-		tool.GripPos = grip.pos
-		tool.GripForward = grip.forward
-		tool.GripUp = grip.up
+		tool.Grip = CFrame.new(IMPORTED_GRIP_POS[tier] or IMPORTED_GRIP_POS[1]) * HEAD_FORWARD
 		return tool
 	end
 
@@ -77,7 +77,7 @@ function Kit.make(tier: number): Tool
 	weld.Part1 = head
 	weld.Parent = handle
 
-	tool.GripPos = Vector3.new(0, -1, 0)
+	tool.Grip = CFrame.new(0, -1, 0) * HEAD_FORWARD
 	return tool
 end
 

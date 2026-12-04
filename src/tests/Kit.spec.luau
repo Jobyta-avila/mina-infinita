@@ -85,5 +85,24 @@ return {
 		t.eq(tool2.GripPos, Vector3.new(0, -0.61, 0))
 		t.eq(originalIsHandle, false, "no se clonó")
 		t.eq(originalAnchored, true, "se tocó el original de ServerStorage")
+		-- La cabeza del pico va a lo largo del eje X del mango: en la mano debe apuntar al frente, no a los lados.
+		for _, tool in { tool1, tool2 } do
+			local headAxis = tool.Grip:Inverse().RightVector
+			t.truthy(math.abs(headAxis.X) < 0.01, "las puntas del pico importado miran a los lados")
+		end
+	end,
+	["el pico de piezas también apunta al frente"] = function(t)
+		local folder = ServerStorage:FindFirstChild("Modelos")
+		local saved = folder and folder:FindFirstChild("PicoTier1")
+		if saved then
+			saved.Parent = nil
+		end
+		local tool = Kit.make(1)
+		if saved then
+			saved.Parent = folder
+		end
+		t.truthy(tool:FindFirstChild("Cabeza"), "no usó el pico de piezas")
+		local headAxis = tool.Grip:Inverse().RightVector
+		t.truthy(math.abs(headAxis.X) < 0.01, "las puntas del pico de piezas miran a los lados")
 	end,
 }
