@@ -1,0 +1,139 @@
+local Server = game:GetService("ServerScriptService").Server
+local CollectionService = game:GetService("CollectionService")
+local ServerStorage = game:GetService("ServerStorage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PitService = require(Server.PitService)
+local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
+
+local SLOT = 14
+local OWNER = 998
+
+-- Pone (o quita, con nil) ServerStorage.Modelos.Prop_Chest mientras corre fn, y lo deja como estaba.
+local function withChestTemplate(template, fn)
+	local folder = ServerStorage:FindFirstChild("Modelos")
+	local created = folder == nil
+	if created then
+		folder = Instance.new("Folder")
+		folder.Name = "Modelos"
+		folder.Parent = ServerStorage
+	end
+	local previous = folder:FindFirstChild("Prop_Chest")
+	if previous then
+		previous.Parent = nil
+	end
+	if template then
+		template.Name = "Prop_Chest"
+		template.Parent = folder
+	end
+	local ok, err = pcall(fn)
+	if template then
+		template:Destroy()
+	end
+	if previous then
+		previous.Parent = folder
+	end
+	if created then
+		folder:Destroy()
+	end
+	if not ok then
+		error(err, 0)
+	end
+end
+
+local function lid(): BasePart
+	return workspace.Pits["Slot_" .. SLOT].Cofre.Tapa
+end
+
+return {
+	["el Pozo 1 se arma con su cofre cerrado"] = function(t)
+		withChestTemplate(nil, function()
+			PitService.build(SLOT, OWNER, 1, 1, 1)
+			local base = PitService.chest(SLOT)
+			t.truthy(base, "no hay cofre")
+			local spot = PitLayout.chestSpot(SLOT)
+			local tagged = CollectionService:HasTag(base, "TreasureChest")
+			local owner, tier, pit, text = base:GetAttribute("Owner"), base:GetAttribute("ChestTier"), base:GetAttribute("Pit"), base:GetAttribute("ActionText")
+			local bottom = base.Position.Y - base.Size.Y / 2
+			local dx, dz = base.Position.X - spot.X, base.Position.Z - spot.Z
+			PitService.clear(SLOT)
+			t.eq(tagged, true)
+			t.eq(owner, OWNER)
+			t.eq(tier, 2)
+			t.eq(pit, 1)
+			t.eq(text, "Abrir cofre")
+			t.near(bottom, PitLayout.roomFloorY(SLOT), 0.01, "base en el suelo")
+			t.near(dx, 0, 0.01)
+			t.near(dz, 0, 0.01)
+		end)
+	end,
+	["el Pozo 2 no tiene cofre"] = function(t)
+		PitService.build(SLOT, OWNER, 2, 1, 1)
+		local chest = PitService.chest(SLOT)
+		PitService.clear(SLOT)
+		t.eq(chest, nil)
+	end,
+	["limpiar el pozo borra el cofre"] = function(t)
+		PitService.build(SLOT, OWNER, 1, 1, 1)
+		PitService.clear(SLOT)
+		t.eq(PitService.chest(SLOT), nil)
+	end,
+	["abrir el cofre levanta la tapa y cambia el texto"] = function(t)
+		withChestTemplate(nil, function()
+			PitService.build(SLOT, OWNER, 1, 1, 1)
+			local base = PitService.chest(SLOT) :: BasePart
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "Prompt"
+			prompt.ActionText = "Abrir cofre"
+			prompt.Parent = base
+			local before = lid().Position.Y
+			PitService.markChestOpen(SLOT)
+			local opened = lid().CFrame
+			local attr, promptText = base:GetAttribute("ActionText"), prompt.ActionText
+			PitService.markChestOpen(SLOT)
+			local again = lid().CFrame
+			PitService.clear(SLOT)
+			t.truthy(opened.Position.Y > before, "la tapa no subió")
+			t.eq(attr, "Cofre ya reclamado")
+			t.eq(promptText, "Cofre ya reclamado")
+			t.truthy(opened:FuzzyEq(again, 0.001), "giró otra vez")
+		end)
+	end,
+	["armado con el cofre reclamado, aparece abierto"] = function(t)
+		withChestTemplate(nil, function()
+			PitService.build(SLOT, OWNER, 1, 1, 1, nil, true)
+			local base = PitService.chest(SLOT) :: BasePart
+			local text = base:GetAttribute("ActionText")
+			local raised = lid().Position.Y > base.Position.Y + base.Size.Y / 2 + lid().Size.Y / 2 + 0.1
+			PitService.clear(SLOT)
+			t.eq(text, "Cofre ya reclamado")
+			t.truthy(raised, "la tapa sigue cerrada")
+		end)
+	end,
+	["si hay modelo de cofre, se usa"] = function(t)
+		local model = Instance.new("Model")
+		local base = Instance.new("Part")
+		base.Name = "Base"
+		base.Size = Vector3.new(4, 2, 3)
+		base.Parent = model
+		local tapa = Instance.new("Part")
+		tapa.Name = "Tapa"
+		tapa.Size = Vector3.new(4, 1, 3)
+		tapa.Position = Vector3.new(0, 1.5, 0)
+		tapa.Parent = model
+		model.PrimaryPart = base
+		withChestTemplate(model, function()
+			PitService.build(SLOT, OWNER, 1, 1, 1)
+			local placed = PitService.chest(SLOT) :: BasePart
+			local cofre = placed.Parent
+			local size = placed.Size
+			local hasLid = cofre and cofre:FindFirstChild("Tapa") ~= nil
+			local bottom = placed.Position.Y - placed.Size.Y / 2
+			local tagged = CollectionService:HasTag(placed, "TreasureChest")
+			PitService.clear(SLOT)
+			t.eq(size, Vector3.new(4, 2, 3), "no es el modelo")
+			t.truthy(hasLid, "falta la tapa")
+			t.truthy(tagged)
+			t.near(bottom, PitLayout.roomFloorY(SLOT), 0.01, "base en el suelo")
+		end)
+	end,
+}

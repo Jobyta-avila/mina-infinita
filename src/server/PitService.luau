@@ -270,6 +270,81 @@ local function createLayers(slot: number, ownerUserId: number, pit: number, from
 	end
 end
 
+-- Cofre de la sala: Model "Cofre" con Base y Tapa, apoyado en el suelo, centrado en chestSpot, de frente al norte (-Z).
+-- Copia de Prop_Chest (ServerStorage.Modelos) si existe; si no, piezas simples.
+local function buildChest(slot: number, ownerUserId: number, pit: number, tier: number)
+	local spot = PitLayout.chestSpot(slot)
+	local models = ServerStorage:FindFirstChild("Modelos")
+	local template = models and models:FindFirstChild("Prop_Chest")
+	local chest: Model
+	if template and template:IsA("Model") and template:FindFirstChild("Base") and template:FindFirstChild("Tapa") then
+		chest = template:Clone()
+		local boxCFrame, boxSize = chest:GetBoundingBox()
+		local pivotOffset = chest:GetPivot().Position - boxCFrame.Position
+		chest:PivotTo(CFrame.new(Vector3.new(spot.X, spot.Y + boxSize.Y / 2, spot.Z) + pivotOffset))
+	else
+		chest = Instance.new("Model")
+		local base = Instance.new("Part")
+		base.Name = "Base"
+		base.Size = Vector3.new(3, 1.4, 2.4)
+		base.Material = Enum.Material.Wood
+		base.Color = Color3.fromRGB(120, 78, 45)
+		base.CFrame = CFrame.new(spot.X, spot.Y + 0.7, spot.Z)
+		base.Parent = chest
+		local lid = Instance.new("Part")
+		lid.Name = "Tapa"
+		lid.Size = Vector3.new(3, 0.6, 2.4)
+		lid.Material = Enum.Material.Metal
+		lid.Color = Color3.fromRGB(230, 185, 60)
+		lid.CFrame = CFrame.new(spot.X, spot.Y + 1.4 + 0.3, spot.Z)
+		lid.Parent = chest
+	end
+	chest.Name = "Cofre"
+	for _, d in chest:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	local base = chest:FindFirstChild("Base") :: BasePart
+	local lid = chest:FindFirstChild("Tapa") :: BasePart
+	lid.CanCollide = false
+	base:SetAttribute("Owner", ownerUserId)
+	base:SetAttribute("ChestTier", tier)
+	base:SetAttribute("Pit", pit)
+	base:SetAttribute("ActionText", "Abrir cofre")
+	CollectionService:AddTag(base, "TreasureChest")
+	chest.Parent = slotFolder(slot)
+end
+
+-- Base del cofre del espacio (nil si no hay).
+function PitService.chest(slot: number): BasePart?
+	local root = workspace:FindFirstChild("Pits")
+	local folder = root and root:FindFirstChild("Slot_" .. slot)
+	local chest = folder and folder:FindFirstChild("Cofre")
+	local base = chest and chest:FindFirstChild("Base")
+	return if base and base:IsA("BasePart") then base else nil
+end
+
+-- Gira la tapa sobre su bisagra (borde trasero inferior, +Z local) y cambia el texto. Si ya está abierto, no gira.
+function PitService.markChestOpen(slot: number)
+	local base = PitService.chest(slot)
+	local lid = base and base.Parent and base.Parent:FindFirstChild("Tapa")
+	if not base or not lid or not lid:IsA("BasePart") then
+		return
+	end
+	base:SetAttribute("ActionText", "Cofre ya reclamado")
+	local prompt = base:FindFirstChild("Prompt")
+	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.ActionText = "Cofre ya reclamado"
+	end
+	if base:GetAttribute("Opened") == true then
+		return
+	end
+	base:SetAttribute("Opened", true)
+	local hinge = lid.CFrame * CFrame.new(0, -lid.Size.Y / 2, lid.Size.Z / 2)
+	lid.CFrame = hinge * CFrame.Angles(math.rad(Config.Room.LidOpenDegrees), 0, 0) * hinge:Inverse() * lid.CFrame
+end
+
 function PitService.allocateSlot(userId: number): number?
 	for slot = 1, Pit.MaxSlots do
 		if owners[slot] == nil then
@@ -287,7 +362,7 @@ end
 
 -- Borra el pozo y lo crea de nuevo desde fromLayer hasta uptoLayer + PreloadLayers,
 -- aplicando la memoria (bloques rotos o dañados) si se da.
-function PitService.build(slot: number, ownerUserId: number, pit: number, fromLayer: number, uptoLayer: number, mem: PitMemory.Memory?)
+function PitService.build(slot: number, ownerUserId: number, pit: number, fromLayer: number, uptoLayer: number, mem: PitMemory.Memory?, chestClaimed: boolean?)
 	PitService.clear(slot)
 	local pitDef = Config.Pits[pit]
 	paint(slotFolder(slot), pitDef)
@@ -298,6 +373,12 @@ function PitService.build(slot: number, ownerUserId: number, pit: number, fromLa
 	generated[slot] = { lo = from, hi = to }
 	current[slot] = pit
 	memories[slot] = mem
+	if pitDef.chestTier then
+		buildChest(slot, ownerUserId, pit, pitDef.chestTier)
+		if chestClaimed then
+			PitService.markChestOpen(slot)
+		end
+	end
 end
 
 -- Memoria que usa el espacio (nil si no hay).
@@ -345,6 +426,10 @@ function PitService.clear(slot: number)
 	local portal = folder and folder:FindFirstChild("Portal")
 	if portal then
 		portal:Destroy()
+	end
+	local chest = folder and folder:FindFirstChild("Cofre")
+	if chest then
+		chest:Destroy()
 	end
 	generated[slot] = nil
 	current[slot] = nil

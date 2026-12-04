@@ -346,4 +346,17 @@ return {
 		t.eq(broken, false)
 		t.eq(hp, 3)
 	end,
+	["volver a un pozo con el cofre reclamado lo muestra abierto"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7014)
+		s.unlockedPit = 2
+		s.chestsClaimed[1] = true
+		TravelService.toPit(player, s, 2, 1)
+		TravelService.toPit(player, s, 1, 1)
+		local slot = s.slot :: number
+		local chest = PitService.chest(slot)
+		local text = chest and chest:GetAttribute("ActionText")
+		cleanup(s, model)
+		t.eq(text, "Cofre ya reclamado")
+	end,
 }

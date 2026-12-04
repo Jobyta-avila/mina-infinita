@@ -78,7 +78,7 @@ function TravelService.ensurePit(state: PlayerState.State, pit: number)
 	end
 	local mem = PitMemory.forPit(state.memory, pit)
 	local deepest = PlayerState.deepestIn(state, pit)
-	PitService.build(slot, state.userId, pit, mem.lo, math.max(mem.lo, deepest), mem)
+	PitService.build(slot, state.userId, pit, mem.lo, math.max(mem.lo, deepest), mem, state.chestsClaimed[pit] == true)
 	state.pit = pit -- el portal se abre según el pozo del estado
 	if deepest >= Config.Pit.Layers then
 		PortalService.openIn(state)
