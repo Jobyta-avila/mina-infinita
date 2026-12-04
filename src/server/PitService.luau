@@ -172,7 +172,86 @@ local function buildLanterns(slot: number, structure: Instance)
 	folder.Parent = structure
 end
 
+local PANEL_DEPTH = 1 -- grosor de Wall_Panel; el frente queda al ras de la cara interior del pozo
+local PANEL_MATERIAL = Enum.Material.SmoothPlastic -- el modelo no tiene UV: un material con textura se vería raro
+local TRIM_SHADE = 0.35 -- la cornisa es el color de la pared oscurecido
+
+-- Clon de un modelo de pared (MeshPart) ajustado a `size` y mirando hacia `inward`.
+local function wallModule(template: BasePart, name: string, size: Vector3, position: Vector3, inward: Vector3, parent: Instance)
+	local part = template:Clone()
+	part:ClearAllChildren()
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = CFrame.lookAt(position, position + inward)
+	part.Material = PANEL_MATERIAL
+	part:SetAttribute("Unbreakable", true)
+	part.Parent = parent
+	return part
+end
+
+-- Paneles de Blender (Modelos.Wall_Panel, opcional Wall_PanelAlt y Wall_Trim) sobre las cuatro caras interiores:
+-- uno por capa, desde el piso de la sala hasta `top`, más una cornisa arriba y un poste en cada esquina.
+-- Devuelve false si no está Wall_Panel; entonces las paredes quedan como piezas lisas.
+local function buildPanels(slot: number, structure: Instance, top: number): boolean
+	local models = ServerStorage:FindFirstChild("Modelos")
+	local panel = models and models:FindFirstChild("Wall_Panel")
+	if not panel or not panel:IsA("BasePart") then
+		return false
+	end
+	local altModel = models and models:FindFirstChild("Wall_PanelAlt")
+	local alt: BasePart = if altModel and altModel:IsA("BasePart") then altModel else panel
+	local trimModel = models and models:FindFirstChild("Wall_Trim")
+	local origin = PitLayout.slotOrigin(slot)
+	local inner = Pit.Width * Pit.BlockSize
+	local B = Pit.BlockSize
+	local bottom = PitLayout.roomFloorY(slot)
+	local rows = math.round((top - bottom) / B)
+	local reach = inner / 2 + PANEL_DEPTH / 2
+	local folder = Instance.new("Folder")
+	folder.Name = "Paneles"
+	local sides = {
+		{ "Norte", Vector3.new(0, 0, -1) },
+		{ "Sur", Vector3.new(0, 0, 1) },
+		{ "Oeste", Vector3.new(-1, 0, 0) },
+		{ "Este", Vector3.new(1, 0, 0) },
+	}
+	for w, side in sides do
+		local name, out = side[1] :: string, side[2] :: Vector3
+		local wall = Instance.new("Folder")
+		wall.Name = name
+		local base = Vector3.new(origin.X, 0, origin.Z) + out * reach
+		for row = 1, rows do
+			-- una variante cada tres filas, corrida en cada pared para que no se alineen
+			local isAlt = (row + w) % 3 == 0
+			local y = bottom + (row - 0.5) * B
+			wallModule(if isAlt then alt else panel, if isAlt then "PanelAlt" else "Panel",
+				Vector3.new(inner, B, PANEL_DEPTH), base + Vector3.new(0, y, 0), -out, wall)
+		end
+		if trimModel and trimModel:IsA("BasePart") then
+			local trim = wallModule(trimModel, "Cornisa", Vector3.new(inner, 0.6, 0.5),
+				base + out * 0.25 + Vector3.new(0, top + 0.3, 0), -out, wall)
+			trim.CanCollide = false
+		end
+		wall.Parent = folder
+	end
+	-- los paneles miden lo mismo que el pozo: las esquinas quedan con un hueco de 1 x 1 que tapa un poste
+	for _, corner in { Vector3.new(1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(-1, 0, -1) } do
+		local post = Instance.new("Part")
+		post.Name = "Esquina"
+		post.Anchored = true
+		post.Material = PANEL_MATERIAL
+		post.Size = Vector3.new(PANEL_DEPTH, top - bottom, PANEL_DEPTH)
+		post.Position = Vector3.new(origin.X, (top + bottom) / 2, origin.Z) + corner * reach
+		post:SetAttribute("Unbreakable", true)
+		post.Parent = folder
+	end
+	folder.Parent = structure
+	return true
+end
+
 -- Paredes y suelo de roca madre: se crean una vez por espacio y no se borran.
+-- Con paneles de Blender, la pared lisa se corre hacia afuera y queda detrás de ellos.
 local function buildStructure(slot: number, slotFolder: Instance)
 	local structure = Instance.new("Folder")
 	structure.Name = "Structure"
@@ -183,11 +262,14 @@ local function buildStructure(slot: number, slotFolder: Instance)
 	local thick = 2
 	local height = depth + above + thick -- hasta la base de la roca madre
 	local centerY = origin.Y + above - height / 2
-	local offset = inner / 2 + thick / 2
-	wallPart("ParedNorte", Vector3.new(inner + thick * 2, height, thick), Vector3.new(origin.X, centerY, origin.Z - offset), structure)
-	wallPart("ParedSur", Vector3.new(inner + thick * 2, height, thick), Vector3.new(origin.X, centerY, origin.Z + offset), structure)
-	wallPart("ParedOeste", Vector3.new(thick, height, inner), Vector3.new(origin.X - offset, centerY, origin.Z), structure)
-	wallPart("ParedEste", Vector3.new(thick, height, inner), Vector3.new(origin.X + offset, centerY, origin.Z), structure)
+	local inset = if buildPanels(slot, structure, origin.Y + above) then PANEL_DEPTH else 0
+	local wallThick = thick - inset
+	local offset = inner / 2 + inset + wallThick / 2
+	local span = inner + inset * 2
+	wallPart("ParedNorte", Vector3.new(span + wallThick * 2, height, wallThick), Vector3.new(origin.X, centerY, origin.Z - offset), structure)
+	wallPart("ParedSur", Vector3.new(span + wallThick * 2, height, wallThick), Vector3.new(origin.X, centerY, origin.Z + offset), structure)
+	wallPart("ParedOeste", Vector3.new(wallThick, height, span), Vector3.new(origin.X - offset, centerY, origin.Z), structure)
+	wallPart("ParedEste", Vector3.new(wallThick, height, span), Vector3.new(origin.X + offset, centerY, origin.Z), structure)
 	wallPart("RocaMadre", Vector3.new(inner + thick * 2, thick, inner + thick * 2), Vector3.new(origin.X, origin.Y - depth - thick / 2, origin.Z), structure)
 	buildLanterns(slot, structure)
 	buildPlatform(slot, structure)
@@ -204,6 +286,15 @@ local function paint(slotFolder: Instance, pitDef: Config.PitDef)
 		if part:IsA("BasePart") and part.Name ~= "Plataforma" then -- el modelo de la plataforma lleva su propia textura
 			part.Color = pitDef.wallColor
 			part.Material = pitDef.wallMaterial
+		end
+	end
+	local panels = structure:FindFirstChild("Paneles")
+	if panels then
+		local trimColor = pitDef.wallColor:Lerp(Color3.new(0, 0, 0), TRIM_SHADE)
+		for _, part in panels:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Color = if part.Name == "Cornisa" then trimColor else pitDef.wallColor
+			end
 		end
 	end
 end

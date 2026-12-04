@@ -10,6 +10,59 @@ local PER_LAYER = 6 * 6
 local ServerStorage = game:GetService("ServerStorage")
 local PitLayout = require(game:GetService("ReplicatedStorage").Shared.PitLayout)
 
+-- Pone (o quita, con nil) Wall_Panel y Wall_PanelAlt en ServerStorage.Modelos mientras corre fn(WALL_SLOT),
+-- con Wall_Trim quitado, y lo deja todo como estaba. El espacio se borra antes y después.
+local WALL_SLOT = 14
+local WALL_NAMES = { "Wall_Panel", "Wall_PanelAlt", "Wall_Trim" }
+local function withWallModels(panel, alt, fn)
+	local folder = ServerStorage:FindFirstChild("Modelos")
+	local created = folder == nil
+	if created then
+		folder = Instance.new("Folder")
+		folder.Name = "Modelos"
+		folder.Parent = ServerStorage
+	end
+	local previous = {}
+	for _, child in folder:GetChildren() do
+		if table.find(WALL_NAMES, child.Name) then
+			table.insert(previous, child)
+			child.Parent = nil
+		end
+	end
+	if panel then
+		panel.Name = "Wall_Panel"
+		panel.Parent = folder
+	end
+	if alt then
+		alt.Name = "Wall_PanelAlt"
+		alt.Parent = folder
+	end
+	local function resetSlot()
+		PitService.clear(WALL_SLOT)
+		local existing = workspace:FindFirstChild("Pits") and workspace.Pits:FindFirstChild("Slot_" .. WALL_SLOT)
+		if existing then
+			existing:Destroy()
+		end
+	end
+	resetSlot()
+	local ok, err = pcall(fn, WALL_SLOT)
+	resetSlot()
+	for _, child in folder:GetChildren() do
+		if table.find(WALL_NAMES, child.Name) then
+			child:Destroy()
+		end
+	end
+	for _, child in previous do
+		child.Parent = folder
+	end
+	if created then
+		folder:Destroy()
+	end
+	if not ok then
+		error(err, 0)
+	end
+end
+
 -- Pone (o quita, con nil) ServerStorage.Modelos.Plataforma mientras corre fn, y lo deja como estaba.
 -- La estructura del espacio se arma una sola vez, así que se borra antes y después.
 local function withPlatformTemplate(template, fn)
@@ -251,7 +304,7 @@ return {
 			local structure = workspace.Pits["Slot_" .. SLOT].Structure
 			local platform = structure:FindFirstChild("Plataforma") :: BasePart?
 			found = platform ~= nil
-			count = #structure:GetChildren()
+			count = #structure:GetChildren() - (structure:FindFirstChild("Paneles") and 1 or 0)
 			if platform then
 				className = platform.ClassName
 				anchored = platform.Anchored
@@ -365,5 +418,110 @@ return {
 		for _, d in facing do
 			t.truthy(d > 0.99, "un farol no mira al centro del pozo")
 		end
+	end,
+	["sin modelo de panel, las paredes son piezas lisas"] = function(t)
+		local found, front
+		withWallModels(nil, nil, function(slot)
+			PitService.build(slot, OWNER_ID, 1, 1, 1)
+			local structure = workspace.Pits["Slot_" .. slot].Structure
+			found = structure:FindFirstChild("Paneles")
+			local north = structure.ParedNorte :: BasePart
+			front = north.Position.Z + north.Size.Z / 2
+		end)
+		t.eq(found, nil, "hay paneles sin modelo")
+		local inner = Config.Pit.Width * Config.Pit.BlockSize
+		t.near(front, PitLayout.slotOrigin(WALL_SLOT).Z - inner / 2, 0.01, "cara interior de la pared norte")
+	end,
+	["si hay modelo de panel, recubre las cuatro paredes"] = function(t)
+		local panel = Instance.new("MeshPart")
+		panel.Size = Vector3.new(10, 2, 3) -- a otra escala a propósito: se ajusta al pozo
+		local alt = Instance.new("MeshPart")
+		local trim = Instance.new("MeshPart")
+		local inner = Config.Pit.Width * Config.Pit.BlockSize
+		local B = Config.Pit.BlockSize
+		local origin = PitLayout.slotOrigin(WALL_SLOT)
+		local floorY = PitLayout.roomFloorY(WALL_SLOT)
+		local panels, alts, trims, problems = 0, 0, 0, {}
+		local wallTop, northFront, colorBefore, colorAfter
+		withWallModels(panel, alt, function(slot)
+			local folder = ServerStorage.Modelos
+			trim.Name = "Wall_Trim"
+			trim.Parent = folder
+			PitService.build(slot, OWNER_ID, 1, 1, 1)
+			local structure = workspace.Pits["Slot_" .. slot].Structure
+			local north = structure.ParedNorte :: BasePart
+			wallTop = north.Position.Y + north.Size.Y / 2
+			northFront = north.Position.Z + north.Size.Z / 2
+			local paneles = structure:FindFirstChild("Paneles")
+			if not paneles then
+				return
+			end
+			local byWall: { [string]: { number } } = {}
+			for _, p in paneles:GetDescendants() do
+				if not p:IsA("BasePart") or p.Name == "Esquina" then
+					continue
+				end
+				local toCenter = Vector3.new(origin.X - p.Position.X, 0, origin.Z - p.Position.Z)
+				local dir = toCenter.Unit
+				local key = string.format("%d,%d", math.round(dir.X), math.round(dir.Z))
+				if p.Name == "Cornisa" then
+					trims += 1
+					if p.Position.Y < wallTop then
+						table.insert(problems, "cornisa bajo el tope de la pared")
+					end
+				else
+					panels += 1
+					if p.Name == "PanelAlt" then
+						alts += 1
+					end
+					if (p.Size - Vector3.new(inner, B, 1)).Magnitude > 0.01 then
+						table.insert(problems, "tamaño " .. tostring(p.Size))
+					end
+					if p.CFrame.LookVector:Dot(dir) < 0.99 then
+						table.insert(problems, "un panel no mira al centro")
+					end
+					-- el frente (cara Front) queda al ras de la cara interior del pozo
+					local frontDist = toCenter.Magnitude - 0.5
+					if math.abs(frontDist - inner / 2) > 0.01 then
+						table.insert(problems, "frente a " .. frontDist)
+					end
+					byWall[key] = byWall[key] or {}
+					table.insert(byWall[key], p.Position.Y)
+				end
+				if not (p.Anchored and p:GetAttribute("Unbreakable")) then
+					table.insert(problems, p.Name .. " sin Anchored o Unbreakable")
+				end
+			end
+			local walls = 0
+			for _, ys in byWall do
+				walls += 1
+				table.sort(ys)
+				if math.abs(ys[1] - B / 2 - floorY) > 0.01 then
+					table.insert(problems, "el panel más bajo no toca el piso de la sala")
+				end
+				if math.abs(ys[#ys] + B / 2 - wallTop) > 0.01 then
+					table.insert(problems, "el panel más alto no llega al tope")
+				end
+				for i = 2, #ys do
+					if math.abs(ys[i] - ys[i - 1] - B) > 0.01 then
+						table.insert(problems, "hueco o encime entre paneles")
+					end
+				end
+			end
+			if walls ~= 4 then
+				table.insert(problems, "paredes con paneles: " .. walls)
+			end
+			colorBefore = (paneles:FindFirstChild("Panel", true) :: BasePart).Color
+			PitService.build(slot, OWNER_ID, 2, 1, 1)
+			colorAfter = (paneles:FindFirstChild("Panel", true) :: BasePart).Color
+		end)
+		t.eq(table.concat(problems, "; "), "")
+		local rows = math.round((wallTop - floorY) / B)
+		t.eq(panels, rows * 4)
+		t.truthy(alts > 0 and alts < panels, "sin variante o todo variante")
+		t.eq(trims, 4)
+		t.near(northFront, origin.Z - inner / 2 - 1, 0.01, "la pared lisa queda detrás del panel")
+		t.eq(colorBefore, Config.Pits[1].wallColor)
+		t.eq(colorAfter, Config.Pits[2].wallColor)
 	end,
 }
