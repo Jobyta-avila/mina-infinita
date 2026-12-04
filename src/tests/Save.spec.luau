@@ -126,4 +126,56 @@ return {
 		t.eq(SaveService.save(store, s, noWait), true)
 		t.eq(s.permDirty, true)
 	end,
+	["un reintento tardío no escribe datos viejos"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		s.permDirty = true
+		store.failsLeft = 1
+		-- Entre el intento que falla y el reintento, el jugador prestigia (+6 Cristales).
+		local function prestigeWhileWaiting()
+			s.crystals += 6
+			s.prestiges += 1
+			s.permDirty = true
+		end
+		t.eq(SaveService.save(store, s, prestigeWhileWaiting), true)
+		t.eq(store.data["u_1"].crystals, 6)
+		t.eq(store.data["u_1"].prestiges, 1)
+	end,
+	["dos guardados a la vez no llaman a UpdateAsync en paralelo"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		local base = store.UpdateAsync
+		local inside, maxInside = 0, 0
+		local hold = true
+		function store:UpdateAsync(key: string, fn: (any) -> any)
+			inside += 1
+			maxInside = math.max(maxInside, inside)
+			if hold then
+				hold = false
+				coroutine.yield() -- el primer guardado queda a medias, como un UpdateAsync lento
+			end
+			local result = base(self, key, fn)
+			inside -= 1
+			return result
+		end
+		s.crystals = 1
+		s.permDirty = true
+		local first = coroutine.create(SaveService.save)
+		coroutine.resume(first, store, s, noWait)
+		t.eq(coroutine.status(first), "suspended")
+		s.crystals = 7
+		s.permDirty = true
+		SaveService.save(store, s, noWait)
+		t.eq(maxInside, 1)
+		local resumed, ok = coroutine.resume(first)
+		t.eq(resumed, true)
+		t.eq(ok, true)
+		t.eq(coroutine.status(first), "dead")
+		t.eq(maxInside, 1)
+		t.eq(store.data["u_1"].crystals, 7)
+		t.eq(s.permDirty, false)
+		t.eq((s :: any).saving, false)
+	end,
 }

@@ -30,6 +30,8 @@ export type State = {
 	permDirty: boolean, -- hay cambios permanentes sin guardar
 	saveEnabled: boolean, -- true solo si la carga salió bien
 	loadFailed: boolean,
+	saving: boolean, -- hay un guardado en curso (no se lanzan dos a la vez)
+	saveAgain: boolean, -- llegó otro pedido de guardado mientras corría uno
 }
 
 local PlayerState = {}
@@ -66,6 +68,8 @@ function PlayerState.new(userId: number): State
 		permDirty = false,
 		saveEnabled = false,
 		loadFailed = false,
+		saving = false,
+		saveAgain = false,
 	}
 end
 

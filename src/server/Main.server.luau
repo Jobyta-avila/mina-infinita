@@ -229,12 +229,16 @@ local okStore, permStore = pcall(DataStoreService.GetDataStore, DataStoreService
 local store: any = if okStore then permStore else nil
 
 -- Guardados en curso (salida, autoguardado y cierre): el cierre del servidor espera a que lleguen a cero.
+-- Si llega un guardado para un jugador que ya está guardando, SaveService lo junta con el que corre;
+-- ese guardado en curso sigue contado aquí, así que el cierre también espera a la repetición.
 local savesInFlight = 0
-local function trackedSave(state: PlayerState.State)
+local function trackedSave(state: PlayerState.State): boolean
 	savesInFlight += 1
-	local ok = pcall(SaveService.save, store, state)
+	local ok, saved = pcall(SaveService.save, store, state)
+	-- Se resta justo después del pcall, antes de mirar el resultado: aunque save lance un error,
+	-- el contador siempre baja y BindToClose no se queda esperando hasta el límite.
 	savesInFlight -= 1
-	return ok
+	return ok and saved == true
 end
 
 local function onCharacterAdded(player: Player, character: Model)
@@ -293,7 +297,8 @@ local function onPlayerRemoving(player: Player)
 	if state and state.slot then
 		PitService.freeSlot(state.slot)
 	end
-	if state and store then
+	-- Solo si hay cambios: sin bloqueo de sesión, guardar sin cambios podría pisar datos más nuevos de otro servidor.
+	if state and store and state.permDirty then
 		trackedSave(state)
 	end
 	PlayerState.remove(player)
@@ -320,14 +325,14 @@ task.spawn(function()
 	end
 end)
 
--- Al cerrar el servidor: guarda a todos en paralelo y espera también los guardados ya en curso.
+-- Al cerrar el servidor: guarda a quien tenga cambios, en paralelo, y espera también los guardados ya en curso.
 game:BindToClose(function()
 	if not store then
 		return
 	end
 	for _, player in Players:GetPlayers() do
 		local state = PlayerState.get(player)
-		if state then
+		if state and state.permDirty then
 			task.spawn(trackedSave, state)
 		end
 	end

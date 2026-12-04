@@ -95,21 +95,36 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	return true
 end
 
+-- Un solo guardado a la vez por jugador. Si llega otro mientras uno corre, no lanza un UpdateAsync en
+-- paralelo: lo marca con saveAgain y devuelve true; el guardado en curso vuelve a guardar al terminar
+-- si quedaron cambios. Así quien espera (BindToClose) solo tiene que esperar al guardado en curso.
 function SaveService.save(store: Store, state: PlayerState.State, wait: ((seconds: number) -> ())?): boolean
 	if not state.saveEnabled then
 		return false
 	end
-	-- Se limpia antes de tomar la foto: un cambio que llegue mientras el guardado espera vuelve a marcarla.
-	state.permDirty = false
-	local data = SaveService.snapshot(state)
-	local ok = attempt(function()
-		store:UpdateAsync(SaveService.key(state.userId), function()
-			return data
-		end)
-	end, wait)
-	if not ok then
-		state.permDirty = true
+	if state.saving then
+		state.saveAgain = true
+		return true
 	end
+	state.saving = true
+	local key = SaveService.key(state.userId)
+	local ok = false
+	repeat
+		state.saveAgain = false
+		ok = attempt(function()
+			-- Se limpia antes de cada intento: un cambio que llegue mientras el guardado espera vuelve a marcarla.
+			state.permDirty = false
+			store:UpdateAsync(key, function()
+				-- La foto se toma al escribir, en cada intento: un reintento tardío nunca escribe datos viejos.
+				return SaveService.snapshot(state)
+			end)
+		end, wait)
+		if not ok then
+			state.permDirty = true
+		end
+	until not (state.saveAgain and state.permDirty)
+	state.saveAgain = false
+	state.saving = false
 	return ok
 end
 
