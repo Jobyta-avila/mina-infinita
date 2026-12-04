@@ -72,4 +72,30 @@ return {
 		s.backpack.counts = { Roca = 3, Cobre = 1 }; s.backpack.used = 4
 		t.eq(ShopService.sell(s), 21)
 	end,
+	["comprar la lámpara cobra y la marca"] = function(t)
+		local s = PlayerState.new(1)
+		s.money = 250
+		local ok = ShopService.buyLamp(s)
+		t.eq(ok, true)
+		t.eq(s.money, 0)
+		t.eq(s.hasLamp, true)
+	end,
+	["la lámpara no se compra dos veces"] = function(t)
+		local s = PlayerState.new(1)
+		s.hasLamp = true
+		s.money = 1000
+		local ok, reason = ShopService.buyLamp(s)
+		t.eq(ok, false)
+		t.eq(reason, "AlreadyOwned")
+		t.eq(s.money, 1000)
+	end,
+	["sin dinero no compra la lámpara"] = function(t)
+		local s = PlayerState.new(1)
+		s.money = 249
+		local ok, reason = ShopService.buyLamp(s)
+		t.eq(ok, false)
+		t.eq(reason, "NotEnoughMoney")
+		t.eq(s.hasLamp, false)
+		t.eq(s.money, 249)
+	end,
 }

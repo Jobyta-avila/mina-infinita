@@ -41,4 +41,17 @@ function ShopService.buyUpgrade(state: PlayerState.State, stat: string): (boolea
 	return true, nil
 end
 
+-- Compra la lámpara de minero: una sola vez por ronda. Devuelve (false, motivo) si no se puede.
+function ShopService.buyLamp(state: PlayerState.State): (boolean, string?)
+	if state.hasLamp then
+		return false, "AlreadyOwned"
+	end
+	if state.money < Config.Lamp.Price then
+		return false, "NotEnoughMoney"
+	end
+	state.money -= Config.Lamp.Price
+	state.hasLamp = true
+	return true, nil
+end
+
 return ShopService

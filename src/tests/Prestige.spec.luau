@@ -177,4 +177,11 @@ return {
 		PrestigeService.prestige(s)
 		t.eq(s.chestsClaimed[1], nil)
 	end,
+	["prestigiar quita la lámpara"] = function(t)
+		local s = bigRound(8101)
+		s.hasLamp = true
+		local gained = PrestigeService.prestige(s)
+		t.truthy(gained ~= nil, "no prestigió")
+		t.eq(s.hasLamp, false)
+	end,
 }

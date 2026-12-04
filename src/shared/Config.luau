@@ -110,6 +110,15 @@ Config.Room = {
 	LidOpenDegrees = 95, -- giro de la tapa abierta
 }
 
+-- Lámpara de minero: compra única por ronda en el stand de mejoras; va soldada a la mano izquierda.
+Config.Lamp = {
+	Price = 250, -- unas 3–4 capas de roca: se compra hacia la capa 8–10 del Pozo 1
+	LightRange = 30,
+	LightBrightness = 1.8,
+	LightColor = Color3.fromRGB(255, 200, 120),
+	LightForward = 0.8, -- la luz va por delante del cristal para que la lámpara no se tape a sí misma
+}
+
 Config.Upgrades = {
 	Power = { base = 2, perLevel = 1 },
 	Speed = { base = 2, perLevel = 0.2, max = 10 },
