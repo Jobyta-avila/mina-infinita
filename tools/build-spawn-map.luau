@@ -81,7 +81,11 @@ if template then
 		clone.Position = altarPos
 		altarPart = clone
 	end
-	clone.Parent = spawnFolder
+	if altarPart then
+		clone.Parent = spawnFolder
+	else
+		clone:Destroy()
+	end
 end
 if not altarPart then
 	altarPart = stand("AltarPrestigio", nil, Vector3.new(6, 5, 6), altarPos, Color3.fromRGB(130, 60, 200), Enum.Material.Neon, "Prestigio")

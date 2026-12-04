@@ -117,7 +117,7 @@ Remotes.get("Prestige").OnServerEvent:Connect(function(player: Player)
 	end
 	local gained, reason = PrestigeService.prestige(state)
 	if gained then
-		Kit.swap(player, 1)
+		Kit.swap(player, state.tier)
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Prestiged", gained)
 	else
@@ -228,6 +228,15 @@ Prompts.setup({
 local okStore, permStore = pcall(DataStoreService.GetDataStore, DataStoreService, Config.Save.StoreName)
 local store: any = if okStore then permStore else nil
 
+-- Guardados en curso (salida, autoguardado y cierre): el cierre del servidor espera a que lleguen a cero.
+local savesInFlight = 0
+local function trackedSave(state: PlayerState.State)
+	savesInFlight += 1
+	local ok = pcall(SaveService.save, store, state)
+	savesInFlight -= 1
+	return ok
+end
+
 local function onCharacterAdded(player: Player, character: Model)
 	local state = PlayerState.get(player)
 	Kit.give(player, if state then state.tier else 1)
@@ -285,7 +294,7 @@ local function onPlayerRemoving(player: Player)
 		PitService.freeSlot(state.slot)
 	end
 	if state and store then
-		SaveService.save(store, state)
+		trackedSave(state)
 	end
 	PlayerState.remove(player)
 end
@@ -304,30 +313,26 @@ task.spawn(function()
 			for _, player in Players:GetPlayers() do
 				local state = PlayerState.get(player)
 				if state and state.permDirty then
-					task.spawn(SaveService.save, store, state)
+					task.spawn(trackedSave, state)
 				end
 			end
 		end
 	end
 end)
 
--- Al cerrar el servidor: guarda a todos en paralelo y espera a que terminen.
+-- Al cerrar el servidor: guarda a todos en paralelo y espera también los guardados ya en curso.
 game:BindToClose(function()
 	if not store then
 		return
 	end
-	local pending = 0
 	for _, player in Players:GetPlayers() do
 		local state = PlayerState.get(player)
 		if state then
-			pending += 1
-			task.spawn(function()
-				SaveService.save(store, state)
-				pending -= 1
-			end)
+			task.spawn(trackedSave, state)
 		end
 	end
-	while pending > 0 do
+	local deadline = os.clock() + 25 -- BindToClose da unos 30 s
+	while savesInFlight > 0 and os.clock() < deadline do
 		task.wait()
 	end
 end)
