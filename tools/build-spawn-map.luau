@@ -27,14 +27,31 @@ local function label(part, text, color)
 	gui.Parent = part
 end
 
-local function stand(name, tag, size, pos, color, material, text)
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.Size = size
-	p.Position = pos
-	p.Color = color
-	p.Material = material
+local PLAZA_TOP = 0.5 -- superficie superior de la plaza
+local models = game:GetService("ServerStorage"):FindFirstChild("Modelos")
+
+-- Puesto del spawn. Si existe ServerStorage.Modelos[prop] (kit de props de Blender), se usa una copia
+-- apoyada en la plaza y con el frente mirando al centro; si no, la pieza simple de siempre.
+-- La etiqueta (tag) y el cartel van en la pieza que quede, así los prompts y menús siguen funcionando.
+local function stand(name, tag, size, pos, color, material, text, prop)
+	local template = prop and models and models:FindFirstChild(prop)
+	local p
+	if template and template:IsA("BasePart") then
+		p = template:Clone()
+		p.Name = name
+		p.Anchored = true
+		local at = Vector3.new(pos.X, PLAZA_TOP + p.Size.Y / 2, pos.Z)
+		local center = Vector3.new(0, at.Y, 0)
+		p.CFrame = if (center - at).Magnitude > 0.01 then CFrame.lookAt(at, center) else CFrame.new(at)
+	else
+		p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.Size = size
+		p.Position = pos
+		p.Color = color
+		p.Material = material
+	end
 	if tag then
 		CollectionService:AddTag(p, tag)
 	end
@@ -58,20 +75,18 @@ sl.Position = Vector3.new(0, 1, 0)
 sl.Duration = 0
 sl.Parent = spawnFolder
 
-stand("EntradaMina", "MineEntrance", Vector3.new(12, 10, 2), Vector3.new(0, 5.5, -30), Color3.fromRGB(45, 35, 30), Enum.Material.Slate, "Entrada a la mina")
-stand("PuntoVenta", "SellPoint", Vector3.new(8, 4, 4), Vector3.new(-22, 2.5, -8), Color3.fromRGB(60, 160, 80), Enum.Material.WoodPlanks, "Vender")
-stand("StandMejoras", "UpgradeStand", Vector3.new(8, 4, 4), Vector3.new(22, 2.5, -8), Color3.fromRGB(60, 110, 200), Enum.Material.WoodPlanks, "Mejoras")
-stand("StandSkins", nil, Vector3.new(8, 4, 4), Vector3.new(22, 2.5, 14), Color3.fromRGB(150, 70, 170), Enum.Material.WoodPlanks, "Skins — Próximamente")
-stand("Leaderboards", nil, Vector3.new(10, 8, 1), Vector3.new(-22, 4.5, 14), Color3.fromRGB(70, 70, 70), Enum.Material.SmoothPlastic, "Leaderboards — Próximamente")
+stand("EntradaMina", "MineEntrance", Vector3.new(12, 10, 2), Vector3.new(0, 5.5, -30), Color3.fromRGB(45, 35, 30), Enum.Material.Slate, "Entrada a la mina", "Prop_MineEntrance")
+stand("PuntoVenta", "SellPoint", Vector3.new(8, 4, 4), Vector3.new(-22, 2.5, -8), Color3.fromRGB(60, 160, 80), Enum.Material.WoodPlanks, "Vender", "Prop_SellStation")
+stand("StandMejoras", "UpgradeStand", Vector3.new(8, 4, 4), Vector3.new(22, 2.5, -8), Color3.fromRGB(60, 110, 200), Enum.Material.WoodPlanks, "Mejoras", "Prop_UpgradeStand")
+stand("StandSkins", nil, Vector3.new(8, 4, 4), Vector3.new(22, 2.5, 14), Color3.fromRGB(150, 70, 170), Enum.Material.WoodPlanks, "Skins — Próximamente", "Prop_SkinsStand")
+stand("Leaderboards", nil, Vector3.new(10, 8, 1), Vector3.new(-22, 4.5, 14), Color3.fromRGB(70, 70, 70), Enum.Material.SmoothPlastic, "Leaderboards — Próximamente", "Prop_LeaderboardFrame")
 
 spawnFolder.Parent = workspace
 
 -- Altar del prestigio: clon de ServerStorage.Modelos.Altar si existe; si no, una pieza morada simple.
 -- La base del altar descansa sobre la plaza (superficie superior en Y = 0.5).
-local PLAZA_TOP = 0.5
 local altarXZ = Vector3.new(0, 0, 18)
 local altarPart
-local models = game:GetService("ServerStorage"):FindFirstChild("Modelos")
 local template = models and models:FindFirstChild("Altar")
 if template then
 	local clone = template:Clone()
