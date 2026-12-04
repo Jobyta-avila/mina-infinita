@@ -106,13 +106,15 @@ local function travel(player: Player, state: PlayerState.State, destination: () 
 end
 
 -- Las capas lo..layer-1 siguen en el mundo: se para sobre la capa en una columna cuyos bloques de todas esas capas
--- estén rotos (la más cercana al centro). Sin columna así, se queda en la capa lo, sobre la que no hay nada.
+-- estén rotos y cuyo bloque en "layer" siga sano (si no, caería a la sala sin nada que picar). Entre ellas, la más
+-- cercana al centro. Sin ninguna, una columna abierta aunque "layer" esté roto; sin eso, la capa lo.
 local function safeStandPosition(slot: number, mem: PitMemory.Memory, layer: number): Vector3
 	if layer <= mem.lo then
 		return PitLayout.standPosition(slot, mem.lo) -- nada encima: el centro es seguro
 	end
 	local center = (Config.Pit.Width + 1) / 2
 	local bestX, bestZ, bestDistance = nil, nil, math.huge
+	local anyX, anyZ, anyDistance = nil, nil, math.huge
 	for x = 1, Config.Pit.Width do
 		for z = 1, Config.Pit.Width do
 			local open = true
@@ -123,11 +125,15 @@ local function safeStandPosition(slot: number, mem: PitMemory.Memory, layer: num
 				end
 			end
 			local distance = (x - center) ^ 2 + (z - center) ^ 2
-			if open and distance < bestDistance then
+			if open and distance < anyDistance then
+				anyX, anyZ, anyDistance = x, z, distance
+			end
+			if open and PitMemory.hpAt(mem, layer, x, z) ~= 0 and distance < bestDistance then
 				bestX, bestZ, bestDistance = x, z, distance
 			end
 		end
 	end
+	bestX, bestZ = bestX or anyX, bestZ or anyZ
 	if bestX and bestZ then
 		return PitLayout.standPositionAt(slot, layer, bestX, bestZ)
 	end

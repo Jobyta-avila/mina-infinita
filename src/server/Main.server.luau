@@ -207,7 +207,7 @@ Prompts.setup({
 		if ok then
 			PlayerState.publish(player, state)
 			Kit.swap(player, state.tier)
-			PitService.markChestOpen(state.slot)
+			PitService.markChestOpen(state.slot :: number)
 			Notify:FireClient(player, "ChestOpened", state.tier, part)
 		elseif reason ~= nil and reason ~= "Rejected" then
 			Notify:FireClient(player, reason)

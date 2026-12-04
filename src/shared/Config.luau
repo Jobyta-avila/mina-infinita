@@ -77,6 +77,8 @@ Config.Pits = {
 } :: { PitDef }
 
 -- Tiers de pico: el índice es el tier.
+-- "price" ya no lo usa el juego (los picos salen del cofre de la sala del fondo); solo lo leen las simulaciones
+-- de ritmo viejas (tools/pacing-sim-2a y 2b).
 Config.Tiers = {
 	{ name = "Pico básico", price = 0, powerMult = 1 },
 	{ name = "Pico de hierro", price = 3500, powerMult = 2 },
@@ -105,7 +107,7 @@ Config.Room = {
 	LanternHeight = 8, -- altura de los faroles sobre el suelo de la sala
 	LanternRange = 18,
 	LanternBrightness = 1.5,
-	LidOpenDegrees = 105, -- giro de la tapa abierta
+	LidOpenDegrees = 95, -- giro de la tapa abierta
 }
 
 Config.Upgrades = {

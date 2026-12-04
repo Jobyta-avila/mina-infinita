@@ -128,7 +128,6 @@ local function buildPlatform(slot: number, structure: Instance)
 	folder.Parent = structure
 end
 
--- Paredes y suelo de roca madre: se crean una vez por espacio y no se borran.
 -- Cuatro faroles en la sala, uno por pared, por dentro y centrados. Van en su carpeta para que paint no los pinte.
 local function buildLanterns(slot: number, structure: Instance)
 	local origin = PitLayout.slotOrigin(slot)
@@ -173,6 +172,7 @@ local function buildLanterns(slot: number, structure: Instance)
 	folder.Parent = structure
 end
 
+-- Paredes y suelo de roca madre: se crean una vez por espacio y no se borran.
 local function buildStructure(slot: number, slotFolder: Instance)
 	local structure = Instance.new("Folder")
 	structure.Name = "Structure"
