@@ -73,6 +73,16 @@ function Formulas.canExtract(tier: number, pit: number): boolean
 	return def ~= nil and tier >= def.minTier
 end
 
+-- Índice del primer pozo cuyo cofre da ese tier, o nil.
+function Formulas.chestPitFor(tier: number): number?
+	for index, def in Config.Pits do
+		if def.chestTier == tier then
+			return index
+		end
+	end
+	return nil
+end
+
 -- Factor de lentitud al picar: 1, o LowTierSlowdown si el tier no alcanza.
 function Formulas.slowdown(tier: number, pit: number): number
 	return if Formulas.canExtract(tier, pit) then 1 else Config.LowTierSlowdown

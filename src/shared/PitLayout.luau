@@ -42,6 +42,25 @@ function PitLayout.platformPosition(slot: number): Vector3
 	return origin + Vector3.new(0, Pit.PlatformHeight + 0.5 + 3, inner / 2 + Pit.PlatformWidth / 2)
 end
 
+-- Altura del suelo de la sala del fondo (bajo la capa 30).
+function PitLayout.roomFloorY(slot: number): number
+	return PitLayout.slotOrigin(slot).Y - (Pit.Layers + Pit.RoomLayers) * Pit.BlockSize
+end
+
+-- Centro del portal sobre el suelo de la sala, junto a la pared norte (el portal mide 8 de diámetro).
+function PitLayout.portalSpot(slot: number): Vector3
+	local origin = PitLayout.slotOrigin(slot)
+	local inner = Pit.Width * Pit.BlockSize
+	return Vector3.new(origin.X, PitLayout.roomFloorY(slot), origin.Z - inner / 2 + Config.Room.PortalWallGap + 4)
+end
+
+-- Centro de la base del cofre en el suelo, contra la pared sur (el cofre mide 2.4 de fondo).
+function PitLayout.chestSpot(slot: number): Vector3
+	local origin = PitLayout.slotOrigin(slot)
+	local inner = Pit.Width * Pit.BlockSize
+	return Vector3.new(origin.X, PitLayout.roomFloorY(slot), origin.Z + inner / 2 - Config.Room.ChestWallGap - 1.2)
+end
+
 -- Capa que contiene esa altura. Por encima del pozo devuelve 0 o menos.
 function PitLayout.layerAtY(y: number): number
 	return math.floor((Pit.Origin.Y - y) / Pit.BlockSize) + 1

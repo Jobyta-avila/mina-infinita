@@ -18,6 +18,7 @@ export type State = {
 	unlockedPit: number,
 	tier: number,
 	deepest: { [number]: number }, -- capa más honda por pozo
+	chestsClaimed: { [number]: boolean }, -- pozo → cofre reclamado en esta ronda
 	slot: number?,
 	lastHit: number,
 	lastTravel: number,
@@ -56,6 +57,7 @@ function PlayerState.new(userId: number): State
 		unlockedPit = 1,
 		tier = 1,
 		deepest = {},
+		chestsClaimed = {},
 		slot = nil,
 		lastHit = 0,
 		lastTravel = -math.huge,

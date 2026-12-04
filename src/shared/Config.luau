@@ -20,6 +20,7 @@ export type PitDef = {
 	minTier: number,
 	portalPrice: number,
 	portalTo: number?,
+	chestTier: number?, -- tier que da el cofre de la sala; nil = sin cofre
 	wallColor: Color3,
 	wallMaterial: Enum.Material,
 }
@@ -47,6 +48,7 @@ Config.Pits = {
 		minTier = 1,
 		portalPrice = 0,
 		portalTo = 2,
+		chestTier = 2,
 		wallColor = Color3.fromRGB(60, 50, 45),
 		wallMaterial = Enum.Material.Basalt,
 	},
@@ -83,6 +85,7 @@ Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más 
 
 Config.Pit = {
 	Layers = 30,
+	RoomLayers = 4, -- alto de la sala del fondo, en bloques (16 studs)
 	Width = 6,
 	BlockSize = 4,
 	PreloadLayers = 5,
@@ -92,6 +95,17 @@ Config.Pit = {
 	PlatformWidth = 8, -- ancho del marco de la plataforma alrededor de la boca
 	PlatformHeight = 12, -- altura del piso de la plataforma sobre la cara superior de la capa 1
 	PlatformModelDeck = 11.88, -- altura del piso sobre la base del modelo de Blender (medida en la malla)
+}
+
+Config.Room = {
+	PromptDistance = 6, -- alcance de los prompts del portal y del cofre
+	ClaimMargin = 4, -- el servidor acepta hasta PromptDistance + ClaimMargin del cofre (lag)
+	PortalWallGap = 1, -- espacio entre el borde del portal y la pared norte
+	ChestWallGap = 0.5, -- espacio entre la parte de atrás del cofre y la pared sur
+	LanternHeight = 8, -- altura de los faroles sobre el suelo de la sala
+	LanternRange = 18,
+	LanternBrightness = 1.5,
+	LidOpenDegrees = 105, -- giro de la tapa abierta
 }
 
 Config.Upgrades = {

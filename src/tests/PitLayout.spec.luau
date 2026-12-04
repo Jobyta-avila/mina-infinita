@@ -19,4 +19,18 @@ return {
 		t.eq(L.layerAtY(-0.01), 1)
 		t.truthy(L.layerAtY(3) <= 0)
 	end,
+	["la sala deja 16 studs bajo la capa 30"] = function(t)
+		t.eq(L.roomFloorY(1), L.slotOrigin(1).Y - 30 * 4 - 16)
+	end,
+	["portal y cofre en paredes opuestas de la sala"] = function(t)
+		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+		local origin = L.slotOrigin(1)
+		local portal, chest = L.portalSpot(1), L.chestSpot(1)
+		t.eq(portal.Y, L.roomFloorY(1))
+		t.eq(chest.Y, L.roomFloorY(1))
+		t.truthy(portal.Z < origin.Z and origin.Z < chest.Z)
+		t.truthy((portal - chest).Magnitude > 2 * Config.Room.PromptDistance)
+		t.truthy(math.abs(portal.Z - origin.Z) < 12)
+		t.truthy(math.abs(chest.Z - origin.Z) < 12)
+	end,
 }

@@ -32,6 +32,7 @@ function PrestigeService.prestige(state: PlayerState.State): (number?, string?)
 	state.unlockedPit = fresh.unlockedPit
 	state.tier = fresh.tier
 	state.deepest = fresh.deepest
+	state.chestsClaimed = fresh.chestsClaimed
 	state.roundEarned = fresh.roundEarned
 	TravelService.resetPits(state)
 	state.prestiges += 1

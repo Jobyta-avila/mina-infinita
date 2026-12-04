@@ -39,4 +39,7 @@ return {
 		s.perks.Fuerza = 2
 		t.near(PlayerState.power(s), 3.6, 1e-9)
 	end,
+	["una ronda nueva no tiene cofres reclamados"] = function(t)
+		t.eq(next(PlayerState.new(1).chestsClaimed), nil)
+	end,
 }

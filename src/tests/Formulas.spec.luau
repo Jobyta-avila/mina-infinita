@@ -77,4 +77,9 @@ return {
 		t.eq(F.perkEffect("Capital", 3), 1500)
 		t.eq(F.perkEffect("Fuerza", 0), 1)
 	end,
+	["el cofre del Pozo 1 da el Tier 2"] = function(t)
+		t.eq(F.chestPitFor(2), 1)
+		t.eq(F.chestPitFor(1), nil)
+		t.eq(F.chestPitFor(3), nil)
+	end,
 }

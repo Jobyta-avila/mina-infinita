@@ -170,4 +170,11 @@ return {
 			t.eq(fromMoney + fromPits, Formulas.crystalsFor(earned, pit))
 		end
 	end,
+	["prestigiar cierra los cofres"] = function(t)
+		local s = PlayerState.new(8100)
+		s.unlockedPit = 2
+		s.chestsClaimed[1] = true
+		PrestigeService.prestige(s)
+		t.eq(s.chestsClaimed[1], nil)
+	end,
 }
