@@ -25,12 +25,13 @@ local ShopService = require(script.Parent.ShopService)
 local Prompts = require(script.Parent.Prompts)
 local TravelService = require(script.Parent.TravelService)
 local PortalService = require(script.Parent.PortalService)
+local ChestService = require(script.Parent.ChestService)
 local PrestigeService = require(script.Parent.PrestigeService)
 local SaveService = require(script.Parent.SaveService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyTier", "Notify", "Prestige", "BuyPerk" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "Notify", "Prestige", "BuyPerk" } do
 	Remotes.get(name)
 end
 
@@ -88,22 +89,6 @@ Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: a
 	if ok then
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Upgraded", stat)
-	else
-		Notify:FireClient(player, reason)
-	end
-end)
-
--- Compra del siguiente pico pedida desde el menú.
-Remotes.get("BuyTier").OnServerEvent:Connect(function(player: Player, tier: any)
-	local state = PlayerState.get(player)
-	if not state then
-		return
-	end
-	local ok, reason = ShopService.buyTier(state, tier)
-	if ok then
-		PlayerState.publish(player, state)
-		Kit.swap(player, state.tier)
-		Notify:FireClient(player, "Upgraded", "Tier")
 	else
 		Notify:FireClient(player, reason)
 	end
@@ -210,6 +195,22 @@ Prompts.setup({
 			if not Formulas.canExtract(state.tier, to) then
 				Notify:FireClient(player, "TierTooLow", Config.Pits[to].minTier)
 			end
+		end
+	end,
+	TreasureChest = function(player: Player, part: BasePart)
+		local state = PlayerState.get(player)
+		local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
+		if not state or not root or not root:IsA("BasePart") then
+			return
+		end
+		local ok, reason = ChestService.claim(state, part, root.Position)
+		if ok then
+			PlayerState.publish(player, state)
+			Kit.swap(player, state.tier)
+			PitService.markChestOpen(state.slot)
+			Notify:FireClient(player, "ChestOpened", state.tier, part)
+		elseif reason ~= nil and reason ~= "Rejected" then
+			Notify:FireClient(player, reason)
 		end
 	end,
 	PrestigeAltar = function() end, -- el panel se abre en el cliente

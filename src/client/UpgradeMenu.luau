@@ -56,7 +56,6 @@ local UpgradeMenu = {}
 
 function UpgradeMenu.start()
 	local BuyUpgrade = Remotes.get("BuyUpgrade")
-	local BuyTier = Remotes.get("BuyTier")
 
 	-- Suena solo cuando el servidor confirma la compra.
 	local upgradeSound = Instance.new("Sound")
@@ -165,7 +164,6 @@ function UpgradeMenu.start()
 	local TIER_ID = 2
 	local tierDef = Config.Tiers[TIER_ID]
 	local tierRow = makeRow("Tier", #STATS + 1, function()
-		BuyTier:FireServer(TIER_ID)
 	end)
 
 	local function refresh()

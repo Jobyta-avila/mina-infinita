@@ -41,27 +41,4 @@ function ShopService.buyUpgrade(state: PlayerState.State, stat: string): (boolea
 	return true, nil
 end
 
--- Compra el siguiente pico. Solo vale tier == state.tier + 1 con entrada en Config.Tiers.
-function ShopService.buyTier(state: PlayerState.State, tier: any): (boolean, string?)
-	if typeof(tier) ~= "number" or tier ~= tier or tier % 1 ~= 0 then
-		return false, "UnknownTier"
-	end
-	local def = Config.Tiers[tier]
-	if def == nil then
-		return false, "UnknownTier"
-	end
-	if tier <= state.tier then
-		return false, "AlreadyOwned"
-	end
-	if tier ~= state.tier + 1 then
-		return false, "UnknownTier"
-	end
-	if state.money < def.price then
-		return false, "NotEnoughMoney"
-	end
-	state.money -= def.price
-	state.tier = tier
-	return true, nil
-end
-
 return ShopService
