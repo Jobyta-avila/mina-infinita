@@ -1,5 +1,5 @@
 """Kit de props del spawn en modelos.blend: Prop_MineEntrance, Prop_SellStation, Prop_UpgradeStand,
-Prop_SkinsStand y Prop_LeaderboardFrame.
+Prop_SkinsStand y Prop_LeaderboardFrame; también Prop_Chest, Prop_WallLantern y Prop_MinerLamp.
 
 Correr dentro de Blender (Scripting o el MCP de Blender):
     exec(open(r"<ruta>/tools/blender-props.py", encoding="utf-8").read())
@@ -351,6 +351,23 @@ def wall_lantern():
     return k
 
 
+def miner_lamp():
+    """Lámpara de minero de mano ~0.56 x 0.56 x 1.13: base, vidrio con jaula, techito y asa arriba. Se centra al final.
+    En Roblox va colgada de la mano izquierda por el asa (ver Kit.attachLamp)."""
+    k = Kit()
+    k.box((0, 0, 0.06), (0.56, 0.56, 0.12), 'metal_d', bevel=0.03)                     # base
+    k.box((0, 0, 0.4), (0.4, 0.4, 0.56), 'glow', bevel=0.03)                          # vidrio
+    for dx in (-0.22, 0.22):
+        for dy in (-0.22, 0.22):
+            k.box((dx, dy, 0.4), (0.06, 0.06, 0.58), 'metal', bevel=0)               # jaula
+    k.cyl((0, 0, 0.68), 0.34, 0.18, 'metal_d', r2=0.1, segs=4, spin=45)               # techito
+    k.box((0, 0, 0.89), (0.12, 0.12, 0.06), 'metal_d', bevel=0)                       # perilla
+    for dx in (-0.2, 0.2):
+        k.box((dx, 0, 0.96), (0.05, 0.05, 0.3), 'metal', bevel=0)                     # asa: lados
+    k.box((0, 0, 1.105), (0.45, 0.05, 0.05), 'metal', bevel=0)                         # asa: agarre
+    return k
+
+
 # El panel liso del tablero: el frente queda en y = -0.2 (mira a -Y).
 PANEL_SIZE = (7.2, 0.2, 6.4)
 PANEL_CENTER = (0.0, -0.1, 4.95)
@@ -358,9 +375,16 @@ PANEL_CENTER = (0.0, -0.1, 4.95)
 
 def material(name, img):
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-    m.use_nodes = True
+    if m.node_tree is None:
+        m.use_nodes = True  # Blender < 5
     nt = m.node_tree
-    bsdf = next(nd for nd in nt.nodes if nd.type == 'BSDF_PRINCIPLED')
+    bsdf = next((nd for nd in nt.nodes if nd.type == 'BSDF_PRINCIPLED'), None)
+    if bsdf is None:  # Blender 5 crea materiales sin nodos
+        nt.nodes.clear()
+        bsdf = nt.nodes.new('ShaderNodeBsdfPrincipled')
+        out = nt.nodes.new('ShaderNodeOutputMaterial')
+        out.location = (300, 0)
+        nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
     tex = next((nd for nd in nt.nodes if nd.type == 'TEX_IMAGE'), None) or nt.nodes.new('ShaderNodeTexImage')
     tex.image = img
     tex.interpolation = 'Closest'
@@ -441,8 +465,15 @@ def chest_and_lantern(img, col):
     me.update()
     ob = _place(col, "Prop_WallLantern", me, img)
     ob.location = (76, 30, 1.0)
+    # lámpara de mano: igual, un objeto con el origen en el centro de su caja
+    me = miner_lamp().finish("Prop_MinerLamp")
+    bb = _bbox(me)
+    me.transform(Matrix.Translation(Vector([-(a + b) / 2 for a, b in bb])))
+    me.update()
+    ob = _place(col, "Prop_MinerLamp", me, img)
+    ob.location = (80, 30, 0.6)
     bpy.context.view_layer.update()
-    for ob in [bpy.data.objects[n] for n in ("Prop_Chest_Base", "Prop_Chest_Tapa", "Prop_WallLantern")]:
+    for ob in [bpy.data.objects[n] for n in ("Prop_Chest_Base", "Prop_Chest_Tapa", "Prop_WallLantern", "Prop_MinerLamp")]:
         out[ob.name] = {"dims": [round(d, 3) for d in ob.dimensions],
                         "bbox": [[round(a, 3), round(b, 3)] for a, b in _bbox(ob.data)]}
     return out
