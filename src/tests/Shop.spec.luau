@@ -98,4 +98,35 @@ return {
 		t.eq(s.hasLamp, false)
 		t.eq(s.money, 249)
 	end,
+	["la lámpara se compra encendida"] = function(t)
+		local s = PlayerState.new(1)
+		s.lampOn = false
+		s.money = 250
+		ShopService.buyLamp(s)
+		t.eq(s.lampOn, true)
+	end,
+	["guardar y sacar la lámpara"] = function(t)
+		local s = PlayerState.new(1)
+		s.hasLamp = true
+		local ok = ShopService.toggleLamp(s, false)
+		t.eq(ok, true)
+		t.eq(s.lampOn, false)
+		ok = ShopService.toggleLamp(s, true)
+		t.eq(ok, true)
+		t.eq(s.lampOn, true)
+	end,
+	["sin lámpara no se puede guardar ni sacar"] = function(t)
+		local s = PlayerState.new(1)
+		local ok, reason = ShopService.toggleLamp(s, true)
+		t.eq(ok, false)
+		t.eq(reason, "NoLamp")
+	end,
+	["el interruptor solo acepta true o false"] = function(t)
+		local s = PlayerState.new(1)
+		s.hasLamp = true
+		local ok, reason = ShopService.toggleLamp(s, "no" :: any)
+		t.eq(ok, false)
+		t.eq(reason, "Rejected")
+		t.eq(s.lampOn, true)
+	end,
 }

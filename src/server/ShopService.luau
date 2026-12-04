@@ -51,6 +51,19 @@ function ShopService.buyLamp(state: PlayerState.State): (boolean, string?)
 	end
 	state.money -= Config.Lamp.Price
 	state.hasLamp = true
+	state.lampOn = true
+	return true, nil
+end
+
+-- Saca (true) o guarda (false) la lámpara con su casilla. Devuelve (false, motivo) si no se puede.
+function ShopService.toggleLamp(state: PlayerState.State, on: any): (boolean, string?)
+	if typeof(on) ~= "boolean" then
+		return false, "Rejected"
+	end
+	if not state.hasLamp then
+		return false, "NoLamp"
+	end
+	state.lampOn = on
 	return true, nil
 end
 

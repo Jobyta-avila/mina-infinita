@@ -31,7 +31,7 @@ local SaveService = require(script.Parent.SaveService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "Notify", "Prestige", "BuyPerk" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk" } do
 	Remotes.get(name)
 end
 
@@ -109,6 +109,23 @@ Remotes.get("BuyLamp").OnServerEvent:Connect(function(player: Player)
 		Notify:FireClient(player, "LampBought")
 	else
 		Notify:FireClient(player, reason)
+	end
+end)
+
+-- Casilla de la lámpara: la saca (true) o la guarda (false). Sin aviso: el cambio se ve en la mano.
+Remotes.get("ToggleLamp").OnServerEvent:Connect(function(player: Player, on: any)
+	local state = PlayerState.get(player)
+	if not state or not ShopService.toggleLamp(state, on) then
+		return
+	end
+	PlayerState.publish(player, state)
+	local character = player.Character
+	if character then
+		if state.lampOn then
+			Kit.attachLamp(character)
+		else
+			Kit.removeLamp(character)
+		end
 	end
 end)
 
@@ -276,13 +293,13 @@ local function onCharacterAdded(player: Player, character: Model)
 			end
 		end)
 	end
-	if state and state.hasLamp then
+	if state and state.hasLamp and state.lampOn then
 		-- La mano llega con el resto del cuerpo; R15 trae LeftHand y R6 Left Arm.
 		local waited = 0
 		while not (character:FindFirstChild("LeftHand") or character:FindFirstChild("Left Arm")) and waited < 10 do
 			waited += task.wait(0.1)
 		end
-		if character.Parent and state.hasLamp then
+		if character.Parent and state.hasLamp and state.lampOn then
 			Kit.attachLamp(character)
 		end
 	end

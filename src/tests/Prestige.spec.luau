@@ -180,8 +180,10 @@ return {
 	["prestigiar quita la lámpara"] = function(t)
 		local s = bigRound(8101)
 		s.hasLamp = true
+		s.lampOn = false
 		local gained = PrestigeService.prestige(s)
 		t.truthy(gained ~= nil, "no prestigió")
 		t.eq(s.hasLamp, false)
+		t.eq(s.lampOn, true, "la próxima lámpara se compra encendida")
 	end,
 }

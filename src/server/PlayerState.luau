@@ -20,6 +20,7 @@ export type State = {
 	deepest: { [number]: number }, -- capa más honda por pozo
 	chestsClaimed: { [number]: boolean }, -- pozo → cofre reclamado en esta ronda
 	hasLamp: boolean, -- compró la lámpara de minero en esta ronda
+	lampOn: boolean, -- la lámpara está en la mano (true) o guardada con su casilla (false)
 	slot: number?,
 	lastHit: number,
 	lastTravel: number,
@@ -60,6 +61,7 @@ function PlayerState.new(userId: number): State
 		deepest = {},
 		chestsClaimed = {},
 		hasLamp = false,
+		lampOn = true,
 		slot = nil,
 		lastHit = 0,
 		lastTravel = -math.huge,
@@ -123,6 +125,7 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("UnlockedPit", state.unlockedPit)
 	player:SetAttribute("Tier", state.tier)
 	player:SetAttribute("HasLamp", state.hasLamp)
+	player:SetAttribute("LampOn", state.lampOn)
 	for index in Config.Pits do
 		player:SetAttribute("Deepest_" .. index, PlayerState.deepestIn(state, index))
 	end
