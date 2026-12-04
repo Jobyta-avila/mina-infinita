@@ -56,6 +56,7 @@ local UpgradeMenu = {}
 
 function UpgradeMenu.start()
 	local BuyUpgrade = Remotes.get("BuyUpgrade")
+	local BuyLamp = Remotes.get("BuyLamp")
 
 	-- Suena solo cuando el servidor confirma la compra.
 	local upgradeSound = Instance.new("Sound")
@@ -64,7 +65,7 @@ function UpgradeMenu.start()
 	upgradeSound.Volume = 0.6
 	upgradeSound.Parent = SoundService
 	Remotes.get("Notify").OnClientEvent:Connect(function(code: string)
-		if code == "Upgraded" then
+		if code == "Upgraded" or code == "LampBought" then
 			upgradeSound:Play()
 		end
 	end)
@@ -126,7 +127,7 @@ function UpgradeMenu.start()
 		local row = Instance.new("Frame")
 		row.Name = name
 		row.LayoutOrder = order
-		row.Size = UDim2.fromScale(1, 0.13)
+		row.Size = UDim2.fromScale(1, 0.12) -- 6 filas + cabecera caben en el panel
 		row.BackgroundColor3 = Color3.fromRGB(40, 44, 58)
 		corner(row, 8)
 		row.Parent = panel
@@ -163,6 +164,11 @@ function UpgradeMenu.start()
 	end
 	local tierRow = makeRow("Tier", #STATS + 1, function() end)
 	tierRow.buy.Visible = false
+	local lampRow = makeRow("Lampara", #STATS + 2, function()
+		if not player:GetAttribute("HasLamp") then
+			BuyLamp:FireServer()
+		end
+	end)
 
 	local function refresh()
 		local money = player:GetAttribute("Money") or 0
@@ -209,6 +215,15 @@ function UpgradeMenu.start()
 			text ..= string.format("  ·  Siguiente pico: cofre del fondo del Pozo %d", chestPit)
 		end
 		tierRow.info.Text = text
+		-- Lámpara de minero: compra única por ronda.
+		lampRow.info.Text = "Lámpara de minero  ·  Ilumina las profundidades de la mina"
+		if player:GetAttribute("HasLamp") then
+			UiStyle.setText(lampRow.buy, "Comprada")
+			UiStyle.setKind(lampRow.buy, "Bought")
+		else
+			UiStyle.setText(lampRow.buy, "Comprar " .. Formulas.formatMoney(Config.Lamp.Price))
+			UiStyle.setKind(lampRow.buy, if money >= Config.Lamp.Price then "Primary" else "Disabled")
+		end
 	end
 	player.AttributeChanged:Connect(function()
 		if gui.Enabled then
