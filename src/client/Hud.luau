@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
 local Remotes = require(Shared.Remotes)
+local ChestEffects = require(script.Parent.ChestEffects)
 local TravelMenu = require(script.Parent.TravelMenu)
 local UiStyle = require(Shared.UiStyle)
 
@@ -22,7 +23,10 @@ local NOTICES: { [string]: string } = {
 	Cooldown = "Espera unos segundos para teletransportarte",
 	NotEnoughMoney = "No tienes suficiente dinero",
 	MaxLevel = "Nivel máximo",
-	AlreadyOwned = "Ya tienes ese pico",
+	ChestOpened = "¡%s! Daño ×%d",
+	AlreadyClaimed = "Ya abriste este cofre en esta ronda",
+	AlreadyHaveTier = "Ya tienes este pico",
+	TooFar = "Acércate al cofre",
 	TierTooLow = "Tu pico no puede extraer este mineral. Necesitas Tier %d",
 	Sold = "Vendiste por %s",
 	PitLocked = "Ese pozo está bloqueado",
@@ -211,7 +215,7 @@ function Hud.start()
 		end
 	end
 
-	Remotes.get("Notify").OnClientEvent:Connect(function(code: string, amount: number?)
+	Remotes.get("Notify").OnClientEvent:Connect(function(code: string, amount: number?, extra: any?)
 		if code == "LoadFailed" then
 			showLoadFailed()
 			return
@@ -220,6 +224,24 @@ function Hud.start()
 			sellSound:Play()
 		elseif code == "Teleported" then
 			teleportSound:Play()
+		end
+		if code == "ChestOpened" then
+			local def = if typeof(amount) == "number" then Config.Tiers[amount] else nil
+			if def then
+				showNotice(string.format(NOTICES.ChestOpened, def.name, def.powerMult))
+			end
+			if typeof(extra) == "Instance" and extra:IsA("BasePart") then
+				ChestEffects.play(extra)
+			end
+			return
+		end
+		if code == "TierTooLow" and typeof(amount) == "number" then
+			local def = Config.Tiers[amount]
+			local chestPit = Formulas.chestPitFor(amount)
+			if def and chestPit then
+				showNotice(string.format("Necesitas el %s: búscalo en el cofre del fondo del Pozo %d", def.name, chestPit))
+				return
+			end
 		end
 		local template = NOTICES[code]
 		if template then
@@ -269,9 +291,12 @@ function Hud.start()
 				if rawLayer < 1 then
 					layerLabel.Text = string.format("Pozo %d · Superficie", pit)
 				else
-					local layer = math.min(rawLayer, Config.Pit.Layers)
-					local ore = Formulas.oreForLayer(pit, layer)
-					layerLabel.Text = string.format("Pozo %d · Capa %d · %s", pit, layer, if ore then ore.name else "")
+					if rawLayer > Config.Pit.Layers then
+						layerLabel.Text = string.format("Pozo %d · Sala del fondo", pit)
+					else
+						local ore = Formulas.oreForLayer(pit, rawLayer)
+						layerLabel.Text = string.format("Pozo %d · Capa %d · %s", pit, rawLayer, if ore then ore.name else "")
+					end
 				end
 			end
 		else

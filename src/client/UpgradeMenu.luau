@@ -161,10 +161,8 @@ function UpgradeMenu.start()
 			BuyUpgrade:FireServer(stat.id)
 		end)
 	end
-	local TIER_ID = 2
-	local tierDef = Config.Tiers[TIER_ID]
-	local tierRow = makeRow("Tier", #STATS + 1, function()
-	end)
+	local tierRow = makeRow("Tier", #STATS + 1, function() end)
+	tierRow.buy.Visible = false
 
 	local function refresh()
 		local money = player:GetAttribute("Money") or 0
@@ -202,14 +200,15 @@ function UpgradeMenu.start()
 				UiStyle.setKind(row.buy, if money >= cost then "Primary" else "Disabled")
 			end
 		end
-		tierRow.info.Text = string.format("%s (Tier %d)  ·  Poder ×%d", tierDef.name, TIER_ID, tierDef.powerMult)
-		if (player:GetAttribute("Tier") or 1) >= TIER_ID then
-			UiStyle.setText(tierRow.buy, "Comprado")
-			UiStyle.setKind(tierRow.buy, "Bought")
-		else
-			UiStyle.setText(tierRow.buy, "Comprar " .. Formulas.formatMoney(tierDef.price))
-			UiStyle.setKind(tierRow.buy, if money >= tierDef.price then "Primary" else "Disabled")
+		-- Fila informativa: el pico se gana en el cofre del fondo, ya no se compra.
+		local tier = player:GetAttribute("Tier") or 1
+		local tierDef = Config.Tiers[tier]
+		local text = string.format("%s  ·  Poder ×%d", tierDef.name, tierDef.powerMult)
+		local chestPit = Formulas.chestPitFor(tier + 1)
+		if chestPit then
+			text ..= string.format("  ·  Siguiente pico: cofre del fondo del Pozo %d", chestPit)
 		end
+		tierRow.info.Text = text
 	end
 	player.AttributeChanged:Connect(function()
 		if gui.Enabled then
