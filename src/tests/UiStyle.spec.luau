@@ -12,11 +12,11 @@ end
 return {
 	["todos los tipos tienen imagen con id y slice"] = function(t)
 		for kind, img in UiStyle.Images do
-			-- Prestige queda sin imagen hasta que la Tarea 6 suba los botones.
-			t.truthy(img.id:match("^rbxassetid://%d+$") ~= nil or (kind == "Prestige" and img.id == ""))
+			t.truthy(img.id:match("^rbxassetid://%d+$") ~= nil)
 			t.truthy(UiStyle.Fallback[kind] ~= nil)
 		end
 		t.eq(UiStyle.LockIcon:match("^rbxassetid://%d+$") ~= nil, true)
+		t.eq(UiStyle.CrystalIcon:match("^rbxassetid://%d+$") ~= nil, true)
 	end,
 	["sin imagen el botón usa el color de respaldo"] = function(t)
 		withImage("Primary", "", function()
@@ -28,7 +28,9 @@ return {
 		end)
 	end,
 	["el botón de prestigio sin imagen es morado"] = function(t)
-		t.eq(UiStyle.button("Prestige", "Prestigiar").BackgroundColor3, Color3.fromRGB(140, 70, 200))
+		withImage("Prestige", "", function()
+			t.eq(UiStyle.button("Prestige", "Prestigiar").BackgroundColor3, Color3.fromRGB(140, 70, 200))
+		end)
 	end,
 	["con imagen el botón usa la imagen estirada"] = function(t)
 		withImage("Primary", "rbxassetid://1", function()

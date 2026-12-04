@@ -144,12 +144,12 @@ function PrestigePanel.start()
 	tabsList.SortOrder = Enum.SortOrder.LayoutOrder
 	tabsList.Padding = UDim.new(0.02, 0)
 	tabsList.Parent = tabs
-	local tabPrestige = UiStyle.button("Primary", "Prestigio")
+	local tabPrestige = UiStyle.button("TabActive", "Prestigio")
 	tabPrestige.Name = "TabPrestigio"
 	tabPrestige.LayoutOrder = 1
 	tabPrestige.Size = UDim2.fromScale(0.3, 1)
 	tabPrestige.Parent = tabs
-	local tabPerks = UiStyle.button("Disabled", "Mejoras permanentes")
+	local tabPerks = UiStyle.button("Tab", "Mejoras permanentes")
 	tabPerks.Name = "TabMejoras"
 	tabPerks.LayoutOrder = 2
 	tabPerks.Size = UDim2.fromScale(0.5, 1)
@@ -349,8 +349,8 @@ function PrestigePanel.start()
 	local function showTab(which: string)
 		prestigePage.Visible = which == "Prestigio"
 		perksPage.Visible = which == "Mejoras"
-		UiStyle.setKind(tabPrestige, if which == "Prestigio" then "Primary" else "Disabled")
-		UiStyle.setKind(tabPerks, if which == "Mejoras" then "Primary" else "Disabled")
+		UiStyle.setKind(tabPrestige, if which == "Prestigio" then "TabActive" else "Tab")
+		UiStyle.setKind(tabPerks, if which == "Mejoras" then "TabActive" else "Tab")
 	end
 	tabPrestige.Activated:Connect(function()
 		showTab("Prestigio")

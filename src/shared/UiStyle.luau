@@ -18,6 +18,8 @@ export type Kind =
 	| "BarFillFull"
 	| "ModalWindow"
 	| "Prestige"
+	| "Tab"
+	| "TabActive"
 
 type Imageable = ImageButton | ImageLabel
 
@@ -43,12 +45,14 @@ UiStyle.Images = {
 	BarFill = { id = "rbxassetid://86479652902611", slice = BAR_FILL },
 	BarFillFull = { id = "rbxassetid://135544009650642", slice = BAR_FILL },
 	ModalWindow = { id = "rbxassetid://80554264672167", slice = Rect.new(24, 24, 104, 104) },
-	Prestige = { id = "", slice = BUTTON }, -- botón morado de Figma: la Tarea 6 pone el id
+	Prestige = { id = "rbxassetid://89723055562535", slice = BUTTON },
+	Tab = { id = "rbxassetid://81099873148987", slice = BUTTON },
+	TabActive = { id = "rbxassetid://95544444474230", slice = BUTTON },
 } :: { [Kind]: { id: string, slice: Rect } }
 
 UiStyle.LockIcon = "rbxassetid://100138150763979"
--- Ícono de Cristales para el HUD y el panel; vacío = texto "💎" (la Tarea 6 pone el id).
-UiStyle.CrystalIcon = ""
+-- Ícono de Cristales para el HUD y el panel; vacío = texto "💎".
+UiStyle.CrystalIcon = "rbxassetid://133017891753328"
 
 UiStyle.Fallback = {
 	Primary = Color3.fromRGB(60, 150, 80),
@@ -67,6 +71,8 @@ UiStyle.Fallback = {
 	BarFillFull = Color3.fromRGB(200, 60, 60),
 	ModalWindow = Color3.fromRGB(25, 28, 38),
 	Prestige = Color3.fromRGB(140, 70, 200),
+	Tab = Color3.fromRGB(84, 79, 106),
+	TabActive = Color3.fromRGB(160, 98, 220),
 } :: { [Kind]: Color3 }
 
 local CORNER = "Esquinas"
