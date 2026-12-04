@@ -65,3 +65,31 @@ stand("StandSkins", nil, Vector3.new(8, 4, 4), Vector3.new(22, 2.5, 14), Color3.
 stand("Leaderboards", nil, Vector3.new(10, 8, 1), Vector3.new(-22, 4.5, 14), Color3.fromRGB(70, 70, 70), Enum.Material.SmoothPlastic, "Leaderboards — Próximamente")
 
 spawnFolder.Parent = workspace
+
+-- Altar del prestigio: clon de ServerStorage.Modelos.Altar si existe; si no, una pieza morada simple.
+local altarPos = Vector3.new(0, 2.5, 18)
+local altarPart
+local models = game:GetService("ServerStorage"):FindFirstChild("Modelos")
+local template = models and models:FindFirstChild("Altar")
+if template then
+	local clone = template:Clone()
+	clone.Name = "AltarPrestigio"
+	if clone:IsA("Model") then
+		clone:PivotTo(CFrame.new(altarPos))
+		altarPart = clone.PrimaryPart or clone:FindFirstChildWhichIsA("BasePart", true)
+	elseif clone:IsA("BasePart") then
+		clone.Position = altarPos
+		altarPart = clone
+	end
+	clone.Parent = spawnFolder
+end
+if not altarPart then
+	altarPart = stand("AltarPrestigio", nil, Vector3.new(6, 5, 6), altarPos, Color3.fromRGB(130, 60, 200), Enum.Material.Neon, "Prestigio")
+end
+CollectionService:AddTag(altarPart, "PrestigeAltar")
+local glow = Instance.new("PointLight")
+glow.Name = "Brillo"
+glow.Color = Color3.fromRGB(170, 90, 255)
+glow.Range = 16
+glow.Enabled = false
+glow.Parent = altarPart

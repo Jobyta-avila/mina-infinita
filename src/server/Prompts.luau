@@ -7,6 +7,7 @@ local PROMPTS = {
 	MineEntrance = "Entrar a la mina",
 	SellPoint = "Vender",
 	UpgradeStand = "Mejoras", -- el menú se abre en el cliente
+	PrestigeAltar = "Prestigio", -- el panel se abre en el cliente
 	Portal = "Usar portal", -- el texto real viene del atributo ActionText
 }
 

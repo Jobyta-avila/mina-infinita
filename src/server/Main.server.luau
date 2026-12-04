@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
+local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Las pruebas corren antes de conectar los eventos de jugadores.
@@ -24,10 +25,12 @@ local ShopService = require(script.Parent.ShopService)
 local Prompts = require(script.Parent.Prompts)
 local TravelService = require(script.Parent.TravelService)
 local PortalService = require(script.Parent.PortalService)
+local PrestigeService = require(script.Parent.PrestigeService)
+local SaveService = require(script.Parent.SaveService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyTier", "Notify" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyTier", "Notify", "Prestige", "BuyPerk" } do
 	Remotes.get(name)
 end
 
@@ -106,6 +109,37 @@ Remotes.get("BuyTier").OnServerEvent:Connect(function(player: Player, tier: any)
 	end
 end)
 
+-- Prestigio pedido desde el panel del altar: el servidor decide si se puede y cuántos Cristales da.
+Remotes.get("Prestige").OnServerEvent:Connect(function(player: Player)
+	local state = PlayerState.get(player)
+	if not state then
+		return
+	end
+	local gained, reason = PrestigeService.prestige(state)
+	if gained then
+		Kit.swap(player, 1)
+		PlayerState.publish(player, state)
+		Notify:FireClient(player, "Prestiged", gained)
+	else
+		Notify:FireClient(player, reason)
+	end
+end)
+
+-- Compra de una mejora permanente con Cristales.
+Remotes.get("BuyPerk").OnServerEvent:Connect(function(player: Player, perk: any)
+	local state = PlayerState.get(player)
+	if not state then
+		return
+	end
+	local ok, reason = PrestigeService.buyPerk(state, perk)
+	if ok then
+		PlayerState.publish(player, state)
+		Notify:FireClient(player, "PerkBought", perk)
+	else
+		Notify:FireClient(player, reason)
+	end
+end)
+
 -- Teletransporte del HUD: "Spawn" o un número de pozo, con espera entre usos.
 Remotes.get("Travel").OnServerEvent:Connect(function(player: Player, dest: any)
 	local state = PlayerState.get(player)
@@ -178,6 +212,7 @@ Prompts.setup({
 			end
 		end
 	end,
+	PrestigeAltar = function() end, -- el panel se abre en el cliente
 	SellPoint = function(player: Player)
 		local state = PlayerState.get(player)
 		if not state then
@@ -188,6 +223,10 @@ Prompts.setup({
 		Notify:FireClient(player, "Sold", earned)
 	end,
 })
+
+-- El almacén real se crea una sola vez; en Studio sin acceso a la API falla y nadie guarda.
+local okStore, permStore = pcall(DataStoreService.GetDataStore, DataStoreService, Config.Save.StoreName)
+local store: any = if okStore then permStore else nil
 
 local function onCharacterAdded(player: Player, character: Model)
 	local state = PlayerState.get(player)
@@ -214,6 +253,24 @@ local function onPlayerAdded(player: Player)
 	PlayerState.register(player, state)
 	PlayerState.publish(player, state)
 
+	-- La carga corre en su propio hilo para no frenar el resto de la entrada.
+	task.spawn(function()
+		local loaded = false
+		if store then
+			loaded = SaveService.loadInto(store, state)
+		else
+			state.loadFailed = true
+			state.saveEnabled = false
+		end
+		if PlayerState.get(player) ~= state then
+			return -- se fue mientras cargaba
+		end
+		if not loaded then
+			Notify:FireClient(player, "LoadFailed")
+		end
+		PlayerState.publish(player, state)
+	end)
+
 	player.CharacterAdded:Connect(function(character)
 		onCharacterAdded(player, character)
 	end)
@@ -227,6 +284,9 @@ local function onPlayerRemoving(player: Player)
 	if state and state.slot then
 		PitService.freeSlot(state.slot)
 	end
+	if state and store then
+		SaveService.save(store, state)
+	end
 	PlayerState.remove(player)
 end
 
@@ -235,3 +295,39 @@ Players.PlayerRemoving:Connect(onPlayerRemoving)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
+
+-- Autoguardado: guarda a quien tenga cambios permanentes sin guardar.
+task.spawn(function()
+	while true do
+		task.wait(Config.Save.AutosaveSeconds)
+		if store then
+			for _, player in Players:GetPlayers() do
+				local state = PlayerState.get(player)
+				if state and state.permDirty then
+					task.spawn(SaveService.save, store, state)
+				end
+			end
+		end
+	end
+end)
+
+-- Al cerrar el servidor: guarda a todos en paralelo y espera a que terminen.
+game:BindToClose(function()
+	if not store then
+		return
+	end
+	local pending = 0
+	for _, player in Players:GetPlayers() do
+		local state = PlayerState.get(player)
+		if state then
+			pending += 1
+			task.spawn(function()
+				SaveService.save(store, state)
+				pending -= 1
+			end)
+		end
+	end
+	while pending > 0 do
+		task.wait()
+	end
+end)
