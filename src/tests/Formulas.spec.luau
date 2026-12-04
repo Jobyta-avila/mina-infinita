@@ -72,7 +72,7 @@ return {
 		t.eq(F.perkCost("Capital", 0), 2)
 	end,
 	["efecto de las mejoras permanentes"] = function(t)
-		t.eq(F.perkEffect("Fuerza", 2), 1.5)
+		t.eq(F.perkEffect("Fuerza", 2), 1.8)
 		t.near(F.perkEffect("Tasador", 1), 1.2, 1e-9)
 		t.eq(F.perkEffect("Capital", 3), 1500)
 		t.eq(F.perkEffect("Fuerza", 0), 1)

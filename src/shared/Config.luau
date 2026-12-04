@@ -113,7 +113,7 @@ Config.Prestige = {
 	PerPit = 3,
 	ConfirmSeconds = 3, -- el botón "Prestigiar" pide un segundo toque durante este tiempo
 	Perks = {
-		Fuerza = { name = "Fuerza de cristal", costPerLevel = 3, perLevel = 0.25, max = 10, order = 1 },
+		Fuerza = { name = "Fuerza de cristal", costPerLevel = 3, perLevel = 0.4, max = 10, order = 1 },
 		Tasador = { name = "Ojo de tasador", costPerLevel = 3, perLevel = 0.2, max = 10, order = 2 },
 		Capital = { name = "Capital inicial", costPerLevel = 2, perLevel = 500, max = 10, order = 3 },
 	} :: { [string]: PerkDef },

@@ -37,6 +37,6 @@ return {
 	["Fuerza de cristal multiplica el poder"] = function(t)
 		local s = PlayerState.new(1)
 		s.perks.Fuerza = 2
-		t.eq(PlayerState.power(s), 3)
+		t.near(PlayerState.power(s), 3.6, 1e-9)
 	end,
 }
