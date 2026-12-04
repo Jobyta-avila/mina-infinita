@@ -4,6 +4,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local PitMemory = require(game:GetService("ServerScriptService").Server.PitMemory)
 
 local SLOT = 12
+local OWNER_ID = 999
 local PER_LAYER = 6 * 6
 
 local ServerStorage = game:GetService("ServerStorage")
@@ -268,6 +269,101 @@ return {
 		-- el piso (base + PlatformModelDeck) queda a Origin.Y + PlatformHeight
 		local deckY = position.Y - 10 + Config.Pit.PlatformModelDeck
 		t.truthy(math.abs(deckY - (origin.Y + Config.Pit.PlatformHeight)) < 0.01, "piso a otra altura")
-		t.eq(count, 6, "paredes, roca madre y una sola plataforma")
+		t.eq(count, 7, "paredes, roca madre, carpeta de faroles y una sola plataforma")
+	end,
+	["la roca madre queda bajo la sala"] = function(t)
+		PitService.clear(SLOT)
+		PitService.build(SLOT, 1, 1, 1, 1)
+		local structure = workspace.Pits["Slot_" .. SLOT].Structure
+		local rock = structure.RocaMadre
+		local north = structure.ParedNorte
+		local rockTop = rock.Position.Y + rock.Size.Y / 2
+		local rockBottom = rock.Position.Y - rock.Size.Y / 2
+		local wallBottom = north.Position.Y - north.Size.Y / 2
+		PitService.clear(SLOT)
+		t.near(rockTop, PitLayout.roomFloorY(SLOT), 0.01, "cara superior de la roca madre")
+		t.truthy(wallBottom <= rockBottom + 0.01, "la pared queda por encima de la base de la roca madre")
+	end,
+	["la sala tiene 4 faroles encendidos"] = function(t)
+		PitService.clear(SLOT)
+		PitService.build(SLOT, 1, 1, 1, 1)
+		local faroles = workspace.Pits["Slot_" .. SLOT].Structure:FindFirstChild("Faroles")
+		local count, lit, heights = 0, 0, {}
+		if faroles then
+			for _, lamp in faroles:GetChildren() do
+				if lamp:IsA("BasePart") then
+					count += 1
+					local light = lamp:FindFirstChildOfClass("PointLight")
+					if light and light.Range == Config.Room.LanternRange then
+						lit += 1
+					end
+					table.insert(heights, lamp.Position.Y)
+				end
+			end
+		end
+		PitService.clear(SLOT)
+		t.truthy(faroles ~= nil, "falta la carpeta Faroles")
+		t.eq(count, 4)
+		t.eq(lit, 4, "faroles con luz")
+		for _, y in heights do
+			t.near(y, PitLayout.roomFloorY(SLOT) + Config.Room.LanternHeight, 1)
+		end
+	end,
+	["si hay modelo de farol, se usa"] = function(t)
+		local LANTERN_SLOT = 13
+		local function reset()
+			local existing = workspace:FindFirstChild("Pits") and workspace.Pits:FindFirstChild("Slot_" .. LANTERN_SLOT)
+			if existing then
+				existing:Destroy()
+			end
+		end
+		local folder = ServerStorage:FindFirstChild("Modelos")
+		local created = folder == nil
+		if created then
+			folder = Instance.new("Folder")
+			folder.Name = "Modelos"
+			folder.Parent = ServerStorage
+		end
+		local previous = folder:FindFirstChild("Prop_WallLantern")
+		if previous then
+			previous.Parent = nil
+		end
+		local fake = Instance.new("MeshPart")
+		fake.Name = "Prop_WallLantern"
+		fake.Size = Vector3.new(1, 1.2, 1)
+		fake.Parent = folder
+		reset()
+		local meshes, total, facing = 0, 0, {}
+		local ok, err = pcall(function()
+			PitService.build(LANTERN_SLOT, OWNER_ID, 1, 1, 1)
+			local center = PitLayout.slotOrigin(LANTERN_SLOT)
+			for _, lamp in workspace.Pits["Slot_" .. LANTERN_SLOT].Structure.Faroles:GetChildren() do
+				if lamp:IsA("BasePart") then
+					total += 1
+					if lamp:IsA("MeshPart") then
+						meshes += 1
+					end
+					local toCenter = Vector3.new(center.X - lamp.Position.X, 0, center.Z - lamp.Position.Z).Unit
+					table.insert(facing, lamp.CFrame.LookVector:Dot(toCenter))
+				end
+			end
+		end)
+		PitService.clear(LANTERN_SLOT)
+		reset()
+		fake:Destroy()
+		if previous then
+			previous.Parent = folder
+		end
+		if created then
+			folder:Destroy()
+		end
+		if not ok then
+			error(err, 0)
+		end
+		t.eq(total, 4)
+		t.eq(meshes, 4, "faroles que son MeshPart")
+		for _, d in facing do
+			t.truthy(d > 0.99, "un farol no mira al centro del pozo")
+		end
 	end,
 }

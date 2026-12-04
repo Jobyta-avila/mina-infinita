@@ -129,15 +129,59 @@ local function buildPlatform(slot: number, structure: Instance)
 end
 
 -- Paredes y suelo de roca madre: se crean una vez por espacio y no se borran.
+-- Cuatro faroles en la sala, uno por pared, por dentro y centrados. Van en su carpeta para que paint no los pinte.
+local function buildLanterns(slot: number, structure: Instance)
+	local origin = PitLayout.slotOrigin(slot)
+	local inner = Pit.Width * Pit.BlockSize
+	local y = PitLayout.roomFloorY(slot) + Config.Room.LanternHeight
+	local models = ServerStorage:FindFirstChild("Modelos")
+	local template = models and models:FindFirstChild("Prop_WallLantern")
+	local folder = Instance.new("Folder")
+	folder.Name = "Faroles"
+	local depth = 1 -- grosor del farol hacia el pozo
+	local reach = inner / 2 - depth / 2
+	local center = Vector3.new(origin.X, y, origin.Z)
+	local spots = {
+		Vector3.new(origin.X, y, origin.Z - reach),
+		Vector3.new(origin.X, y, origin.Z + reach),
+		Vector3.new(origin.X - reach, y, origin.Z),
+		Vector3.new(origin.X + reach, y, origin.Z),
+	}
+	for i, spot in spots do
+		local lamp: BasePart
+		if template and template:IsA("BasePart") then
+			lamp = template:Clone() :: BasePart
+		else
+			local simple = Instance.new("Part")
+			simple.Size = Vector3.new(1, 1.2, 1)
+			simple.Material = Enum.Material.Neon
+			simple.Color = Color3.fromRGB(255, 220, 90)
+			lamp = simple
+		end
+		lamp.Name = "Farol" .. i
+		lamp.Anchored = true
+		lamp.CanCollide = false
+		lamp:SetAttribute("Unbreakable", true)
+		lamp.CFrame = CFrame.lookAt(spot, center)
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 190, 110)
+		light.Range = Config.Room.LanternRange
+		light.Brightness = Config.Room.LanternBrightness
+		light.Parent = lamp
+		lamp.Parent = folder
+	end
+	folder.Parent = structure
+end
+
 local function buildStructure(slot: number, slotFolder: Instance)
 	local structure = Instance.new("Folder")
 	structure.Name = "Structure"
 	local origin = PitLayout.slotOrigin(slot)
 	local inner = Pit.Width * Pit.BlockSize
-	local depth = Pit.Layers * Pit.BlockSize
+	local depth = (Pit.Layers + Pit.RoomLayers) * Pit.BlockSize -- el pozo y la sala del fondo
 	local above = 12
 	local thick = 2
-	local height = depth + above
+	local height = depth + above + thick -- hasta la base de la roca madre
 	local centerY = origin.Y + above - height / 2
 	local offset = inner / 2 + thick / 2
 	wallPart("ParedNorte", Vector3.new(inner + thick * 2, height, thick), Vector3.new(origin.X, centerY, origin.Z - offset), structure)
@@ -145,6 +189,7 @@ local function buildStructure(slot: number, slotFolder: Instance)
 	wallPart("ParedOeste", Vector3.new(thick, height, inner), Vector3.new(origin.X - offset, centerY, origin.Z), structure)
 	wallPart("ParedEste", Vector3.new(thick, height, inner), Vector3.new(origin.X + offset, centerY, origin.Z), structure)
 	wallPart("RocaMadre", Vector3.new(inner + thick * 2, thick, inner + thick * 2), Vector3.new(origin.X, origin.Y - depth - thick / 2, origin.Z), structure)
+	buildLanterns(slot, structure)
 	buildPlatform(slot, structure)
 	structure.Parent = slotFolder
 end
@@ -322,14 +367,14 @@ function PitService.openPortal(slot: number, ownerUserId: number, actionText: st
 	if not portalTo or PitService.portal(slot) then
 		return nil
 	end
-	local origin = PitLayout.slotOrigin(slot)
+	local spot = PitLayout.portalSpot(slot) -- en el suelo de la sala, junto a la pared norte
 	local thickness = 0.4
-	local floorY = origin.Y - Pit.Layers * Pit.BlockSize
+	local floorY = spot.Y
 	local portal = Instance.new("Part")
 	portal.Name = "Portal"
 	portal.Shape = Enum.PartType.Cylinder -- el eje es X: se gira para que quede plano
 	portal.Size = Vector3.new(thickness, 8, 8)
-	portal.CFrame = CFrame.new(origin.X, floorY + thickness / 2, origin.Z) * CFrame.Angles(0, 0, math.pi / 2)
+	portal.CFrame = CFrame.new(spot.X, floorY + thickness / 2, spot.Z) * CFrame.Angles(0, 0, math.pi / 2)
 	portal.Anchored = true
 	portal.CanCollide = false
 	portal.CanQuery = false
@@ -344,7 +389,7 @@ function PitService.openPortal(slot: number, ownerUserId: number, actionText: st
 	local template = models and models:FindFirstChild("Portal")
 	if template and (template:IsA("Model") or template:IsA("BasePart")) then
 		local clone = template:Clone()
-		local center = Vector3.new(origin.X, floorY, origin.Z)
+		local center = Vector3.new(spot.X, floorY, spot.Z)
 		if clone:IsA("Model") then
 			for _, d in clone:GetDescendants() do
 				if d:IsA("BasePart") then

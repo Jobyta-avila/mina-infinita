@@ -46,7 +46,7 @@ local function withPortalTemplate(template, fn)
 end
 
 local function floorTop()
-	return PitLayout.slotOrigin(SLOT).Y - Config.Pit.Layers * Config.Pit.BlockSize
+	return PitLayout.roomFloorY(SLOT)
 end
 
 local function fakePortal(owner, to)
@@ -166,7 +166,7 @@ return {
 		t.near(bottom, floorTop(), 0.01, "base del portal")
 		t.truthy(hasLight, "falta la luz morada")
 	end,
-	["el portal importado (MeshPart) apoya su base en el suelo, centrado, con luz"] = function(t)
+	["el portal importado (MeshPart) apoya su base en el suelo, en su lugar, con luz"] = function(t)
 		local bottom, offX, offZ, hasLight, mat
 		local mesh = Instance.new("MeshPart")
 		mesh.Size = Vector3.new(8, 0.59, 8)
@@ -175,10 +175,10 @@ return {
 			PitService.build(SLOT, OWNER, 1, 30, 30)
 			local portal = PitService.openPortal(SLOT, OWNER, "x")
 			local placed = portal:FindFirstChildWhichIsA("MeshPart")
-			local origin = PitLayout.slotOrigin(SLOT)
+			local spot = PitLayout.portalSpot(SLOT)
 			bottom = placed.Position.Y - placed.Size.Y / 2
-			offX = placed.Position.X - origin.X
-			offZ = placed.Position.Z - origin.Z
+			offX = placed.Position.X - spot.X
+			offZ = placed.Position.Z - spot.Z
 			mat = placed.Material
 			hasLight = portal:FindFirstChildOfClass("PointLight") ~= nil
 			PitService.clear(SLOT)
