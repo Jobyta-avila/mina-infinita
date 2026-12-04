@@ -4,6 +4,9 @@ local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PitService = require(Server.PitService)
 local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
+local ChestService = require(Server.ChestService)
+local PlayerState = require(Server.PlayerState)
+local PrestigeService = require(Server.PrestigeService)
 
 local SLOT = 14
 local OWNER = 998
@@ -38,6 +41,15 @@ local function withChestTemplate(template, fn)
 	if not ok then
 		error(err, 0)
 	end
+end
+
+-- Arma el Pozo 1 y un jugador dentro de él; devuelve el estado, el cofre y una posición a 3 studs.
+local function claimSetup()
+	PitService.build(SLOT, OWNER, 1, 1, 1)
+	local state = PlayerState.new(OWNER)
+	state.pit = 1
+	local base = PitService.chest(SLOT) :: BasePart
+	return state, base, base.Position + Vector3.new(0, 0, -3)
 end
 
 local function lid(): BasePart
@@ -135,5 +147,98 @@ return {
 			t.truthy(tagged)
 			t.near(bottom, PitLayout.roomFloorY(SLOT), 0.01, "base en el suelo")
 		end)
+	end,
+	["abrir el cofre da el Pico de hierro"] = function(t)
+		local state, base, pos = claimSetup()
+		local ok, why = ChestService.claim(state, base, pos)
+		PitService.clear(SLOT)
+		t.eq(ok, true)
+		t.eq(why, nil)
+		t.eq(state.tier, 2)
+		t.eq(state.chestsClaimed[1], true)
+	end,
+	["el cofre se abre una sola vez por ronda"] = function(t)
+		local state, base, pos = claimSetup()
+		ChestService.claim(state, base, pos)
+		state.tier = 1
+		local ok, why = ChestService.claim(state, base, pos)
+		PitService.clear(SLOT)
+		t.eq(ok, false)
+		t.eq(why, "AlreadyClaimed")
+	end,
+	["el cofre de otro jugador se rechaza"] = function(t)
+		local state, base, pos = claimSetup()
+		state.userId = OWNER + 1
+		local ok, why = ChestService.claim(state, base, pos)
+		PitService.clear(SLOT)
+		t.eq(ok, false)
+		t.eq(why, "Rejected")
+		t.eq(state.tier, 1)
+	end,
+	["valores raros se rechazan"] = function(t)
+		local state, _, pos = claimSetup()
+		local bare = Instance.new("Part")
+		local okNil, whyNil = ChestService.claim(state, nil, pos)
+		local okStr, whyStr = ChestService.claim(state, "Cofre", pos)
+		local okNum, whyNum = ChestService.claim(state, 5, pos)
+		local okBare, whyBare = ChestService.claim(state, bare, pos)
+		bare:Destroy()
+		PitService.clear(SLOT)
+		t.eq(okNil, false)
+		t.eq(whyNil, "Rejected")
+		t.eq(okStr, false)
+		t.eq(whyStr, "Rejected")
+		t.eq(okNum, false)
+		t.eq(whyNum, "Rejected")
+		t.eq(okBare, false)
+		t.eq(whyBare, "Rejected")
+	end,
+	["un cofre de otro pozo se rechaza"] = function(t)
+		local state, base, pos = claimSetup()
+		state.pit = 2
+		local ok, why = ChestService.claim(state, base, pos)
+		PitService.clear(SLOT)
+		t.eq(ok, false)
+		t.eq(why, "Rejected")
+	end,
+	["desde lejos no se abre"] = function(t)
+		local state, base = claimSetup()
+		local ok1, why1 = ChestService.claim(state, base, base.Position + Vector3.new(0, 0, -20))
+		local ok2, why2 = ChestService.claim(state, base, nil)
+		local claimed = state.chestsClaimed[1]
+		PitService.clear(SLOT)
+		t.eq(ok1, false)
+		t.eq(why1, "TooFar")
+		t.eq(ok2, false)
+		t.eq(why2, "TooFar")
+		t.eq(claimed, nil)
+	end,
+	["con el pico ya en la mano no se gasta el cofre"] = function(t)
+		local state, base, pos = claimSetup()
+		state.tier = 2
+		local ok, why = ChestService.claim(state, base, pos)
+		local claimed = state.chestsClaimed[1]
+		PitService.clear(SLOT)
+		t.eq(ok, false)
+		t.eq(why, "AlreadyHaveTier")
+		t.eq(claimed, nil)
+	end,
+	["después de prestigiar se puede abrir otra vez"] = function(t)
+		local state, base, pos = claimSetup()
+		local first = ChestService.claim(state, base, pos)
+		state.slot = SLOT
+		state.pit = nil
+		state.unlockedPit = 2
+		local gained = PrestigeService.prestige(state)
+		PitService.build(SLOT, OWNER, 1, 1, 1)
+		state.pit = 1
+		local rebuilt = PitService.chest(SLOT) :: BasePart
+		local ok, why = ChestService.claim(state, rebuilt, rebuilt.Position + Vector3.new(0, 0, -3))
+		PitService.clear(SLOT)
+		t.eq(first, true)
+		t.truthy(gained ~= nil, "no prestigió")
+		t.eq(ok, true)
+		t.eq(why, nil)
+		t.eq(state.tier, 2)
 	end,
 }
