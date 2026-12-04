@@ -67,7 +67,9 @@ stand("Leaderboards", nil, Vector3.new(10, 8, 1), Vector3.new(-22, 4.5, 14), Col
 spawnFolder.Parent = workspace
 
 -- Altar del prestigio: clon de ServerStorage.Modelos.Altar si existe; si no, una pieza morada simple.
-local altarPos = Vector3.new(0, 2.5, 18)
+-- La base del altar descansa sobre la plaza (superficie superior en Y = 0.5).
+local PLAZA_TOP = 0.5
+local altarXZ = Vector3.new(0, 0, 18)
 local altarPart
 local models = game:GetService("ServerStorage"):FindFirstChild("Modelos")
 local template = models and models:FindFirstChild("Altar")
@@ -75,10 +77,17 @@ if template then
 	local clone = template:Clone()
 	clone.Name = "AltarPrestigio"
 	if clone:IsA("Model") then
-		clone:PivotTo(CFrame.new(altarPos))
+		local cf, size = clone:GetBoundingBox()
+		clone:PivotTo(clone:GetPivot() + (altarXZ + Vector3.new(0, PLAZA_TOP + size.Y / 2, 0) - cf.Position))
+		for _, d in clone:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+			end
+		end
 		altarPart = clone.PrimaryPart or clone:FindFirstChildWhichIsA("BasePart", true)
 	elseif clone:IsA("BasePart") then
-		clone.Position = altarPos
+		clone.Anchored = true
+		clone.Position = altarXZ + Vector3.new(0, PLAZA_TOP + clone.Size.Y / 2, 0)
 		altarPart = clone
 	end
 	if altarPart then
@@ -88,7 +97,7 @@ if template then
 	end
 end
 if not altarPart then
-	altarPart = stand("AltarPrestigio", nil, Vector3.new(6, 5, 6), altarPos, Color3.fromRGB(130, 60, 200), Enum.Material.Neon, "Prestigio")
+	altarPart = stand("AltarPrestigio", nil, Vector3.new(6, 5, 6), altarXZ + Vector3.new(0, PLAZA_TOP + 2.5, 0), Color3.fromRGB(130, 60, 200), Enum.Material.Neon, "Prestigio")
 end
 CollectionService:AddTag(altarPart, "PrestigeAltar")
 local glow = Instance.new("PointLight")
