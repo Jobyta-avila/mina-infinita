@@ -1,0 +1,115 @@
+local Server = game:GetService("ServerScriptService").Server
+local SaveService = require(Server.SaveService)
+local PlayerState = require(Server.PlayerState)
+
+local function noWait() end
+
+-- Almacén falso: guarda en una tabla, cuenta llamadas y falla las primeras N veces.
+local function fakeStore(failFirst: number, initial: { [string]: any }?)
+	local store = { data = initial or {}, gets = 0, updates = 0, failsLeft = failFirst }
+	function store:GetAsync(key: string)
+		self.gets += 1
+		if self.failsLeft > 0 then
+			self.failsLeft -= 1
+			error("falla")
+		end
+		return self.data[key]
+	end
+	function store:UpdateAsync(key: string, fn: (any) -> any)
+		self.updates += 1
+		if self.failsLeft > 0 then
+			self.failsLeft -= 1
+			error("falla")
+		end
+		self.data[key] = fn(self.data[key])
+		return self.data[key]
+	end
+	return store
+end
+
+return {
+	["cargar sin datos deja todo en cero y activa el guardado"] = function(t)
+		local s = PlayerState.new(1)
+		t.eq(SaveService.loadInto(fakeStore(0), s, noWait), true)
+		t.eq(s.crystals, 0)
+		t.eq(s.saveEnabled, true)
+	end,
+	["cargar aplica lo guardado y suma el Capital"] = function(t)
+		local store = fakeStore(0, {
+			u_1 = { version = 1, crystals = 12, perks = { Capital = 2, Fuerza = 1 }, prestiges = 3 },
+		})
+		local s = PlayerState.new(1)
+		s.money = 30
+		t.eq(SaveService.loadInto(store, s, noWait), true)
+		t.eq(s.crystals, 12)
+		t.eq(s.perks.Fuerza, 1)
+		t.eq(s.prestiges, 3)
+		t.eq(s.money, 1030)
+	end,
+	["los datos raros se limpian"] = function(t)
+		local c = SaveService.clean({ crystals = -5, prestiges = "abc", perks = { Fuerza = 99, Tasador = 1.7, Hack = 3 } })
+		t.eq(c.crystals, 0)
+		t.eq(c.prestiges, 0)
+		t.eq(c.perks.Fuerza, 10)
+		t.eq(c.perks.Tasador, 1)
+		t.eq(c.perks.Hack, nil)
+		t.eq(c.perks.Capital, 0)
+		t.eq(SaveService.clean("basura").crystals, 0)
+	end,
+	["si la carga falla no se guarda"] = function(t)
+		local store = fakeStore(math.huge)
+		local s = PlayerState.new(1)
+		t.eq(SaveService.loadInto(store, s, noWait), false)
+		t.eq(store.gets, 3)
+		t.eq(s.loadFailed, true)
+		t.eq(s.saveEnabled, false)
+		t.eq(SaveService.save(store, s, noWait), false)
+		t.eq(store.updates, 0)
+	end,
+	["la carga reintenta"] = function(t)
+		local store = fakeStore(2, { u_1 = { version = 1, crystals = 5, perks = {}, prestiges = 0 } })
+		local s = PlayerState.new(1)
+		t.eq(SaveService.loadInto(store, s, noWait), true)
+		t.eq(s.crystals, 5)
+	end,
+	["sin cargar no se guarda"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		t.eq(SaveService.save(store, s, noWait), false)
+		t.eq(store.gets + store.updates, 0)
+	end,
+	["guardar escribe lo permanente"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(7)
+		SaveService.loadInto(store, s, noWait)
+		s.crystals = 7
+		s.perks.Capital = 1
+		s.prestiges = 2
+		s.permDirty = true
+		t.eq(SaveService.save(store, s, noWait), true)
+		local saved = store.data["u_7"]
+		t.eq(saved.version, 1)
+		t.eq(saved.crystals, 7)
+		t.eq(saved.perks.Fuerza, 0)
+		t.eq(saved.perks.Tasador, 0)
+		t.eq(saved.perks.Capital, 1)
+		t.eq(saved.prestiges, 2)
+		t.eq(s.permDirty, false)
+	end,
+	["guardar reintenta y si no puede deja el cambio pendiente"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		s.permDirty = true
+		store.failsLeft = 1
+		t.eq(SaveService.save(store, s, noWait), true)
+		local store2 = fakeStore(0)
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(store2, s2, noWait)
+		s2.permDirty = true
+		store2.failsLeft = math.huge
+		t.eq(SaveService.save(store2, s2, noWait), false)
+		t.eq(store2.updates, 3)
+		t.eq(s2.permDirty, true)
+	end,
+}
