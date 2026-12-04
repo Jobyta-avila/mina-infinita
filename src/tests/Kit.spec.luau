@@ -1,6 +1,76 @@
 local ServerStorage = game:GetService("ServerStorage")
 local Server = game:GetService("ServerScriptService").Server
 local Kit = require(Server.Kit)
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+
+-- Personaje falso con solo la mano izquierda (`LeftHand` en R15, `Left Arm` en R6).
+local function fakeCharacter(handName: string): (Model, BasePart)
+	local character = Instance.new("Model")
+	local hand = Instance.new("Part")
+	hand.Name = handName
+	hand.Size = Vector3.new(1, 1, 1)
+	hand.Parent = character
+	return character, hand
+end
+
+-- Pone (o quita, con nil) ServerStorage.Modelos.Prop_MinerLamp mientras corre fn, y lo deja como estaba.
+local function withLampModel(template: Instance?, fn: () -> ())
+	local folder = ServerStorage:FindFirstChild("Modelos")
+	local created = folder == nil
+	if created then
+		folder = Instance.new("Folder")
+		folder.Name = "Modelos"
+		folder.Parent = ServerStorage
+	end
+	local previous = folder:FindFirstChild("Prop_MinerLamp")
+	if previous then
+		previous.Parent = nil
+	end
+	if template then
+		template.Name = "Prop_MinerLamp"
+		template.Parent = folder
+	end
+	local ok, err = pcall(fn)
+	if template then
+		template:Destroy()
+	end
+	if previous then
+		previous.Parent = folder
+	end
+	if created then
+		folder:Destroy()
+	end
+	if not ok then
+		error(err, 0)
+	end
+end
+
+-- Comprueba una lámpara soldada: una sola `Lampara`, soldada a la mano, sin colisión ni masa, con su luz.
+local function checkLamp(t, character: Model, hand: BasePart, main: BasePart?)
+	local lamp = character:FindFirstChild("Lampara")
+	t.truthy(lamp ~= nil, "falta Lampara")
+	t.truthy(main ~= nil and main:IsDescendantOf(character), "attachLamp no devolvió la pieza")
+	local welded, light, solid = false, nil, 0
+	for _, d in lamp:GetDescendants() do
+		if d:IsA("WeldConstraint") and ((d.Part0 == hand and d.Part1 == main) or (d.Part0 == main and d.Part1 == hand)) then
+			welded = true
+		elseif d:IsA("PointLight") then
+			light = d
+		end
+	end
+	local parts = lamp:GetDescendants()
+	table.insert(parts, lamp)
+	for _, p in parts do
+		if p:IsA("BasePart") and (p.CanCollide or not p.Massless or p.Anchored) then
+			solid += 1
+		end
+	end
+	t.truthy(welded, "no está soldada a la mano")
+	t.eq(solid, 0, "piezas con colisión, masa o ancladas")
+	t.truthy(light ~= nil, "falta la luz")
+	t.eq(light.Range, Config.Lamp.LightRange)
+	t.near(light.Brightness, Config.Lamp.LightBrightness, 0.001)
+end
 
 return {
 	["el pico de cada tier"] = function(t)
@@ -104,5 +174,60 @@ return {
 		t.truthy(tool:FindFirstChild("Cabeza"), "no usó el pico de piezas")
 		local headAxis = tool.Grip:Inverse().RightVector
 		t.truthy(math.abs(headAxis.X) < 0.01, "las puntas del pico de piezas miran a los lados")
+	end,
+	["la lámpara se suelda a la mano izquierda (R15)"] = function(t)
+		withLampModel(nil, function()
+			local character, hand = fakeCharacter("LeftHand")
+			checkLamp(t, character, hand, Kit.attachLamp(character))
+			character:Destroy()
+		end)
+	end,
+	["la lámpara también va en R6"] = function(t)
+		withLampModel(nil, function()
+			local character, hand = fakeCharacter("Left Arm")
+			checkLamp(t, character, hand, Kit.attachLamp(character))
+			character:Destroy()
+		end)
+	end,
+	["sin mano izquierda no se suelda nada"] = function(t)
+		local character = Instance.new("Model")
+		local main = Kit.attachLamp(character)
+		local found = character:FindFirstChild("Lampara")
+		character:Destroy()
+		t.eq(main, nil)
+		t.eq(found, nil)
+	end,
+	["soldar dos veces deja una sola lámpara"] = function(t)
+		local character = fakeCharacter("LeftHand")
+		Kit.attachLamp(character)
+		Kit.attachLamp(character)
+		local count = 0
+		for _, c in character:GetChildren() do
+			if c.Name == "Lampara" then
+				count += 1
+			end
+		end
+		character:Destroy()
+		t.eq(count, 1)
+	end,
+	["removeLamp la quita"] = function(t)
+		local character = fakeCharacter("LeftHand")
+		Kit.attachLamp(character)
+		Kit.removeLamp(character)
+		local found = character:FindFirstChild("Lampara")
+		character:Destroy()
+		t.eq(found, nil)
+	end,
+	["si hay Prop_MinerLamp, se usa"] = function(t)
+		local fake = Instance.new("MeshPart")
+		fake.Size = Vector3.new(0.56, 1.13, 0.56)
+		fake:SetAttribute("Marca", true)
+		withLampModel(fake, function()
+			local character, hand = fakeCharacter("LeftHand")
+			local main = Kit.attachLamp(character)
+			t.truthy(main ~= nil and main:GetAttribute("Marca"), "no usó el modelo")
+			checkLamp(t, character, hand, main)
+			character:Destroy()
+		end)
 	end,
 }

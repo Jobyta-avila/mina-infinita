@@ -121,4 +121,107 @@ function Kit.swap(player: Player, tier: number)
 	end
 end
 
+-- Lámpara de minero ---------------------------------------------------------------------------------
+
+local LAMP_NAME = "Lampara"
+local LAMP_GAP = 0.1 -- espacio entre la mano y el tope del asa
+
+-- Pieza suelta, sin colisión ni masa, que no la tocan los rayos de picar.
+local function loose(part: BasePart)
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+end
+
+-- Lámpara de piezas simples, para cuando no está Prop_MinerLamp. Devuelve el modelo, la pieza principal
+-- (el cristal) y cuánto sube el asa por encima del centro de esa pieza.
+local function simpleLamp(): (Instance, BasePart, number)
+	local model = Instance.new("Model")
+	local glass = Instance.new("Part")
+	glass.Name = "Cristal"
+	glass.Size = Vector3.new(0.5, 0.6, 0.5)
+	glass.Material = Enum.Material.Neon
+	glass.Color = Color3.fromRGB(255, 205, 110)
+	loose(glass)
+	glass.Parent = model
+	model.PrimaryPart = glass
+	local metal = Color3.fromRGB(58, 60, 70)
+	for _, spec in {
+		{ "Base", Vector3.new(0.6, 0.2, 0.6), -0.4 },
+		{ "Tapa", Vector3.new(0.6, 0.15, 0.6), 0.375 },
+		{ "Asa", Vector3.new(0.1, 0.4, 0.1), 0.65 },
+	} do
+		local part = Instance.new("Part")
+		part.Name = spec[1] :: string
+		part.Size = spec[2] :: Vector3
+		part.Material = Enum.Material.Metal
+		part.Color = metal
+		loose(part)
+		part.CFrame = glass.CFrame * CFrame.new(0, spec[3] :: number, 0)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = glass
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = model
+	end
+	return model, glass, 0.85
+end
+
+-- Quita la lámpara del personaje, si la tiene.
+function Kit.removeLamp(character: Model)
+	local existing = character:FindFirstChild(LAMP_NAME)
+	while existing do
+		existing:Destroy()
+		existing = character:FindFirstChild(LAMP_NAME)
+	end
+end
+
+-- Suelda la lámpara colgando de la mano izquierda (LeftHand en R15, Left Arm en R6), con su luz.
+-- Reemplaza la que hubiera. Devuelve la pieza soldada, o nil si el personaje no tiene mano izquierda.
+function Kit.attachLamp(character: Model): BasePart?
+	local hand = character:FindFirstChild("LeftHand") or character:FindFirstChild("Left Arm")
+	if not hand or not hand:IsA("BasePart") then
+		return nil
+	end
+	Kit.removeLamp(character)
+	local lamp: Instance, main: BasePart, top: number
+	local folder = ServerStorage:FindFirstChild("Modelos")
+	local template = folder and folder:FindFirstChild("Prop_MinerLamp")
+	if template and template:IsA("BasePart") then
+		local clone = template:Clone()
+		clone:ClearAllChildren()
+		loose(clone)
+		lamp, main, top = clone, clone, clone.Size.Y / 2
+	else
+		lamp, main, top = simpleLamp()
+	end
+	lamp.Name = LAMP_NAME
+	-- PivotTo mueve todo el modelo junto (las piezas ya están soldadas al cristal).
+	local target = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 - LAMP_GAP - top, 0)
+	if lamp:IsA("Model") then
+		lamp:PivotTo(target)
+	else
+		main.CFrame = target
+	end
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = hand
+	weld.Part1 = main
+	weld.Parent = main
+	-- La luz va un poco por delante del cristal para que la lámpara no se tape a sí misma.
+	local spot = Instance.new("Attachment")
+	spot.Name = "Luz"
+	spot.Position = Vector3.new(0, 0, -Config.Lamp.LightForward)
+	spot.Parent = main
+	local light = Instance.new("PointLight")
+	light.Range = Config.Lamp.LightRange
+	light.Brightness = Config.Lamp.LightBrightness
+	light.Color = Config.Lamp.LightColor
+	light.Shadows = false -- con sombras, el propio cuerpo dejaría a oscuras lo que está detrás del jugador
+	light.Parent = spot
+	lamp.Parent = character
+	return main
+end
+
 return Kit

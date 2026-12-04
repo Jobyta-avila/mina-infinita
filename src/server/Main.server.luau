@@ -31,7 +31,7 @@ local SaveService = require(script.Parent.SaveService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "Notify", "Prestige", "BuyPerk" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "Notify", "Prestige", "BuyPerk" } do
 	Remotes.get(name)
 end
 
@@ -94,6 +94,24 @@ Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: a
 	end
 end)
 
+-- Compra de la lámpara de minero desde el menú de mejoras: una vez por ronda, va a la mano izquierda.
+Remotes.get("BuyLamp").OnServerEvent:Connect(function(player: Player)
+	local state = PlayerState.get(player)
+	if not state then
+		return
+	end
+	local ok, reason = ShopService.buyLamp(state)
+	if ok then
+		PlayerState.publish(player, state)
+		if player.Character then
+			Kit.attachLamp(player.Character)
+		end
+		Notify:FireClient(player, "LampBought")
+	else
+		Notify:FireClient(player, reason)
+	end
+end)
+
 -- Prestigio pedido desde el panel del altar: el servidor decide si se puede y cuántos Cristales da.
 Remotes.get("Prestige").OnServerEvent:Connect(function(player: Player)
 	local state = PlayerState.get(player)
@@ -103,6 +121,9 @@ Remotes.get("Prestige").OnServerEvent:Connect(function(player: Player)
 	local gained, reason = PrestigeService.prestige(state)
 	if gained then
 		Kit.swap(player, state.tier)
+		if player.Character then
+			Kit.removeLamp(player.Character) -- la lámpara es de la ronda
+		end
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Prestiged", gained)
 	else
@@ -246,6 +267,16 @@ local function onCharacterAdded(player: Player, character: Model)
 	local state = PlayerState.get(player)
 	Kit.give(player, if state then state.tier else 1)
 	local humanoid = character:WaitForChild("Humanoid", 10)
+	if state and state.hasLamp then
+		-- La mano llega con el resto del cuerpo; R15 trae LeftHand y R6 Left Arm.
+		local waited = 0
+		while not (character:FindFirstChild("LeftHand") or character:FindFirstChild("Left Arm")) and waited < 10 do
+			waited += task.wait(0.1)
+		end
+		if character.Parent and state.hasLamp then
+			Kit.attachLamp(character)
+		end
+	end
 	if humanoid and humanoid:IsA("Humanoid") then
 		-- Morir cuenta como salir: el pozo queda como estaba.
 		humanoid.Died:Connect(function()
