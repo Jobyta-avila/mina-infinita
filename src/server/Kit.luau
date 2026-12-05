@@ -12,12 +12,14 @@ local Kit = {}
 local HEAD_COLORS: { [number]: Color3 } = {
 	[1] = Color3.fromRGB(150, 150, 155),
 	[2] = Color3.fromRGB(60, 62, 72),
+	[3] = Color3.fromRGB(40, 42, 50), -- acero oscuro
 }
 
 -- Altura del agarre del modelo importado por tier (el origen de la malla es el centro de su caja).
 local IMPORTED_GRIP_POS: { [number]: Vector3 } = {
 	[1] = Vector3.new(0, -0.535, 0),
 	[2] = Vector3.new(0, -0.61, 0),
+	[3] = Vector3.new(0, -0.61, 0), -- mismo mango que el 2 (la cabeza crece solo a lo ancho)
 }
 
 -- La cabeza del pico va a lo largo del eje X del mango; girado 90° en Y, las puntas miran al frente.
