@@ -19,7 +19,7 @@ return {
 		t.eq(F.oreForLayer(1, 1).id, "Roca"); t.eq(F.oreForLayer(1, 30).id, "Hierro")
 		t.eq(F.oreForLayer(2, 1).id, "Cuarzo"); t.eq(F.oreForLayer(2, 11).id, "Amatista")
 		t.eq(F.oreForLayer(2, 30).id, "Esmeralda"); t.eq(F.oreForLayer(2, 31), nil)
-		t.eq(F.oreForLayer(1, 0), nil); t.eq(F.oreForLayer(3, 1).id, "Plata"); t.eq(F.oreForLayer(4, 1).id, "Basalto"); t.eq(F.oreForLayer(5, 1), nil); t.eq(F.oreForLayer(9, 1), nil)
+		t.eq(F.oreForLayer(1, 0), nil); t.eq(F.oreForLayer(3, 1).id, "Plata"); t.eq(F.oreForLayer(4, 1).id, "Basalto"); t.eq(F.oreForLayer(5, 1).id, "Permafrost"); t.eq(F.oreForLayer(6, 1), nil); t.eq(F.oreForLayer(9, 1), nil)
 	end,
 	["valor de venta con minerales de varios pozos"] = function(t)
 		t.eq(F.sellValue({ Cuarzo = 1, Hierro = 1 }, 1), 350) -- Cuarzo 270 + Hierro 80
@@ -30,7 +30,7 @@ return {
 	end,
 	["pozos disponibles"] = function(t)
 		t.eq(F.pitAvailable(1), true); t.eq(F.pitAvailable(2), true); t.eq(F.pitAvailable(3), true)
-		t.eq(F.pitAvailable(4), true); t.eq(F.pitAvailable(5), false)
+		t.eq(F.pitAvailable(4), true); t.eq(F.pitAvailable(5), true); t.eq(F.pitAvailable(6), false)
 		t.eq(F.pitAvailable(0), false); t.eq(F.pitAvailable(1.5), false); t.eq(F.pitAvailable("2"), false)
 		t.eq(F.pitAvailable(nil), false); t.eq(F.pitAvailable(0 / 0), false)
 	end,
@@ -91,7 +91,8 @@ return {
 		t.eq(F.chestPitFor(1), nil)
 		t.eq(F.chestPitFor(3), 2)
 		t.eq(F.chestPitFor(4), 3)
-		t.eq(F.chestPitFor(5), nil)
+		t.eq(F.chestPitFor(5), 4)
+		t.eq(F.chestPitFor(6), nil)
 	end,
 	["el nombre del pozo lleva su artículo"] = function(t)
 		t.eq(F.pitWithArticle(2), "la Caverna Cristalina")
@@ -99,6 +100,35 @@ return {
 		t.eq(F.pitWithArticle(5), "el Glaciar Abisal")
 		t.eq(F.toPit(3), "a la Cámara Áurea")
 		t.eq(F.toPit(4), "al Núcleo Volcánico")
+	end,
+	["los artículos arman bien los textos"] = function(t)
+		t.eq(F.toPit(6), "a las Ruinas Preciosas")
+		t.eq(F.toPit(5), "al Glaciar Abisal")
+		t.eq(F.toPit(3), "a la Cámara Áurea")
+		t.eq(F.pitWithArticle(6), "las Ruinas Preciosas")
+	end,
+	["el Pozo 5 tiene Permafrost, Zafiro y Criocristal sin huecos de capas"] = function(t)
+		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+		local ores = Config.Pits[5].ores
+		t.eq(#ores, 3)
+		local expected = { { "Permafrost", 5500000, 9000000 }, { "Zafiro", 15000000, 30000000 }, { "Criocristal", 40000000, 100000000 } }
+		for i, e in expected do
+			t.eq(ores[i].id, e[1]); t.eq(ores[i].hp, e[2]); t.eq(ores[i].reward, e[3])
+		end
+		t.eq(ores[1].firstLayer, 1)
+		for i = 2, #ores do
+			t.eq(ores[i].firstLayer, ores[i - 1].lastLayer + 1)
+		end
+		t.eq(ores[#ores].lastLayer, Config.Pit.Layers)
+		t.eq(Config.Pits[5].minTier, 5)
+		t.eq(Config.Pits[5].minPrestiges, 8)
+		t.eq(Config.Pits[5].portalTo, nil)
+		t.eq(Config.Pits[5].chestTier, nil)
+		t.eq(Config.Tiers[5].name, "Pico criogénico")
+		t.eq(Config.Tiers[5].powerMult % 1, 0)
+		t.eq(Config.Pits[4].portalTo, 5)
+		t.eq(Config.Pits[4].chestTier, 5)
+		t.eq(Config.Pits[6].name, "Ruinas Preciosas")
 	end,
 	["el Pozo 4 tiene Basalto, Obsidiana y Magma sin huecos de capas"] = function(t)
 		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)

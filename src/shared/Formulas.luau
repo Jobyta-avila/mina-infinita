@@ -89,10 +89,10 @@ function Formulas.pitWithArticle(pit: number): string
 	return (def.article or "la") .. " " .. def.name
 end
 
--- "a la Cámara Áurea", "al Núcleo Volcánico" (a + el = al).
+-- "a la Cámara Áurea", "al Núcleo Volcánico" (a + el = al), "a las Ruinas Preciosas".
 function Formulas.toPit(pit: number): string
 	local def = Config.Pits[pit]
-	return (if def.article == "el" then "al " else "a la ") .. def.name
+	return (if def.article == "el" then "al " else "a " .. (def.article or "la") .. " ") .. def.name
 end
 
 -- Factor de lentitud al picar: 1, o LowTierSlowdown si el tier no alcanza.

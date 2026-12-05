@@ -23,7 +23,7 @@ export type PitDef = {
 	chestTier: number?, -- tier que da el cofre de la sala; nil = sin cofre
 	portalColor: Color3?, -- color del portal que lleva a este pozo; nil = morado y modelo sin teñir
 	minPrestiges: number?, -- prestigios que pide el portal que lleva a este pozo; nil = ninguno
-	article: string?, -- "el" para nombres masculinos; nil = "la"
+	article: string?, -- "el", "las"…; nil = "la" (Formulas.toPit junta "a" + "el" en "al")
 	wallColor: Color3,
 	wallMaterial: Enum.Material,
 }
@@ -38,7 +38,7 @@ export type PerkDef = { name: string, costPerLevel: number, perLevel: number, ma
 
 local Config = {}
 
--- Pozos. Los ids de mineral son únicos entre pozos. El Pozo 5 no tiene minerales (próximamente).
+-- Pozos. Los ids de mineral son únicos entre pozos. El Pozo 6 no tiene minerales (próximamente).
 Config.Pits = {
 	{
 		id = 1,
@@ -100,6 +100,8 @@ Config.Pits = {
 		-- Las mejoras permanentes se llenan con el primer prestigio en el Pozo 3 (tools/pacing-sim-pozo4.luau):
 		-- sin este requisito el Pozo 4 se abriría en la segunda ronda.
 		minPrestiges = 5,
+		portalTo = 5,
+		chestTier = 5,
 		portalColor = Color3.fromRGB(255, 100, 30),
 		wallColor = Color3.fromRGB(35, 28, 26),
 		wallMaterial = Enum.Material.Basalt,
@@ -108,11 +110,28 @@ Config.Pits = {
 		id = 5,
 		name = "Glaciar Abisal",
 		article = "el",
-		ores = {},
+		ores = {
+			{ id = "Permafrost", name = "Permafrost", hp = 5500000, reward = 9000000, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(91, 143, 185), material = Enum.Material.Ice, model = "Block_Permafrost" },
+			{ id = "Zafiro", name = "Zafiro", hp = 15000000, reward = 30000000, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(15, 82, 186), material = Enum.Material.Glass, model = "Block_Sapphire" },
+			{ id = "Criocristal", name = "Criocristal", hp = 40000000, reward = 100000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(0, 245, 212), material = Enum.Material.Neon, model = "Block_Cryocrystal" },
+		},
 		minTier = 5,
-		portalPrice = 0,
+		portalPrice = 1e11, -- provisional hasta tools/pacing-sim-pozo5.luau
+		-- Igual que el Pozo 4: desde el tercer prestigio las rondas son iguales, así que el freno es un requisito.
+		minPrestiges = 8,
+		portalColor = Color3.fromRGB(90, 200, 255),
 		wallColor = Color3.fromRGB(70, 110, 150),
 		wallMaterial = Enum.Material.Ice,
+	},
+	{
+		id = 6,
+		name = "Ruinas Preciosas",
+		article = "las",
+		ores = {},
+		minTier = 6,
+		portalPrice = 0,
+		wallColor = Color3.fromRGB(150, 128, 100),
+		wallMaterial = Enum.Material.Sandstone,
 	},
 } :: { PitDef }
 
@@ -124,7 +143,8 @@ Config.Tiers = {
 	{ name = "Pico de hierro", price = 3500, powerMult = 2 },
 	{ name = "Pico de acero", price = 0, powerMult = 7 }, -- tools/pacing-sim-pozo3.luau
 	{ name = "Pico de diamante", price = 0, powerMult = 25 }, -- tools/pacing-sim-pozo4.luau
-} :: { { name: string, price: number, powerMult: number } }
+	{ name = "Pico criogénico", price = 0, powerMult = 80 }, -- provisional hasta tools/pacing-sim-pozo5.luau
+} ::{ { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 
 Config.Pit = {
