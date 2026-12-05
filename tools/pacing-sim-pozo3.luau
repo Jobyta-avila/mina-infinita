@@ -20,9 +20,9 @@ local LIMIT = 120 * 60
 local VARIANTS = { 1, 4, 8 }
 local STATS = { "Power", "Speed", "Value", "Capacity" }
 local BOTTOM = Config.Pit.Layers
-local MULTS = { 3, 4, 6, 8, 12 }
+local MULTS = { 3, 4, 5, 6, 7, 8 }
 -- Al terminar el Pozo 2 un viaje de venta ya vale millones (las mejoras crecen sin tope): por debajo de ~$1M el precio no frena.
-local PRICES = { 500000, 1000000, 2000000, 4000000, 8000000, 16000000 }
+local PRICES = { 1000000, 4000000, 5000000, 6000000, 8000000, 9000000, 10000000, 12000000, 16000000, 64000000 }
 
 local function cheapest(levels)
 	local best, cost = nil, math.huge
