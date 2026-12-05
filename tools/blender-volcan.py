@@ -14,7 +14,8 @@ centro y nada fuera de la caja. Nada de tiras pegadas encima: todo el relieve es
 Paleta 128x64 (4 filas de 8 casillas de 16x16): fila 0 marco; filas 1-3 basalto, obsidiana, magma. En cada fila de
 mineral las casillas 0-3 son roca (de clara a muy oscura) y las 4-7 el brillo o el vidrio (de tenue a intenso).
 MascaraVolcan.png tiene la misma rejilla: brillo del basalto y del magma en gris 0.35, 0.6, 0.85 y 1.0; la obsidiana
-no brilla (vidrio). Una sola malla y un material por bloque: en Roblox es una sola MeshPart y el brillo sale de la
+no brilla (vidrio). RugosidadVolcan.png (RoughnessMap, misma rejilla): roca mate y esquirlas de obsidiana casi lisas,
+para que destellen con la lámpara (en una sola MeshPart, Material y Reflectance afectarían al bloque entero). Una sola malla y un material por bloque: en Roblox es una sola MeshPart y el brillo sale de la
 máscara de emisión de la SurfaceAppearance. Con EXPORT = True escribe assets/models/<nombre>.fbx.
 """
 import bpy, bmesh, random, math, os
@@ -78,6 +79,11 @@ def images():
     black = [(0, 0, 0)] * 8
     glow = [(v, v, v) for v in GLOW_MASK]
     mask = write_png("MascaraVolcan", [black, glow, black, glow])
+    # RoughnessMap de la SurfaceAppearance: roca mate; las esquirlas de obsidiana casi lisas (destellan con la
+    # lámpara); el brillo de lava algo menos mate.
+    g = lambda vals: [(x, x, x) for x in vals]
+    write_png("RugosidadVolcan", [g([0.85] * 8), g([0.85] * 4 + [0.6] * 4),
+                                  g([0.7] * 4 + [0.12, 0.1, 0.08, 0.05]), g([0.85] * 4 + [0.5] * 4)])
     return pal, mask
 
 
