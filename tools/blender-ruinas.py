@@ -335,16 +335,20 @@ def face_malachite(bm, f, n, b, rnd):
     panel_floor(bm, f, n, b, 1, rnd, jitter=True)
     # cada escalón más alto es más claro: el de abajo verde profundo, la cima verde menta
     step_cells = [((5, 4, 4, 4), (5, 5, 4, 4)), ((6, 5, 4, 4), (6, 6, 5, 5)), ((7, 6, 5, 5), (7, 7, 6, 6))]
-    placed, tries = [], 0
-    spots = [(-0.72, -0.72), (0.72, -0.72), (-0.72, 0.72), (0.72, 0.72)]
-    for sa, sb in spots:  # cristales escalonados en terrazas: cada escalón más chico y más alto
-        ca, cb = sa + rnd.uniform(-0.08, 0.08), sb + rnd.uniform(-0.08, 0.08)
-        r = rnd.uniform(0.64, 0.74)
+    placed = []
+    # cristales escalonados en terrazas de tamaños muy distintos: uno grande, uno mediano y varios chicos
+    for r0 in (0.88, 0.6, 0.42, 0.34, 0.28):
+        for _ in range(300):
+            r = r0 * rnd.uniform(0.92, 1.05)
+            lim = HALF - 0.06 - r
+            ca, cb = rnd.uniform(-lim, lim), rnd.uniform(-lim, lim)
+            if not any((ca - pa) ** 2 + (cb - pb) ** 2 < (pr + r + 0.08) ** 2 for pa, pb, pr in placed):
+                break
+        else:
+            continue
         P = blob(rnd, ca, cb, r, rnd.choice((5, 6, 7)))
-        if any(abs(a) > HALF - 0.05 or abs(c) > HALF - 0.05 for a, c in P):
-            P = shrink(P, 0.85)
-        steps = 3 if r > 0.45 else 2
-        top = rnd.uniform(0.2, MAX_H - 0.02)
+        steps = 3 if r > 0.5 else 2
+        top = min(MAX_H - 0.02, 0.13 + 0.13 * r / 0.88 + rnd.uniform(-0.01, 0.01))  # los grandes también más altos
         for k in range(steps):
             h = top * (k + 1) / steps
             T = shrink(P, 1 - 0.27 * k)
