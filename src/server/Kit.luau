@@ -124,7 +124,7 @@ end
 -- Lámpara de minero ---------------------------------------------------------------------------------
 
 local LAMP_NAME = "Lampara"
-local LAMP_GAP = 0.1 -- espacio entre la mano y el tope del asa
+local LAMP_GRIP = 0.05 -- el tope del asa queda apenas sobre el centro de la mano: el puño la agarra
 
 -- Pieza suelta, sin colisión ni masa, que no la tocan los rayos de picar.
 local function loose(part: BasePart)
@@ -205,7 +205,7 @@ function Kit.attachLamp(character: Model): BasePart?
 	end
 	lamp.Name = LAMP_NAME
 	-- PivotTo mueve todo el modelo junto (las piezas ya están soldadas al cristal).
-	local target = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 - LAMP_GAP - top, 0)
+	local target = hand.CFrame * CFrame.new(0, LAMP_GRIP - top, 0)
 	if lamp:IsA("Model") then
 		lamp:PivotTo(target)
 	else
