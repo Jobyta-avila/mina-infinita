@@ -189,6 +189,18 @@ return {
 		t.eq(result, "BrokenNoOre"); t.eq(state.backpack.used, 0)
 		t.eq(PlayerState.deepestIn(state, 2), 2); t.truthy(created, "falta la capa 7")
 	end,
+	["en el Pozo 3 con tier 2 se pica lento y sin mineral"] = function(t)
+		local state = setup(3)
+		state.tier = 2
+		local block = blockAt(1)
+		local a = MiningService.applyHit(state, block, 100)
+		local b = MiningService.applyHit(state, block, 100.5)
+		block:SetAttribute("HP", 1)
+		local c = MiningService.applyHit(state, block, 101)
+		PitService.clear(SLOT)
+		t.eq(a, "Hit"); t.eq(b, "Rejected"); t.eq(c, "BrokenNoOre")
+		t.eq(state.backpack.used, 0)
+	end,
 	["un golpe que no rompe queda anotado"] = function(t)
 		local mem = PitMemory.forPit({}, 1)
 		PitService.build(SLOT, OWNER, 1, 1, 1, mem)

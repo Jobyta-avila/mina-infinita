@@ -19,7 +19,7 @@ return {
 		t.eq(F.oreForLayer(1, 1).id, "Roca"); t.eq(F.oreForLayer(1, 30).id, "Hierro")
 		t.eq(F.oreForLayer(2, 1).id, "Cuarzo"); t.eq(F.oreForLayer(2, 11).id, "Amatista")
 		t.eq(F.oreForLayer(2, 30).id, "Esmeralda"); t.eq(F.oreForLayer(2, 31), nil)
-		t.eq(F.oreForLayer(1, 0), nil); t.eq(F.oreForLayer(3, 1), nil); t.eq(F.oreForLayer(9, 1), nil)
+		t.eq(F.oreForLayer(1, 0), nil); t.eq(F.oreForLayer(3, 1).id, "Plata"); t.eq(F.oreForLayer(4, 1), nil); t.eq(F.oreForLayer(9, 1), nil)
 	end,
 	["valor de venta con minerales de varios pozos"] = function(t)
 		t.eq(F.sellValue({ Cuarzo = 1, Hierro = 1 }, 1), 350) -- Cuarzo 270 + Hierro 80
@@ -29,7 +29,8 @@ return {
 		t.eq(F.oreById("Amatista").hp, 2000); t.eq(F.oreById("Roca").reward, 2); t.eq(F.oreById("Nada"), nil)
 	end,
 	["pozos disponibles"] = function(t)
-		t.eq(F.pitAvailable(1), true); t.eq(F.pitAvailable(2), true); t.eq(F.pitAvailable(3), false)
+		t.eq(F.pitAvailable(1), true); t.eq(F.pitAvailable(2), true); t.eq(F.pitAvailable(3), true)
+		t.eq(F.pitAvailable(4), false)
 		t.eq(F.pitAvailable(0), false); t.eq(F.pitAvailable(1.5), false); t.eq(F.pitAvailable("2"), false)
 		t.eq(F.pitAvailable(nil), false); t.eq(F.pitAvailable(0 / 0), false)
 	end,
@@ -80,6 +81,28 @@ return {
 	["el cofre del Pozo 1 da el Tier 2"] = function(t)
 		t.eq(F.chestPitFor(2), 1)
 		t.eq(F.chestPitFor(1), nil)
-		t.eq(F.chestPitFor(3), nil)
+		t.eq(F.chestPitFor(3), 2)
+		t.eq(F.chestPitFor(4), nil)
+	end,
+	["el Pozo 3 tiene Plata, Oro y Platino sin huecos de capas"] = function(t)
+		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+		local ores = Config.Pits[3].ores
+		t.eq(#ores, 3)
+		local expected = { { "Plata", 14000, 8500 }, { "Oro", 38000, 26000 }, { "Platino", 100000, 80000 } }
+		for i, e in expected do
+			t.eq(ores[i].id, e[1]); t.eq(ores[i].hp, e[2]); t.eq(ores[i].reward, e[3])
+		end
+		t.eq(ores[1].firstLayer, 1)
+		for i = 2, #ores do
+			t.eq(ores[i].firstLayer, ores[i - 1].lastLayer + 1)
+		end
+		t.eq(ores[#ores].lastLayer, Config.Pit.Layers)
+		t.eq(Config.Pits[3].name, "Cámara Áurea")
+		t.eq(Config.Pits[3].minTier, 3)
+		t.eq(Config.Tiers[3].name, "Pico de acero")
+		t.eq(Config.Tiers[3].powerMult % 1, 0)
+		t.eq(Config.Pits[2].portalTo, 3)
+		t.eq(Config.Pits[2].chestTier, 3)
+		t.eq(Config.Pits[4].name, "Núcleo Volcánico")
 	end,
 }

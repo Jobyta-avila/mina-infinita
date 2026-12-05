@@ -159,6 +159,12 @@ return {
 		t.eq(Config.Prestige.ConfirmMinSeconds, 0.4)
 		t.truthy(Config.Prestige.ConfirmMinSeconds < Config.Prestige.ConfirmSeconds, "el mínimo cabe en la ventana")
 	end,
+	["con unlockedPit = 3 se suman PerPit × 2 Cristales"] = function(t)
+		local ReplicatedStorage = game:GetService("ReplicatedStorage")
+		local Config = require(ReplicatedStorage.Shared.Config)
+		local Formulas = require(ReplicatedStorage.Shared.Formulas)
+		t.eq(Formulas.crystalsFor(0, 3), Config.Prestige.PerPit * 2)
+	end,
 	["el desglose del panel suma los Cristales del prestigio"] = function(t)
 		local ReplicatedStorage = game:GetService("ReplicatedStorage")
 		local Config = require(ReplicatedStorage.Shared.Config)

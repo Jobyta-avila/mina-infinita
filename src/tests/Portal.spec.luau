@@ -140,18 +140,40 @@ return {
 		t.eq(firstOpened, true)
 		t.eq(secondOpened, false)
 	end,
-	["al fondo del Pozo 2 no hay portal"] = function(t)
+	["al fondo del Pozo 2 se abre el portal al Pozo 3"] = function(t)
 		PitService.build(SLOT, OWNER, 2, 30, 30)
 		local s = PlayerState.new(OWNER)
 		s.slot = SLOT
 		s.pit = 2
 		s.tier = 2
+		s.unlockedPit = 2
 		local block = workspace.Pits["Slot_" .. SLOT].Blocks.Layer_30:FindFirstChildWhichIsA("BasePart")
 		block:SetAttribute("HP", 1)
 		MiningService.applyHit(s, block, 100)
 		local portal = PitService.portal(SLOT)
+		local to = portal and portal:GetAttribute("PortalTo")
 		PitService.clear(SLOT)
-		t.eq(portal, nil)
+		t.truthy(portal, "no apareció el portal")
+		t.eq(to, 3)
+	end,
+	["pagar el portal al Pozo 3 cobra su precio y desbloquea"] = function(t)
+		local price = Config.Pits[3].portalPrice
+		local s = PlayerState.new(OWNER)
+		s.unlockedPit = 2
+		s.money = price - 1
+		t.eq(PortalService.use(s, fakePortal(OWNER, 3)), "NotEnoughMoney")
+		t.eq(s.unlockedPit, 2)
+		s.money = price
+		t.eq(PortalService.use(s, fakePortal(OWNER, 3)), "Unlocked")
+		t.eq(s.money, 0)
+		t.eq(s.unlockedPit, 3)
+	end,
+	["al Pozo 4 no se abre portal aunque sobre dinero"] = function(t)
+		local s = PlayerState.new(OWNER)
+		s.unlockedPit = 3
+		s.money = 1e9
+		t.eq(PortalService.use(s, fakePortal(OWNER, 4)), "Rejected")
+		t.eq(s.unlockedPit, 3)
 	end,
 	["el portal de piezas simples apoya su base en el suelo y brilla"] = function(t)
 		local bottom, hasLight

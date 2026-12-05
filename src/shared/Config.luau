@@ -21,6 +21,7 @@ export type PitDef = {
 	portalPrice: number,
 	portalTo: number?,
 	chestTier: number?, -- tier que da el cofre de la sala; nil = sin cofre
+	portalColor: Color3?, -- color del portal que lleva a este pozo; nil = morado y modelo sin teñir
 	wallColor: Color3,
 	wallMaterial: Enum.Material,
 }
@@ -35,7 +36,7 @@ export type PerkDef = { name: string, costPerLevel: number, perLevel: number, ma
 
 local Config = {}
 
--- Pozos. Los ids de mineral son únicos entre pozos. El Pozo 3 no tiene minerales (próximamente).
+-- Pozos. Los ids de mineral son únicos entre pozos. El Pozo 4 no tiene minerales (próximamente).
 Config.Pits = {
 	{
 		id = 1,
@@ -62,14 +63,30 @@ Config.Pits = {
 		},
 		minTier = 2,
 		portalPrice = 2500,
+		portalTo = 3,
+		chestTier = 3,
 		wallColor = Color3.fromRGB(70, 60, 105),
 		wallMaterial = Enum.Material.Slate,
 	},
 	{
 		id = 3,
+		name = "Cámara Áurea",
+		ores = {
+			{ id = "Plata", name = "Plata", hp = 14000, reward = 8500, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(200, 205, 215), material = Enum.Material.Metal, model = "Block_Silver" },
+			{ id = "Oro", name = "Oro", hp = 38000, reward = 26000, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(230, 185, 60), material = Enum.Material.Metal, model = "Block_Gold" },
+			{ id = "Platino", name = "Platino", hp = 100000, reward = 80000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(225, 230, 240), material = Enum.Material.Metal, model = "Block_Platinum" },
+		},
+		minTier = 3,
+		portalPrice = 150000, -- provisional: lo fija tools/pacing-sim-pozo3.luau
+		portalColor = Color3.fromRGB(255, 190, 60),
+		wallColor = Color3.fromRGB(90, 70, 40),
+		wallMaterial = Enum.Material.Slate,
+	},
+	{
+		id = 4,
 		name = "Núcleo Volcánico",
 		ores = {},
-		minTier = 3,
+		minTier = 4,
 		portalPrice = 0,
 		wallColor = Color3.fromRGB(95, 30, 25),
 		wallMaterial = Enum.Material.Basalt,
@@ -82,6 +99,7 @@ Config.Pits = {
 Config.Tiers = {
 	{ name = "Pico básico", price = 0, powerMult = 1 },
 	{ name = "Pico de hierro", price = 3500, powerMult = 2 },
+	{ name = "Pico de acero", price = 0, powerMult = 3 }, -- provisional: lo fija tools/pacing-sim-pozo3.luau
 } :: { { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 

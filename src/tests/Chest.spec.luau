@@ -78,11 +78,47 @@ return {
 			t.near(dz, 0, 0.01)
 		end)
 	end,
-	["el Pozo 2 no tiene cofre"] = function(t)
+	["el Pozo 2 tiene cofre de tier 3"] = function(t)
 		PitService.build(SLOT, OWNER, 2, 1, 1)
+		local chest = PitService.chest(SLOT)
+		local tier = chest and chest:GetAttribute("ChestTier")
+		local pit = chest and chest:GetAttribute("Pit")
+		PitService.clear(SLOT)
+		t.truthy(chest, "no hay cofre")
+		t.eq(tier, 3)
+		t.eq(pit, 2)
+	end,
+	["el cofre del Pozo 2 da el tier 3 una vez por ronda"] = function(t)
+		PitService.build(SLOT, OWNER, 2, 1, 1)
+		local state = PlayerState.new(OWNER)
+		state.pit = 2
+		state.tier = 2
+		local base = PitService.chest(SLOT) :: BasePart
+		local pos = base.Position + Vector3.new(0, 0, -3)
+		local ok = ChestService.claim(state, base, pos)
+		local tierAfter = state.tier
+		state.tier = 2
+		local again, why = ChestService.claim(state, base, pos)
+		PitService.clear(SLOT)
+		t.eq(ok, true)
+		t.eq(tierAfter, 3)
+		t.eq(again, false)
+		t.eq(why, "AlreadyClaimed")
+	end,
+	["el Pozo 3 no tiene cofre"] = function(t)
+		PitService.build(SLOT, OWNER, 3, 1, 1)
 		local chest = PitService.chest(SLOT)
 		PitService.clear(SLOT)
 		t.eq(chest, nil)
+	end,
+	["con tier 3, el cofre del Pozo 1 avisa AlreadyHaveTier y no baja el tier"] = function(t)
+		local state, base, pos = claimSetup()
+		state.tier = 3
+		local ok, why = ChestService.claim(state, base, pos)
+		PitService.clear(SLOT)
+		t.eq(ok, false)
+		t.eq(why, "AlreadyHaveTier")
+		t.eq(state.tier, 3)
 	end,
 	["limpiar el pozo borra el cofre"] = function(t)
 		PitService.build(SLOT, OWNER, 1, 1, 1)
