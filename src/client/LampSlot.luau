@@ -35,7 +35,7 @@ function LampSlot.start()
 	slot.Position = UDim2.new(0.5, SLOT / 2 + GAP, 1, -BOTTOM)
 	slot.Size = UDim2.fromOffset(SLOT, SLOT)
 	slot.BackgroundColor3 = Color3.fromRGB(31, 31, 31)
-	slot.BackgroundTransparency = 0.3
+	slot.BackgroundTransparency = 0.5 -- igual que la casilla nativa
 	slot.BorderSizePixel = 0
 	slot.Text = "Lámpara"
 	slot.TextColor3 = Color3.new(1, 1, 1)
@@ -47,25 +47,38 @@ function LampSlot.start()
 	local number = Instance.new("TextLabel")
 	number.Name = "Numero"
 	number.BackgroundTransparency = 1
-	number.Position = UDim2.fromOffset(4, 2)
-	number.Size = UDim2.fromOffset(12, 14)
+	number.Position = UDim2.fromScale(0, 0) -- como el número de la casilla nativa
+	number.Size = UDim2.fromScale(0.15, 0.15)
 	number.Text = "2"
 	number.TextColor3 = Color3.new(1, 1, 1)
 	number.TextSize = 14
-	number.TextXAlignment = Enum.TextXAlignment.Left
 	number.Font = Enum.Font.SourceSans
 	number.Parent = slot
 
-	-- Borde blanco cuando está en la mano, como el pico equipado.
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Color = Color3.new(1, 1, 1)
-	stroke.Thickness = 2
-	stroke.Parent = slot
+	-- Marco azul por dentro cuando está en la mano: el mismo que pone Roblox al pico equipado.
+	local equipped = Instance.new("Frame")
+	equipped.Name = "Equipada"
+	equipped.BackgroundTransparency = 1
+	equipped.Size = UDim2.fromScale(1, 1)
+	equipped.Parent = slot
+	for _, edge in {
+		{ UDim2.fromScale(0, 0), UDim2.fromScale(0.1, 1) },
+		{ UDim2.fromScale(0.1, 0), UDim2.fromScale(0.8, 0.1) },
+		{ UDim2.fromScale(0.9, 0), UDim2.fromScale(0.1, 1) },
+		{ UDim2.fromScale(0.1, 0.9), UDim2.fromScale(0.8, 0.1) },
+	} do
+		local frame = Instance.new("Frame")
+		frame.Name = "Borde"
+		frame.BorderSizePixel = 0
+		frame.BackgroundColor3 = Color3.fromRGB(90, 142, 233)
+		frame.Position = edge[1]
+		frame.Size = edge[2]
+		frame.Parent = equipped
+	end
 
 	local function refresh()
 		slot.Visible = player:GetAttribute("HasLamp") == true
-		stroke.Enabled = player:GetAttribute("LampOn") == true
+		equipped.Visible = player:GetAttribute("LampOn") == true
 	end
 	refresh()
 	player:GetAttributeChangedSignal("HasLamp"):Connect(refresh)
