@@ -339,7 +339,8 @@ local function createLayer(slot: number, ownerUserId: number, pit: number, layer
 			block.Size = Vector3.one * Pit.BlockSize
 			block.Position = PitLayout.blockPosition(slot, layer, x, z)
 			block.Color = ore.color
-			block.Material = ore.material or Enum.Material.Rock
+			-- El modelo trae sus colores en la textura: un material como Glass lo volvería vidrio entero.
+			block.Material = if block:IsA("MeshPart") then Enum.Material.Rock else ore.material or Enum.Material.Rock
 			block:SetAttribute("Ore", ore.id)
 			block:SetAttribute("HP", remembered or ore.hp)
 			block:SetAttribute("X", x)

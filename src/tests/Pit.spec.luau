@@ -63,6 +63,40 @@ local function withWallModels(panel, alt, fn)
 	end
 end
 
+-- Pone `part` como ServerStorage.Modelos.<name> mientras corre fn(WALL_SLOT) y lo deja todo como estaba.
+local function withOreModel(name: string, part: BasePart?, fn: (number) -> ())
+	local folder = ServerStorage:FindFirstChild("Modelos")
+	local created = folder == nil
+	if created then
+		folder = Instance.new("Folder")
+		folder.Name = "Modelos"
+		folder.Parent = ServerStorage
+	end
+	local previous = folder:FindFirstChild(name)
+	if previous then
+		previous.Parent = nil
+	end
+	if part then
+		part.Name = name
+		part.Parent = folder
+	end
+	PitService.clear(WALL_SLOT)
+	local ok, err = pcall(fn, WALL_SLOT)
+	PitService.clear(WALL_SLOT)
+	if part then
+		part:Destroy()
+	end
+	if previous then
+		previous.Parent = folder
+	end
+	if created then
+		folder:Destroy()
+	end
+	if not ok then
+		error(err, 0)
+	end
+end
+
 -- Pone (o quita, con nil) ServerStorage.Modelos.Plataforma mientras corre fn, y lo deja como estaba.
 -- La estructura del espacio se arma una sola vez, así que se borra antes y después.
 local function withPlatformTemplate(template, fn)
@@ -431,6 +465,30 @@ return {
 		t.eq(found, nil, "hay paneles sin modelo")
 		local inner = Config.Pit.Width * Config.Pit.BlockSize
 		t.near(front, PitLayout.slotOrigin(WALL_SLOT).Z - inner / 2, 0.01, "cara interior de la pared norte")
+	end,
+	["los minerales del Pozo 2 usan sus modelos de Blender"] = function(t)
+		t.eq(Config.Pits[2].ores[1].model, "Block_Quartz")
+		t.eq(Config.Pits[2].ores[2].model, "Block_Amethyst")
+		t.eq(Config.Pits[2].ores[3].model, "Block_Emerald")
+	end,
+	["un bloque con modelo es de roca aunque el mineral pida otro material"] = function(t)
+		local isMesh, material
+		withOreModel("Block_Quartz", Instance.new("MeshPart"), function(slot)
+			PitService.build(slot, OWNER_ID, 2, 1, 1)
+			local block = workspace.Pits["Slot_" .. slot].Blocks:FindFirstChild("Cuarzo", true) :: BasePart
+			isMesh, material = block:IsA("MeshPart"), block.Material
+		end)
+		t.eq(isMesh, true)
+		t.eq(material, Enum.Material.Rock)
+	end,
+	["sin modelo, el bloque usa el material del mineral"] = function(t)
+		local material
+		withOreModel("Block_Quartz", nil, function(slot)
+			PitService.build(slot, OWNER_ID, 2, 1, 1)
+			local block = workspace.Pits["Slot_" .. slot].Blocks:FindFirstChild("Cuarzo", true) :: BasePart
+			material = block.Material
+		end)
+		t.eq(material, Enum.Material.Glass)
 	end,
 	["si hay modelo de panel, recubre las cuatro paredes"] = function(t)
 		local panel = Instance.new("MeshPart")

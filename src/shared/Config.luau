@@ -9,7 +9,7 @@ export type Ore = {
 	firstLayer: number,
 	lastLayer: number,
 	color: Color3,
-	material: Enum.Material?, -- si falta, Rock
+	material: Enum.Material?, -- si falta, Rock; solo para la pieza simple (con modelo de Blender el bloque es Rock)
 	model: string?, -- nombre del modelo en ServerStorage.Modelos; si falta o no existe, pieza simple
 }
 
@@ -56,9 +56,9 @@ Config.Pits = {
 		id = 2,
 		name = "Caverna Cristalina",
 		ores = {
-			{ id = "Cuarzo", name = "Cuarzo", hp = 800, reward = 270, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(240, 215, 225), material = Enum.Material.Glass },
-			{ id = "Amatista", name = "Amatista", hp = 2000, reward = 800, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(150, 80, 200), material = Enum.Material.Glass },
-			{ id = "Esmeralda", name = "Esmeralda", hp = 5000, reward = 2500, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(40, 190, 110), material = Enum.Material.Glass },
+			{ id = "Cuarzo", name = "Cuarzo", hp = 800, reward = 270, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(240, 215, 225), material = Enum.Material.Glass, model = "Block_Quartz" },
+			{ id = "Amatista", name = "Amatista", hp = 2000, reward = 800, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(150, 80, 200), material = Enum.Material.Glass, model = "Block_Amethyst" },
+			{ id = "Esmeralda", name = "Esmeralda", hp = 5000, reward = 2500, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(40, 190, 110), material = Enum.Material.Glass, model = "Block_Emerald" },
 		},
 		minTier = 2,
 		portalPrice = 2500,
