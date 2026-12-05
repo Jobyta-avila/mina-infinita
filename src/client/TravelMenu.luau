@@ -173,6 +173,7 @@ function TravelMenu.start(openButton: ImageButton)
 			if state == "Unlocked" then
 				UiStyle.setKind(row.button, if waiting then "Disabled" else "RowUnlocked")
 				setLock(row, false)
+				row.dest.Position = UDim2.fromScale(0.97, 0.5)
 				if pit == nil then
 					row.dest.Text = ""
 				else
@@ -182,7 +183,11 @@ function TravelMenu.start(openButton: ImageButton)
 			elseif state == "Locked" then
 				UiStyle.setKind(row.button, "RowLocked")
 				setLock(row, true)
-				row.dest.Text = ""
+				-- Si el portal pide prestigios que todavía no tiene, la fila lo dice (el candado queda a la derecha).
+				local need = if pit then Config.Pits[pit].minPrestiges else nil
+				local have = player:GetAttribute("Prestiges") or 0
+				row.dest.Text = if need and have < need then string.format("Pide %d prestigios", need) else ""
+				row.dest.Position = UDim2.fromScale(0.85, 0.5)
 			else
 				UiStyle.setKind(row.button, "RowSoon")
 				setLock(row, true)
