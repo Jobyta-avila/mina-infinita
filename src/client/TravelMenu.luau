@@ -79,6 +79,23 @@ function TravelMenu.start(openButton: ImageButton)
 	close.Size = UDim2.fromScale(0.26, 1)
 	close.Parent = header
 
+	-- Las filas van en una lista con scroll: caben todos los pozos; la cabecera queda fija.
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "Lista"
+	scroll.LayoutOrder = 1
+	scroll.Size = UDim2.fromScale(1, 0.84)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.CanvasSize = UDim2.new()
+	scroll.ScrollBarThickness = 6
+	scroll.Parent = panel
+	local rowList = Instance.new("UIListLayout")
+	rowList.SortOrder = Enum.SortOrder.LayoutOrder
+	rowList.Padding = UDim.new(0, 6)
+	rowList.Parent = scroll
+
 	local lastTravel = -math.huge
 
 	local function remaining(): number
@@ -90,8 +107,8 @@ function TravelMenu.start(openButton: ImageButton)
 		local button = UiStyle.button("RowUnlocked", "")
 		button.Name = name
 		button.LayoutOrder = order
-		button.Size = UDim2.fromScale(1, 0.15)
-		button.Parent = panel
+		button.Size = UDim2.new(1, -10, 0, 52) -- alto fijo: la escala no sirve con el lienzo automático
+		button.Parent = scroll
 		local text = button:FindFirstChild("Texto") :: TextLabel
 		text.Size = UDim2.fromScale(0.64, 1)
 		text.TextXAlignment = Enum.TextXAlignment.Left
