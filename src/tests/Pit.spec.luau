@@ -396,6 +396,34 @@ return {
 			t.near(y, PitLayout.roomFloorY(SLOT) + Config.Room.LanternHeight, 1)
 		end
 	end,
+	["la luz de los faroles es tenue y casi blanca (no tiñe la sala)"] = function(t)
+		PitService.clear(SLOT)
+		PitService.build(SLOT, 1, 1, 1, 1)
+		local faroles = workspace.Pits["Slot_" .. SLOT].Structure:FindFirstChild("Faroles")
+		local lights = {}
+		if faroles then
+			for _, lamp in faroles:GetChildren() do
+				local light = lamp:FindFirstChildOfClass("PointLight")
+				if light then table.insert(lights, light) end
+			end
+		end
+		local brightness = {}
+		local colors = {}
+		for _, light in lights do
+			table.insert(brightness, light.Brightness)
+			table.insert(colors, light.Color)
+		end
+		PitService.clear(SLOT)
+		t.eq(#lights, 4)
+		t.truthy(Config.Room.LanternBrightness <= 0.8, "brillo de los faroles muy alto")
+		t.truthy(Config.Room.LanternColor ~= nil, "falta Config.Room.LanternColor")
+		local _, saturation = Config.Room.LanternColor:ToHSV()
+		t.truthy(saturation <= 0.3, "la luz de los faroles es muy amarilla")
+		for i = 1, #lights do
+			t.near(brightness[i], Config.Room.LanternBrightness, 1e-6)
+			t.eq(colors[i], Config.Room.LanternColor)
+		end
+	end,
 	["si hay modelo de farol, se usa"] = function(t)
 		local LANTERN_SLOT = 13
 		local function reset()

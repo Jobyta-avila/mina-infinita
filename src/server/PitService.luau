@@ -167,7 +167,7 @@ local function buildLanterns(slot: number, structure: Instance)
 		lamp:SetAttribute("Unbreakable", true)
 		lamp.CFrame = CFrame.lookAt(spot, center)
 		local light = Instance.new("PointLight")
-		light.Color = Color3.fromRGB(255, 190, 110)
+		light.Color = Config.Room.LanternColor
 		light.Range = Config.Room.LanternRange
 		light.Brightness = Config.Room.LanternBrightness
 		light.Parent = lamp
