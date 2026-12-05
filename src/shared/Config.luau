@@ -77,7 +77,7 @@ Config.Pits = {
 			{ id = "Platino", name = "Platino", hp = 100000, reward = 80000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(225, 230, 240), material = Enum.Material.Metal, model = "Block_Platinum" },
 		},
 		minTier = 3,
-		portalPrice = 150000, -- provisional: lo fija tools/pacing-sim-pozo3.luau
+		portalPrice = 10000000, -- tools/pacing-sim-pozo3.luau: al fondo del Pozo 2 un viaje ya vale millones
 		portalColor = Color3.fromRGB(255, 190, 60),
 		wallColor = Color3.fromRGB(90, 70, 40),
 		wallMaterial = Enum.Material.Slate,
@@ -99,7 +99,7 @@ Config.Pits = {
 Config.Tiers = {
 	{ name = "Pico básico", price = 0, powerMult = 1 },
 	{ name = "Pico de hierro", price = 3500, powerMult = 2 },
-	{ name = "Pico de acero", price = 0, powerMult = 3 }, -- provisional: lo fija tools/pacing-sim-pozo3.luau
+	{ name = "Pico de acero", price = 0, powerMult = 7 }, -- tools/pacing-sim-pozo3.luau
 } :: { { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 
