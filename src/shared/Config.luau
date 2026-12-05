@@ -116,7 +116,7 @@ Config.Pits = {
 			{ id = "Criocristal", name = "Criocristal", hp = 40000000, reward = 100000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(0, 245, 212), material = Enum.Material.Neon, model = "Block_Cryocrystal" },
 		},
 		minTier = 5,
-		portalPrice = 1e11, -- provisional hasta tools/pacing-sim-pozo5.luau
+		portalPrice = 75000000000, -- tools/pacing-sim-pozo5.luau
 		-- Igual que el Pozo 4: desde el tercer prestigio las rondas son iguales, así que el freno es un requisito.
 		minPrestiges = 8,
 		portalColor = Color3.fromRGB(90, 200, 255),
@@ -143,7 +143,7 @@ Config.Tiers = {
 	{ name = "Pico de hierro", price = 3500, powerMult = 2 },
 	{ name = "Pico de acero", price = 0, powerMult = 7 }, -- tools/pacing-sim-pozo3.luau
 	{ name = "Pico de diamante", price = 0, powerMult = 25 }, -- tools/pacing-sim-pozo4.luau
-	{ name = "Pico criogénico", price = 0, powerMult = 80 }, -- provisional hasta tools/pacing-sim-pozo5.luau
+	{ name = "Pico criogénico", price = 0, powerMult = 400 }, -- tools/pacing-sim-pozo5.luau
 } ::{ { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 
