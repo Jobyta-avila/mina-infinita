@@ -38,7 +38,11 @@ local function oreBlock(ore: Config.Ore): BasePart
 	local model = ore.model and folder and folder:FindFirstChild(ore.model)
 	if model and model:IsA("BasePart") then
 		local block = model:Clone()
-		block:ClearAllChildren()
+		for _, child in block:GetChildren() do
+			if not child:IsA("SurfaceAppearance") then -- la textura y la máscara de brillo se quedan
+				child:Destroy()
+			end
+		end
 		block.CanCollide = true
 		return block
 	end

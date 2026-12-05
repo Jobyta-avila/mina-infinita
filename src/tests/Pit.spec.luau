@@ -481,6 +481,21 @@ return {
 		t.eq(isMesh, true)
 		t.eq(material, Enum.Material.Rock)
 	end,
+	["un bloque con SurfaceAppearance en la plantilla la conserva"] = function(t)
+		local look, color
+		local mesh = Instance.new("MeshPart")
+		local sa = Instance.new("SurfaceAppearance")
+		sa.Color = Color3.new(1, 0.5, 0.5)
+		sa.Parent = mesh
+		withOreModel("Block_Stone", mesh, function(slot)
+			PitService.build(slot, OWNER_ID, 1, 1, 1)
+			local block = workspace.Pits["Slot_" .. slot].Blocks:FindFirstChild("Roca", true) :: BasePart
+			look = block:FindFirstChildOfClass("SurfaceAppearance")
+			color = look and look.Color
+		end)
+		t.truthy(look ~= nil, "el bloque perdió la SurfaceAppearance")
+		t.eq(color, Color3.new(1, 0.5, 0.5))
+	end,
 	["sin modelo, el bloque usa el material del mineral"] = function(t)
 		local material
 		withOreModel("Block_Quartz", nil, function(slot)
