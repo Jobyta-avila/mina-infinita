@@ -28,6 +28,7 @@ local PortalService = require(script.Parent.PortalService)
 local ChestService = require(script.Parent.ChestService)
 local PrestigeService = require(script.Parent.PrestigeService)
 local SaveService = require(script.Parent.SaveService)
+local AdminService = require(script.Parent.AdminService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 
@@ -278,6 +279,78 @@ local function trackedSave(state: PlayerState.State): boolean
 	-- el contador siempre baja y BindToClose no se queda esperando hasta el límite.
 	savesInFlight -= 1
 	return ok and saved == true
+end
+
+-- Menú de admin (modo prueba): el remote solo existe en Studio, así que no hay nada que usar en el juego publicado.
+if RunService:IsStudio() then
+	local function refreshKit(player: Player, state: PlayerState.State)
+		Kit.swap(player, state.tier)
+		local character = player.Character
+		if character then
+			if state.hasLamp and state.lampOn then
+				Kit.attachLamp(character)
+			else
+				Kit.removeLamp(character)
+			end
+		end
+	end
+
+	Remotes.get("Admin").OnServerEvent:Connect(function(player: Player, action: any, arg: any)
+		local state = PlayerState.get(player)
+		if not state then
+			return
+		end
+		if action == "Toggle" then
+			local turningOn = not state.testMode
+			-- Lo real sin guardar se guarda antes: si se cierra Play con el modo prendido, no se pierde.
+			if turningOn and store and state.permDirty and not state.travelling then
+				trackedSave(state)
+			end
+			local ok, reason
+			if turningOn then
+				ok, reason = AdminService.enable(state)
+			else
+				ok, reason = AdminService.disable(state)
+			end
+			if not ok then
+				Notify:FireClient(player, reason)
+				return
+			end
+			-- Al spawn y sin pozo armado: el próximo se arma con las profundidades nuevas.
+			TravelService.toSpawn(player, state)
+			if state.slot then
+				PitService.clear(state.slot)
+			end
+			refreshKit(player, state)
+			PlayerState.publish(player, state)
+			Notify:FireClient(player, if turningOn then "TestModeOn" else "TestModeOff")
+		elseif action == "Money" then
+			local ok, reason = AdminService.addMoney(state)
+			if ok then
+				PlayerState.publish(player, state)
+			else
+				Notify:FireClient(player, reason)
+			end
+		elseif action == "Bottom" then
+			if not state.testMode then
+				Notify:FireClient(player, "NotOn")
+				return
+			end
+			if not table.find(AdminService.playablePits(), arg) then
+				return
+			end
+			local now = os.clock()
+			if not TravelService.canTravel(state, now) then
+				Notify:FireClient(player, "Cooldown")
+				return
+			end
+			state.lastTravel = now
+			local result = TravelService.toRoom(player, state, arg :: number)
+			if result == "NoSlot" or result == "Busy" then
+				Notify:FireClient(player, result)
+			end
+		end
+	end)
 end
 
 local function onCharacterAdded(player: Player, character: Model)
