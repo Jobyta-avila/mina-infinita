@@ -303,8 +303,12 @@ if RunService:IsStudio() then
 		if action == "Toggle" then
 			local turningOn = not state.testMode
 			-- Lo real sin guardar se guarda antes: si se cierra Play con el modo prendido, no se pierde.
-			if turningOn and store and state.permDirty and not state.travelling then
-				trackedSave(state)
+			-- Si ese guardado falla, no se prende: los cambios reales quedarían solo en la copia.
+			if turningOn and store and state.saveEnabled and state.permDirty and not state.travelling then
+				if not trackedSave(state) then
+					Notify:FireClient(player, "SaveFirstFailed")
+					return
+				end
 			end
 			local ok, reason
 			if turningOn then

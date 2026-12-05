@@ -6,9 +6,16 @@ local PitMemory = require(Server.PitMemory)
 local PrestigeService = require(Server.PrestigeService)
 local Config = require(ReplicatedStorage.Shared.Config)
 
+-- Un jugador cuyo perfil ya terminó de cargar.
+local function loaded(): PlayerState.State
+	local s = PlayerState.new(1)
+	s.saveEnabled = true
+	return s
+end
+
 -- Un jugador a media ronda, con algo de todo.
 local function midRound(): PlayerState.State
-	local s = PlayerState.new(1)
+	local s = loaded()
 	s.money = 777
 	s.levels.Power = 3
 	s.deepest[1] = 12
@@ -26,7 +33,7 @@ end
 
 return {
 	["prender desbloquea pozos, tier y fondos"] = function(t)
-		local s = PlayerState.new(1)
+		local s = loaded()
 		t.eq(AdminService.enable(s), true)
 		t.eq(s.unlockedPit, 2)
 		t.eq(s.tier, #Config.Tiers)
@@ -35,15 +42,28 @@ return {
 		t.eq(s.deepest[3], nil)
 		t.eq(s.testMode, true)
 	end,
-	["prender dos veces se rechaza"] = function(t)
+	["prender mientras el perfil carga se rechaza"] = function(t)
+		local s = PlayerState.new(1) -- ni cargado ni con la carga fallida
+		local ok, reason = AdminService.enable(s)
+		t.eq(ok, false)
+		t.eq(reason, "Loading")
+		t.eq(s.testMode, false)
+		t.eq(s.testSnapshot, nil)
+	end,
+	["con la carga fallida se puede prender"] = function(t)
 		local s = PlayerState.new(1)
+		s.loadFailed = true
+		t.eq(AdminService.enable(s), true)
+	end,
+	["prender dos veces se rechaza"] = function(t)
+		local s = loaded()
 		AdminService.enable(s)
 		local ok, reason = AdminService.enable(s)
 		t.eq(ok, false)
 		t.eq(reason, "AlreadyOn")
 	end,
 	["prender durante un viaje se rechaza"] = function(t)
-		local s = PlayerState.new(1)
+		local s = loaded()
 		s.travelling = true
 		local ok, reason = AdminService.enable(s)
 		t.eq(ok, false)
@@ -103,21 +123,21 @@ return {
 		t.eq(s.testSnapshot.perks.Fuerza, 2)
 	end,
 	["dinero sin modo prueba se rechaza"] = function(t)
-		local s = PlayerState.new(1)
+		local s = loaded()
 		local ok, reason = AdminService.addMoney(s)
 		t.eq(ok, false)
 		t.eq(reason, "NotOn")
 		t.eq(s.money, 0)
 	end,
 	["dinero suma MoneyStep a dinero y ronda"] = function(t)
-		local s = PlayerState.new(1)
+		local s = loaded()
 		AdminService.enable(s)
 		t.eq(AdminService.addMoney(s), true)
 		t.eq(s.money, Config.Admin.MoneyStep)
 		t.eq(s.roundEarned, Config.Admin.MoneyStep)
 	end,
 	["apagar sin prender se rechaza"] = function(t)
-		local s = PlayerState.new(1)
+		local s = loaded()
 		local ok, reason = AdminService.disable(s)
 		t.eq(ok, false)
 		t.eq(reason, "NotOn")

@@ -39,10 +39,14 @@ function AdminService.playablePits(): { number }
 	return pits
 end
 
--- Prende el modo prueba. Devuelve (false, "AlreadyOn" | "Busy") si no se puede.
+-- Prende el modo prueba. Devuelve (false, "AlreadyOn" | "Loading" | "Busy") si no se puede.
 function AdminService.enable(state: PlayerState.State): (boolean, string?)
 	if state.testMode then
 		return false, "AlreadyOn"
+	end
+	-- Mientras carga el perfil, la copia tendría los Cristales en cero y al apagar pisaría los reales.
+	if not (state.saveEnabled or state.loadFailed) then
+		return false, "Loading"
 	end
 	if state.travelling then
 		return false, "Busy"

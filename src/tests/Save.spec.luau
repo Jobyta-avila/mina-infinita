@@ -39,6 +39,33 @@ return {
 		t.eq(store.updates, 0)
 		t.eq(s.permDirty, true)
 	end,
+	["si el modo prueba se prende durante el guardado, no se escribe"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		s.crystals = 50
+		s.permDirty = true
+		local update = store.UpdateAsync
+		function store:UpdateAsync(key: string, fn: (any) -> any)
+			s.testMode = true -- el jugador prende mientras el UpdateAsync espera
+			return update(self, key, fn)
+		end
+		SaveService.save(store, s, noWait)
+		t.eq(store.data.u_1, nil)
+	end,
+	["un reintento no escribe si se prendió el modo prueba en la espera"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		store.failsLeft = 1
+		s.crystals = 50
+		s.permDirty = true
+		SaveService.save(store, s, function()
+			s.testMode = true
+		end)
+		t.eq(store.updates, 1)
+		t.eq(store.data.u_1, nil)
+	end,
 	["cargar sin datos deja todo en cero y activa el guardado"] = function(t)
 		local s = PlayerState.new(1)
 		t.eq(SaveService.loadInto(fakeStore(0), s, noWait), true)

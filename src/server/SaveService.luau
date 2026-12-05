@@ -112,9 +112,16 @@ function SaveService.save(store: Store, state: PlayerState.State, wait: ((second
 	repeat
 		state.saveAgain = false
 		ok = attempt(function()
+			-- El modo prueba pudo prenderse mientras este guardado esperaba: entonces ya no se escribe nada.
+			if state.testMode then
+				return
+			end
 			-- Se limpia antes de cada intento: un cambio que llegue mientras el guardado espera vuelve a marcarla.
 			state.permDirty = false
-			store:UpdateAsync(key, function()
+			store:UpdateAsync(key, function(): any
+				if state.testMode then
+					return nil -- nil cancela la escritura
+				end
 				-- La foto se toma al escribir, en cada intento: un reintento tardío nunca escribe datos viejos.
 				return SaveService.snapshot(state)
 			end)
@@ -122,7 +129,7 @@ function SaveService.save(store: Store, state: PlayerState.State, wait: ((second
 		if not ok then
 			state.permDirty = true
 		end
-	until not (state.saveAgain and state.permDirty)
+	until state.testMode or not (state.saveAgain and state.permDirty)
 	state.saveAgain = false
 	state.saving = false
 	return ok
