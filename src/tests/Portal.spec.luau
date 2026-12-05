@@ -331,7 +331,7 @@ return {
 		s.unlockedPit = 5
 		s.prestiges = 11
 		local text = PortalService.promptText(s, 6)
-		t.eq(text, "Abrir portal ($5T)")
+		t.eq(text, "Abrir portal ($400B)")
 		t.eq(string.find(text, "e+", 1, true), nil)
 	end,
 	["al fondo del Pozo 6 no aparece portal"] = function(t)

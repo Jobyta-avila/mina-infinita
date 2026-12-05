@@ -135,7 +135,7 @@ Config.Pits = {
 			{ id = "Reliquia", name = "Reliquia Antigua", hp = 800000000, reward = 3500000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(212, 175, 55), material = Enum.Material.Metal, model = "Block_AncientRelic" },
 		},
 		minTier = 6,
-		portalPrice = 5000000000000, -- provisional hasta tools/pacing-sim-pozo6.luau
+		portalPrice = 400000000000, -- tools/pacing-sim-pozo6.luau
 		minPrestiges = 11,
 		portalColor = Color3.fromRGB(76, 175, 80),
 		wallColor = Color3.fromRGB(74, 86, 70),
@@ -161,7 +161,7 @@ Config.Tiers = {
 	{ name = "Pico de acero", price = 0, powerMult = 7 }, -- tools/pacing-sim-pozo3.luau
 	{ name = "Pico de diamante", price = 0, powerMult = 25 }, -- tools/pacing-sim-pozo4.luau
 	{ name = "Pico criogénico", price = 0, powerMult = 400 }, -- tools/pacing-sim-pozo5.luau
-	{ name = "Pico ancestral", price = 0, powerMult = 2000 }, -- provisional hasta tools/pacing-sim-pozo6.luau
+	{ name = "Pico ancestral", price = 0, powerMult = 8000 }, -- tools/pacing-sim-pozo6.luau
 } ::{ { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 
