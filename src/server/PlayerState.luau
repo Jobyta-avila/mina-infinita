@@ -35,6 +35,8 @@ export type State = {
 	loadFailed: boolean,
 	saving: boolean, -- hay un guardado en curso (no se lanzan dos a la vez)
 	saveAgain: boolean, -- llegó otro pedido de guardado mientras corría uno
+	testMode: boolean, -- modo prueba del menú de admin (solo Studio): no se guarda nada
+	testSnapshot: any?, -- copia del estado tomada al prender el modo prueba
 }
 
 local PlayerState = {}
@@ -76,6 +78,8 @@ function PlayerState.new(userId: number): State
 		loadFailed = false,
 		saving = false,
 		saveAgain = false,
+		testMode = false,
+		testSnapshot = nil,
 	}
 end
 
@@ -143,6 +147,7 @@ function PlayerState.publish(player: Player, state: State)
 		player:SetAttribute("Perk_" .. id, state.perks[id] or 0)
 	end
 	player:SetAttribute("SaveDisabled", state.loadFailed)
+	player:SetAttribute("TestMode", state.testMode)
 end
 
 return PlayerState

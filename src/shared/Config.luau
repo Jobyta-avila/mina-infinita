@@ -146,6 +146,11 @@ Config.Prestige = {
 	} :: { [string]: PerkDef },
 }
 
+-- Modo prueba del menú de admin (solo en Studio).
+Config.Admin = {
+	MoneyStep = 100000, -- lo que suma el botón "Dinero +"
+}
+
 Config.Save = {
 	StoreName = "Permanente_v1",
 	Version = 1,

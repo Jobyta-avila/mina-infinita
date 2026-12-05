@@ -1,0 +1,125 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Server = game:GetService("ServerScriptService").Server
+local AdminService = require(Server.AdminService)
+local PlayerState = require(Server.PlayerState)
+local PitMemory = require(Server.PitMemory)
+local PrestigeService = require(Server.PrestigeService)
+local Config = require(ReplicatedStorage.Shared.Config)
+
+-- Un jugador a media ronda, con algo de todo.
+local function midRound(): PlayerState.State
+	local s = PlayerState.new(1)
+	s.money = 777
+	s.levels.Power = 3
+	s.deepest[1] = 12
+	s.chestsClaimed[1] = true
+	s.hasLamp = true
+	s.lampOn = false
+	s.crystals = 5
+	s.perks.Fuerza = 2
+	s.prestiges = 1
+	s.roundEarned = 900
+	s.permDirty = true
+	PitMemory.record(PitMemory.forPit(s.memory, 1), 3, 2, 4, 0)
+	return s
+end
+
+return {
+	["prender desbloquea pozos, tier y fondos"] = function(t)
+		local s = PlayerState.new(1)
+		t.eq(AdminService.enable(s), true)
+		t.eq(s.unlockedPit, 2)
+		t.eq(s.tier, #Config.Tiers)
+		t.eq(s.deepest[1], Config.Pit.Layers)
+		t.eq(s.deepest[2], Config.Pit.Layers)
+		t.eq(s.deepest[3], nil)
+		t.eq(s.testMode, true)
+	end,
+	["prender dos veces se rechaza"] = function(t)
+		local s = PlayerState.new(1)
+		AdminService.enable(s)
+		local ok, reason = AdminService.enable(s)
+		t.eq(ok, false)
+		t.eq(reason, "AlreadyOn")
+	end,
+	["prender durante un viaje se rechaza"] = function(t)
+		local s = PlayerState.new(1)
+		s.travelling = true
+		local ok, reason = AdminService.enable(s)
+		t.eq(ok, false)
+		t.eq(reason, "Busy")
+		t.eq(s.testMode, false)
+		t.eq(s.unlockedPit, 1)
+	end,
+	["apagar restaura el estado de antes"] = function(t)
+		local s = midRound()
+		AdminService.enable(s)
+		s.money = 1
+		s.levels.Power = 50
+		s.deepest[1] = 30
+		s.chestsClaimed[2] = true
+		PitMemory.record(PitMemory.forPit(s.memory, 1), 5, 1, 1, 0)
+		PitMemory.record(PitMemory.forPit(s.memory, 1), 3, 2, 4, 99)
+		t.eq(AdminService.disable(s), true)
+		t.eq(s.money, 777)
+		t.eq(s.levels.Power, 3)
+		t.eq(s.unlockedPit, 1)
+		t.eq(s.tier, 1)
+		t.eq(s.deepest[1], 12)
+		t.eq(s.deepest[2], nil)
+		t.eq(s.chestsClaimed[1], true)
+		t.eq(s.chestsClaimed[2], nil)
+		t.eq(s.hasLamp, true)
+		t.eq(s.lampOn, false)
+		t.eq(s.crystals, 5)
+		t.eq(s.perks.Fuerza, 2)
+		t.eq(s.prestiges, 1)
+		t.eq(s.roundEarned, 900)
+		t.eq(s.permDirty, true)
+		t.eq(PitMemory.hpAt(PitMemory.forPit(s.memory, 1), 3, 2, 4), 0)
+		t.eq(PitMemory.hpAt(PitMemory.forPit(s.memory, 1), 5, 1, 1), nil)
+		t.eq(s.testMode, false)
+		t.eq(s.testSnapshot, nil)
+	end,
+	["prestigiar en modo prueba y apagar devuelve Cristales y prestigios"] = function(t)
+		local s = midRound()
+		AdminService.enable(s)
+		AdminService.addMoney(s)
+		local gained = PrestigeService.prestige(s)
+		t.truthy(gained ~= nil, "prestigió")
+		PrestigeService.buyPerk(s, "Capital")
+		AdminService.disable(s)
+		t.eq(s.crystals, 5)
+		t.eq(s.perks.Capital, 0)
+		t.eq(s.prestiges, 1)
+		t.eq(s.permDirty, true)
+	end,
+	["la copia no cambia al jugar en modo prueba"] = function(t)
+		local s = midRound()
+		AdminService.enable(s)
+		s.levels.Power = 99
+		s.perks.Fuerza = 9
+		t.eq(s.testSnapshot.levels.Power, 3)
+		t.eq(s.testSnapshot.perks.Fuerza, 2)
+	end,
+	["dinero sin modo prueba se rechaza"] = function(t)
+		local s = PlayerState.new(1)
+		local ok, reason = AdminService.addMoney(s)
+		t.eq(ok, false)
+		t.eq(reason, "NotOn")
+		t.eq(s.money, 0)
+	end,
+	["dinero suma MoneyStep a dinero y ronda"] = function(t)
+		local s = PlayerState.new(1)
+		AdminService.enable(s)
+		t.eq(AdminService.addMoney(s), true)
+		t.eq(s.money, Config.Admin.MoneyStep)
+		t.eq(s.roundEarned, Config.Admin.MoneyStep)
+	end,
+	["apagar sin prender se rechaza"] = function(t)
+		local s = PlayerState.new(1)
+		local ok, reason = AdminService.disable(s)
+		t.eq(ok, false)
+		t.eq(reason, "NotOn")
+	end,
+}
