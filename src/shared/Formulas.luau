@@ -93,14 +93,40 @@ function Formulas.tierPowerMult(tier: number): number
 	return if def then def.powerMult else 1
 end
 
--- Dinero con separador de miles: 2500 -> "$2,500".
-function Formulas.formatMoney(amount: number): string
-	local digits = tostring(math.floor(amount))
+-- Entero con separador de miles: 2500 -> "2,500". %d nunca escribe notación "e".
+local function commas(n: number): string
+	local digits = string.format("%d", math.floor(n))
 	local formatted = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse()
 	if formatted:sub(1, 1) == "," then
 		formatted = formatted:sub(2)
 	end
-	return "$" .. formatted
+	return formatted
+end
+
+-- De mayor a menor; por debajo del último, el dinero va con comas.
+local MONEY_SUFFIXES = {
+	{ unit = 1e18, suffix = "Qi" },
+	{ unit = 1e15, suffix = "Qa" },
+	{ unit = 1e12, suffix = "T" },
+	{ unit = 1e9, suffix = "B" },
+	{ unit = 1e6, suffix = "M" },
+}
+
+-- Dinero para la interfaz: "$2,500" por debajo de un millón; desde ahí "$1.25M", "$10M", "$3.5B"…
+-- Los decimales se cortan (nunca se redondea hacia arriba): la pantalla no muestra más de lo que hay.
+function Formulas.formatMoney(amount: number): string
+	for _, s in MONEY_SUFFIXES do
+		if amount >= s.unit then
+			local hundredths = math.floor(amount / (s.unit / 100)) -- con enteros: 1,150,000 da 115, no 114
+			local text = commas(hundredths // 100)
+			local rest = hundredths % 100
+			if rest > 0 then
+				text ..= (string.format(".%02d", rest):gsub("0$", ""))
+			end
+			return "$" .. text .. s.suffix
+		end
+	end
+	return "$" .. commas(amount)
 end
 
 -- Tiempo mínimo que el servidor exige entre dos golpes, con margen para el lag.

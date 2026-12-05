@@ -49,7 +49,15 @@ return {
 	end,
 	["dinero con separador de miles"] = function(t)
 		t.eq(F.formatMoney(0), "$0"); t.eq(F.formatMoney(999), "$999")
-		t.eq(F.formatMoney(2500), "$2,500"); t.eq(F.formatMoney(1234567), "$1,234,567")
+		t.eq(F.formatMoney(2500), "$2,500"); t.eq(F.formatMoney(999999), "$999,999")
+		t.eq(F.formatMoney(2500.9), "$2,500")
+	end,
+	["dinero abreviado desde un millón"] = function(t)
+		t.eq(F.formatMoney(1000000), "$1M"); t.eq(F.formatMoney(1234567), "$1.23M")
+		t.eq(F.formatMoney(1999999), "$1.99M"); t.eq(F.formatMoney(1150000), "$1.15M")
+		t.eq(F.formatMoney(10000000), "$10M"); t.eq(F.formatMoney(3500000000), "$3.5B")
+		t.eq(F.formatMoney(1250000000000), "$1.25T"); t.eq(F.formatMoney(5e15), "$5Qa")
+		t.eq(F.formatMoney(2e18), "$2Qi"); t.eq(F.formatMoney(1e21), "$1,000Qi")
 	end,
 	["valor de venta redondeado hacia abajo"] = function(t)
 		t.eq(F.sellValue({ Roca = 3, Cobre = 1 }, 1), 18)
