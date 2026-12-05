@@ -162,6 +162,20 @@ return {
 		TravelService.finish(s)
 		t.eq(TravelService.tryBegin(s), true)
 	end,
+	["toRoom deja al jugador en la sala del pozo"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7010)
+		s.unlockedPit = 2
+		s.deepest[2] = 30
+		local result = TravelService.toRoom(player, s, 2)
+		local slot = s.slot :: number
+		local position = model:GetPivot().Position
+		local expected = PitLayout.roomStandPosition(slot)
+		cleanup(s, model)
+		t.eq(result, "Ok")
+		t.eq(s.pit, 2)
+		t.near((position - expected).Magnitude, 0, 0.01)
+	end,
 	["ir al spawn no borra el pozo"] = function(t)
 		local player, model = fakePlayer()
 		local s = PlayerState.new(7001)

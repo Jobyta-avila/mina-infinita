@@ -22,6 +22,13 @@ return {
 	["la sala deja 16 studs bajo la capa 30"] = function(t)
 		t.eq(L.roomFloorY(1), L.slotOrigin(1).Y - 30 * 4 - 16)
 	end,
+	["la posición en la sala está 3 studs sobre su suelo, en el centro"] = function(t)
+		local p = L.roomStandPosition(1)
+		local center = L.standPosition(1, 1)
+		t.eq(p.X, center.X)
+		t.eq(p.Z, center.Z)
+		t.eq(p.Y, L.roomFloorY(1) + 3)
+	end,
 	["portal y cofre en paredes opuestas de la sala"] = function(t)
 		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 		local origin = L.slotOrigin(1)

@@ -150,6 +150,15 @@ function TravelService.toPit(player: Player, state: PlayerState.State, pit: numb
 	end)
 end
 
+-- Deja al jugador de pie en la sala del fondo del pozo (lo usa el modo prueba del menú de admin).
+function TravelService.toRoom(player: Player, state: PlayerState.State, pit: number): TravelResult
+	return travel(player, state, function()
+		TravelService.ensurePit(state, pit)
+		state.pit = pit
+		return PitLayout.roomStandPosition(state.slot :: number)
+	end)
+end
+
 -- Para el prestigio (Fase 2B): olvida los pozos y borra el armado, para que el próximo se arme nuevo desde la capa 1.
 function TravelService.resetPits(state: PlayerState.State)
 	PitMemory.reset(state.memory)

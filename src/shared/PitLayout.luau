@@ -47,6 +47,12 @@ function PitLayout.roomFloorY(slot: number): number
 	return PitLayout.slotOrigin(slot).Y - (Pit.Layers + Pit.RoomLayers) * Pit.BlockSize
 end
 
+-- Punto 3 studs encima del suelo de la sala del fondo, en el centro del pozo.
+function PitLayout.roomStandPosition(slot: number): Vector3
+	local center = PitLayout.standPosition(slot, 1)
+	return Vector3.new(center.X, PitLayout.roomFloorY(slot) + 3, center.Z)
+end
+
 -- Centro del portal sobre el suelo de la sala, junto a la pared norte (el portal mide 8 de diámetro).
 function PitLayout.portalSpot(slot: number): Vector3
 	local origin = PitLayout.slotOrigin(slot)
