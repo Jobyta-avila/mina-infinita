@@ -219,6 +219,10 @@ Prompts.setup({
 		if result == "NotEnoughMoney" then
 			Notify:FireClient(player, "NotEnoughMoney")
 			return
+		elseif result == "NeedPrestiges" then
+			local to = portal:GetAttribute("PortalTo") :: number
+			Notify:FireClient(player, "NeedPrestiges", Config.Pits[to].minPrestiges)
+			return
 		elseif result == "Rejected" then
 			return
 		end

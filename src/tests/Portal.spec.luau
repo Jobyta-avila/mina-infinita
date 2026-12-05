@@ -192,6 +192,7 @@ return {
 		local price = Config.Pits[4].portalPrice
 		local s = PlayerState.new(OWNER)
 		s.unlockedPit = 3
+		s.prestiges = 5
 		s.money = price - 1
 		t.eq(PortalService.use(s, fakePortal(OWNER, 4)), "NotEnoughMoney")
 		t.eq(s.unlockedPit, 3)
@@ -199,6 +200,36 @@ return {
 		t.eq(PortalService.use(s, fakePortal(OWNER, 4)), "Unlocked")
 		t.eq(s.money, 0)
 		t.eq(s.unlockedPit, 4)
+	end,
+	["el portal al Pozo 4 pide 5 prestigios"] = function(t)
+		local price = Config.Pits[4].portalPrice
+		local s = PlayerState.new(OWNER)
+		s.unlockedPit = 3
+		s.prestiges = 4
+		s.money = price
+		t.eq(PortalService.use(s, fakePortal(OWNER, 4)), "NeedPrestiges")
+		t.eq(s.unlockedPit, 3)
+		t.eq(s.money, price)
+		s.prestiges = 5
+		t.eq(PortalService.use(s, fakePortal(OWNER, 4)), "Unlocked")
+		t.eq(s.unlockedPit, 4)
+	end,
+	["sin los prestigios, el portal al Pozo 4 lo dice en su texto"] = function(t)
+		local s = PlayerState.new(OWNER)
+		s.unlockedPit = 3
+		s.prestiges = 2
+		t.eq(PortalService.promptText(s, 4), "Necesitas 5 prestigios (tienes 2)")
+		s.prestiges = 1
+		t.eq(PortalService.promptText(s, 4), "Necesitas 5 prestigios (tienes 1)")
+	end,
+	["los portales de los Pozos 2 y 3 no piden prestigios"] = function(t)
+		local s = PlayerState.new(OWNER)
+		s.money = 1e12
+		t.eq(PortalService.use(s, fakePortal(OWNER, 2)), "Unlocked")
+		t.eq(PortalService.use(s, fakePortal(OWNER, 3)), "Unlocked")
+		t.eq(Config.Pits[2].minPrestiges, nil)
+		t.eq(Config.Pits[3].minPrestiges, nil)
+		t.eq(Config.Pits[4].minPrestiges, 5)
 	end,
 	["al Pozo 5 no se abre portal aunque sobre dinero"] = function(t)
 		local s = PlayerState.new(OWNER)
@@ -210,6 +241,7 @@ return {
 	["el texto del portal al Pozo 4 abrevia el precio"] = function(t)
 		local s = PlayerState.new(OWNER)
 		s.unlockedPit = 3
+		s.prestiges = 5
 		local text = PortalService.promptText(s, 4)
 		t.eq(text, "Abrir portal (" .. require(ReplicatedStorage.Shared.Formulas).formatMoney(Config.Pits[4].portalPrice) .. ")")
 		t.eq(string.find(text, "e+", 1, true), nil)

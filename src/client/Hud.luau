@@ -22,6 +22,7 @@ local NOTICES: { [string]: string } = {
 	BottomReached = "Fondo alcanzado",
 	Cooldown = "Espera unos segundos para teletransportarte",
 	NotEnoughMoney = "No tienes suficiente dinero",
+	NeedPrestiges = "Necesitas %d prestigios para abrir este portal",
 	MaxLevel = "Nivel máximo",
 	ChestOpened = "¡%s! Daño ×%d",
 	AlreadyClaimed = "Ya abriste este cofre en esta ronda",

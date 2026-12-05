@@ -22,6 +22,7 @@ export type PitDef = {
 	portalTo: number?,
 	chestTier: number?, -- tier que da el cofre de la sala; nil = sin cofre
 	portalColor: Color3?, -- color del portal que lleva a este pozo; nil = morado y modelo sin teñir
+	minPrestiges: number?, -- prestigios que pide el portal que lleva a este pozo; nil = ninguno
 	wallColor: Color3,
 	wallMaterial: Enum.Material,
 }
@@ -93,7 +94,10 @@ Config.Pits = {
 			{ id = "Magma", name = "Magma", hp = 2000000, reward = 2800000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(255, 90, 20), material = Enum.Material.Neon, model = "Block_Magma" },
 		},
 		minTier = 4,
-		portalPrice = 1000000000, -- provisional hasta la simulación del Pozo 4
+		portalPrice = 1000000000, -- tools/pacing-sim-pozo4.luau
+		-- Las mejoras permanentes se llenan con el primer prestigio en el Pozo 3 (tools/pacing-sim-pozo4.luau):
+		-- sin este requisito el Pozo 4 se abriría en la segunda ronda.
+		minPrestiges = 5,
 		portalColor = Color3.fromRGB(255, 100, 30),
 		wallColor = Color3.fromRGB(35, 28, 26),
 		wallMaterial = Enum.Material.Basalt,
@@ -116,7 +120,7 @@ Config.Tiers = {
 	{ name = "Pico básico", price = 0, powerMult = 1 },
 	{ name = "Pico de hierro", price = 3500, powerMult = 2 },
 	{ name = "Pico de acero", price = 0, powerMult = 7 }, -- tools/pacing-sim-pozo3.luau
-	{ name = "Pico de diamante", price = 0, powerMult = 10 }, -- provisional hasta la simulación del Pozo 4
+	{ name = "Pico de diamante", price = 0, powerMult = 25 }, -- tools/pacing-sim-pozo4.luau
 } :: { { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 

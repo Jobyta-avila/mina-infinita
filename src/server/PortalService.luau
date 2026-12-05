@@ -10,7 +10,7 @@ local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
 
 -- "Unlocked": pagó y desbloqueó. "Open": ya estaba desbloqueado.
-export type PortalResult = "Unlocked" | "Open" | "NotEnoughMoney" | "Rejected"
+export type PortalResult = "Unlocked" | "Open" | "NeedPrestiges" | "NotEnoughMoney" | "Rejected"
 
 local PortalService = {}
 
@@ -18,6 +18,9 @@ function PortalService.promptText(state: PlayerState.State, toPit: number): stri
 	local def = Config.Pits[toPit]
 	if state.unlockedPit >= toPit then
 		return "Ir a la " .. def.name
+	end
+	if def.minPrestiges and state.prestiges < def.minPrestiges then
+		return string.format("Necesitas %d prestigios (tienes %d)", def.minPrestiges, state.prestiges)
 	end
 	return "Abrir portal (" .. Formulas.formatMoney(def.portalPrice) .. ")"
 end
@@ -37,7 +40,11 @@ function PortalService.use(state: PlayerState.State, portal: any): PortalResult
 	if state.unlockedPit >= to then
 		return "Open"
 	end
-	local price = Config.Pits[to].portalPrice
+	local def = Config.Pits[to]
+	if def.minPrestiges and state.prestiges < def.minPrestiges then
+		return "NeedPrestiges"
+	end
+	local price = def.portalPrice
 	if state.money < price then
 		return "NotEnoughMoney"
 	end
