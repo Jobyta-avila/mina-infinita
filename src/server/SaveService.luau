@@ -99,8 +99,8 @@ end
 -- paralelo: lo marca con saveAgain y devuelve true; el guardado en curso vuelve a guardar al terminar
 -- si quedaron cambios. Así quien espera (BindToClose) solo tiene que esperar al guardado en curso.
 function SaveService.save(store: Store, state: PlayerState.State, wait: ((seconds: number) -> ())?): boolean
-	if not state.saveEnabled then
-		return false
+	if not state.saveEnabled or state.testMode then
+		return false -- en modo prueba nada llega al DataStore; al apagarlo se restaura lo de antes
 	end
 	if state.saving then
 		state.saveAgain = true

@@ -28,6 +28,17 @@ local function fakeStore(failFirst: number, initial: { [string]: any }?)
 end
 
 return {
+	["en modo prueba no se guarda"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		s.testMode = true
+		s.crystals = 50
+		s.permDirty = true
+		t.eq(SaveService.save(store, s, noWait), false)
+		t.eq(store.updates, 0)
+		t.eq(s.permDirty, true)
+	end,
 	["cargar sin datos deja todo en cero y activa el guardado"] = function(t)
 		local s = PlayerState.new(1)
 		t.eq(SaveService.loadInto(fakeStore(0), s, noWait), true)
