@@ -177,6 +177,12 @@ return {
 		local Formulas = require(ReplicatedStorage.Shared.Formulas)
 		t.eq(Formulas.crystalsFor(0, 5), Config.Prestige.PerPit * 4)
 	end,
+	["con unlockedPit = 6 se suman PerPit × 5 Cristales"] = function(t)
+		local ReplicatedStorage = game:GetService("ReplicatedStorage")
+		local Config = require(ReplicatedStorage.Shared.Config)
+		local Formulas = require(ReplicatedStorage.Shared.Formulas)
+		t.eq(Formulas.crystalsFor(0, 6), Config.Prestige.PerPit * 5)
+	end,
 	["el desglose del panel suma los Cristales del prestigio"] = function(t)
 		local ReplicatedStorage = game:GetService("ReplicatedStorage")
 		local Config = require(ReplicatedStorage.Shared.Config)

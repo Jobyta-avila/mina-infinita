@@ -19,7 +19,7 @@ return {
 		t.eq(F.oreForLayer(1, 1).id, "Roca"); t.eq(F.oreForLayer(1, 30).id, "Hierro")
 		t.eq(F.oreForLayer(2, 1).id, "Cuarzo"); t.eq(F.oreForLayer(2, 11).id, "Amatista")
 		t.eq(F.oreForLayer(2, 30).id, "Esmeralda"); t.eq(F.oreForLayer(2, 31), nil)
-		t.eq(F.oreForLayer(1, 0), nil); t.eq(F.oreForLayer(3, 1).id, "Plata"); t.eq(F.oreForLayer(4, 1).id, "Basalto"); t.eq(F.oreForLayer(5, 1).id, "Permafrost"); t.eq(F.oreForLayer(6, 1), nil); t.eq(F.oreForLayer(9, 1), nil)
+		t.eq(F.oreForLayer(1, 0), nil); t.eq(F.oreForLayer(3, 1).id, "Plata"); t.eq(F.oreForLayer(4, 1).id, "Basalto"); t.eq(F.oreForLayer(5, 1).id, "Permafrost"); t.eq(F.oreForLayer(6, 1).id, "Jade"); t.eq(F.oreForLayer(6, 30).id, "Reliquia"); t.eq(F.oreForLayer(7, 1), nil); t.eq(F.oreForLayer(9, 1), nil)
 	end,
 	["valor de venta con minerales de varios pozos"] = function(t)
 		t.eq(F.sellValue({ Cuarzo = 1, Hierro = 1 }, 1), 350) -- Cuarzo 270 + Hierro 80
@@ -30,7 +30,7 @@ return {
 	end,
 	["pozos disponibles"] = function(t)
 		t.eq(F.pitAvailable(1), true); t.eq(F.pitAvailable(2), true); t.eq(F.pitAvailable(3), true)
-		t.eq(F.pitAvailable(4), true); t.eq(F.pitAvailable(5), true); t.eq(F.pitAvailable(6), false)
+		t.eq(F.pitAvailable(4), true); t.eq(F.pitAvailable(5), true); t.eq(F.pitAvailable(6), true); t.eq(F.pitAvailable(7), false)
 		t.eq(F.pitAvailable(0), false); t.eq(F.pitAvailable(1.5), false); t.eq(F.pitAvailable("2"), false)
 		t.eq(F.pitAvailable(nil), false); t.eq(F.pitAvailable(0 / 0), false)
 	end,
@@ -56,6 +56,7 @@ return {
 		t.eq(F.formatMoney(1000000), "$1M"); t.eq(F.formatMoney(1234567), "$1.23M")
 		t.eq(F.formatMoney(1999999), "$1.99M"); t.eq(F.formatMoney(1150000), "$1.15M")
 		t.eq(F.formatMoney(10000000), "$10M"); t.eq(F.formatMoney(3500000000), "$3.5B")
+		t.eq(F.formatMoney(1050000000), "$1.05B"); t.eq(F.formatMoney(12500000000000), "$12.5T")
 		t.eq(F.formatMoney(1250000000000), "$1.25T"); t.eq(F.formatMoney(5e15), "$5Qa")
 		t.eq(F.formatMoney(2e18), "$2Qi"); t.eq(F.formatMoney(1e21), "$1,000Qi")
 	end,
@@ -92,7 +93,8 @@ return {
 		t.eq(F.chestPitFor(3), 2)
 		t.eq(F.chestPitFor(4), 3)
 		t.eq(F.chestPitFor(5), 4)
-		t.eq(F.chestPitFor(6), nil)
+		t.eq(F.chestPitFor(6), 5)
+		t.eq(F.chestPitFor(7), nil)
 	end,
 	["el nombre del pozo lleva su artículo"] = function(t)
 		t.eq(F.pitWithArticle(2), "la Caverna Cristalina")
@@ -106,6 +108,34 @@ return {
 		t.eq(F.toPit(5), "al Glaciar Abisal")
 		t.eq(F.toPit(3), "a la Cámara Áurea")
 		t.eq(F.pitWithArticle(6), "las Ruinas Preciosas")
+		t.eq(F.toPit(7), "a la Fosa Radiactiva")
+	end,
+	["el Pozo 6 tiene Jade, Malaquita y Reliquia Antigua sin huecos de capas"] = function(t)
+		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+		local ores = Config.Pits[6].ores
+		t.eq(#ores, 3)
+		local expected = {
+			{ "Jade", "Jade", 110000000, 320000000 },
+			{ "Malaquita", "Malaquita", 300000000, 1050000000 },
+			{ "Reliquia", "Reliquia Antigua", 800000000, 3500000000 },
+		}
+		for i, e in expected do
+			t.eq(ores[i].id, e[1]); t.eq(ores[i].name, e[2]); t.eq(ores[i].hp, e[3]); t.eq(ores[i].reward, e[4])
+		end
+		t.eq(ores[1].firstLayer, 1)
+		for i = 2, #ores do
+			t.eq(ores[i].firstLayer, ores[i - 1].lastLayer + 1)
+		end
+		t.eq(ores[#ores].lastLayer, Config.Pit.Layers)
+		t.eq(Config.Pits[6].minTier, 6)
+		t.eq(Config.Pits[6].minPrestiges, 11)
+		t.eq(Config.Pits[6].portalTo, nil)
+		t.eq(Config.Pits[6].chestTier, nil)
+		t.eq(Config.Tiers[6].name, "Pico ancestral")
+		t.eq(Config.Tiers[6].powerMult % 1, 0)
+		t.eq(Config.Pits[5].portalTo, 6)
+		t.eq(Config.Pits[5].chestTier, 6)
+		t.eq(Config.Pits[7].name, "Fosa Radiactiva")
 	end,
 	["el Pozo 5 tiene Permafrost, Zafiro y Criocristal sin huecos de capas"] = function(t)
 		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
@@ -122,8 +152,6 @@ return {
 		t.eq(ores[#ores].lastLayer, Config.Pit.Layers)
 		t.eq(Config.Pits[5].minTier, 5)
 		t.eq(Config.Pits[5].minPrestiges, 8)
-		t.eq(Config.Pits[5].portalTo, nil)
-		t.eq(Config.Pits[5].chestTier, nil)
 		t.eq(Config.Tiers[5].name, "Pico criogénico")
 		t.eq(Config.Tiers[5].powerMult % 1, 0)
 		t.eq(Config.Pits[4].portalTo, 5)
