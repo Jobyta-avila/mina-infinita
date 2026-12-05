@@ -243,8 +243,14 @@ return {
 		s.unlockedPit = 3
 		s.prestiges = 5
 		local text = PortalService.promptText(s, 4)
-		t.eq(text, "Abrir portal (" .. require(ReplicatedStorage.Shared.Formulas).formatMoney(Config.Pits[4].portalPrice) .. ")")
+		t.eq(text, "Abrir portal ($1B)")
 		t.eq(string.find(text, "e+", 1, true), nil)
+	end,
+	["el portal abierto al Pozo 4 usa el artículo masculino"] = function(t)
+		local s = PlayerState.new(OWNER)
+		s.unlockedPit = 4
+		t.eq(PortalService.promptText(s, 4), "Ir al Núcleo Volcánico")
+		t.eq(PortalService.promptText(s, 3), "Ir a la Cámara Áurea")
 	end,
 	["el portal de piezas simples apoya su base en el suelo y brilla"] = function(t)
 		local bottom, hasLight

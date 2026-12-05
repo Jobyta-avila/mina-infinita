@@ -31,8 +31,8 @@ local NOTICES: { [string]: string } = {
 	TierTooLow = "Tu pico no puede extraer este mineral. Necesitas Tier %d",
 	Sold = "Vendiste por %s",
 	PitLocked = "Ese pozo está bloqueado",
-	PortalFound = "Encontraste el portal a la %s",
-	PortalUnlocked = "¡Desbloqueaste la %s!",
+	PortalFound = "Encontraste el portal %s", -- Formulas.toPit: "a la Cámara Áurea", "al Núcleo Volcánico"
+	PortalUnlocked = "¡Desbloqueaste %s!", -- Formulas.pitWithArticle
 	NoSlot = "Todos los pozos están ocupados, prueba en un momento",
 	Busy = "Espera a que termine el viaje",
 	Prestiged = "¡Prestigio! +%d Cristales",
@@ -257,7 +257,8 @@ function Hud.start()
 			if code == "PortalFound" or code == "PortalUnlocked" then
 				local def = if typeof(amount) == "number" then Config.Pits[amount] else nil
 				if def then
-					showNotice(string.format(template, def.name))
+					local name = if code == "PortalFound" then Formulas.toPit(amount :: number) else Formulas.pitWithArticle(amount :: number)
+					showNotice(string.format(template, name))
 				end
 			else
 				if code == "Sold" and amount then

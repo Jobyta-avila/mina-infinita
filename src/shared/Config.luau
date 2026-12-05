@@ -23,6 +23,7 @@ export type PitDef = {
 	chestTier: number?, -- tier que da el cofre de la sala; nil = sin cofre
 	portalColor: Color3?, -- color del portal que lleva a este pozo; nil = morado y modelo sin teñir
 	minPrestiges: number?, -- prestigios que pide el portal que lleva a este pozo; nil = ninguno
+	article: string?, -- "el" para nombres masculinos; nil = "la"
 	wallColor: Color3,
 	wallMaterial: Enum.Material,
 }
@@ -88,6 +89,7 @@ Config.Pits = {
 	{
 		id = 4,
 		name = "Núcleo Volcánico",
+		article = "el",
 		ores = {
 			{ id = "Basalto", name = "Basalto", hp = 280000, reward = 260000, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(60, 58, 62), material = Enum.Material.Basalt, model = "Block_Basalt" },
 			{ id = "Obsidiana", name = "Obsidiana", hp = 750000, reward = 850000, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(40, 30, 60), material = Enum.Material.Basalt, model = "Block_Obsidian" },
@@ -105,6 +107,7 @@ Config.Pits = {
 	{
 		id = 5,
 		name = "Glaciar Abisal",
+		article = "el",
 		ores = {},
 		minTier = 5,
 		portalPrice = 0,

@@ -93,6 +93,13 @@ return {
 		t.eq(F.chestPitFor(4), 3)
 		t.eq(F.chestPitFor(5), nil)
 	end,
+	["el nombre del pozo lleva su artículo"] = function(t)
+		t.eq(F.pitWithArticle(2), "la Caverna Cristalina")
+		t.eq(F.pitWithArticle(4), "el Núcleo Volcánico")
+		t.eq(F.pitWithArticle(5), "el Glaciar Abisal")
+		t.eq(F.toPit(3), "a la Cámara Áurea")
+		t.eq(F.toPit(4), "al Núcleo Volcánico")
+	end,
 	["el Pozo 4 tiene Basalto, Obsidiana y Magma sin huecos de capas"] = function(t)
 		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 		local ores = Config.Pits[4].ores

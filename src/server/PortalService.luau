@@ -17,7 +17,7 @@ local PortalService = {}
 function PortalService.promptText(state: PlayerState.State, toPit: number): string
 	local def = Config.Pits[toPit]
 	if state.unlockedPit >= toPit then
-		return "Ir a la " .. def.name
+		return "Ir " .. Formulas.toPit(toPit)
 	end
 	if def.minPrestiges and state.prestiges < def.minPrestiges then
 		return string.format("Necesitas %d prestigios (tienes %d)", def.minPrestiges, state.prestiges)

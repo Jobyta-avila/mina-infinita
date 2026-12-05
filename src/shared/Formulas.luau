@@ -83,6 +83,18 @@ function Formulas.chestPitFor(tier: number): number?
 	return nil
 end
 
+-- Nombre del pozo con su artículo: "la Caverna Cristalina", "el Núcleo Volcánico".
+function Formulas.pitWithArticle(pit: number): string
+	local def = Config.Pits[pit]
+	return (def.article or "la") .. " " .. def.name
+end
+
+-- "a la Cámara Áurea", "al Núcleo Volcánico" (a + el = al).
+function Formulas.toPit(pit: number): string
+	local def = Config.Pits[pit]
+	return (if def.article == "el" then "al " else "a la ") .. def.name
+end
+
 -- Factor de lentitud al picar: 1, o LowTierSlowdown si el tier no alcanza.
 function Formulas.slowdown(tier: number, pit: number): number
 	return if Formulas.canExtract(tier, pit) then 1 else Config.LowTierSlowdown
