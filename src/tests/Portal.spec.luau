@@ -188,6 +188,54 @@ return {
 		t.near(bottom, floorTop(), 0.01, "base del portal")
 		t.truthy(hasLight, "falta la luz morada")
 	end,
+	["el portal al Pozo 3 sale dorado (pieza simple)"] = function(t)
+		local partColor, lightColor
+		withPortalTemplate(nil, function()
+			PitService.build(SLOT, OWNER, 2, 30, 30)
+			local portal = PitService.openPortal(SLOT, OWNER, "x")
+			partColor = portal.Color
+			lightColor = portal:FindFirstChildOfClass("PointLight").Color
+			PitService.clear(SLOT)
+		end)
+		t.eq(partColor, Config.Pits[3].portalColor)
+		t.eq(lightColor, Config.Pits[3].portalColor)
+	end,
+	["el portal al Pozo 3 tiñe la SurfaceAppearance del clon y no la plantilla"] = function(t)
+		local cloneColor, templateColor
+		local mesh = Instance.new("MeshPart")
+		mesh.Size = Vector3.new(8, 0.59, 8)
+		local look = Instance.new("SurfaceAppearance")
+		look.Parent = mesh
+		withPortalTemplate(mesh, function()
+			PitService.build(SLOT, OWNER, 2, 30, 30)
+			local portal = PitService.openPortal(SLOT, OWNER, "x")
+			cloneColor = portal:FindFirstChildWhichIsA("MeshPart"):FindFirstChildOfClass("SurfaceAppearance").Color
+			templateColor = look.Color
+			PitService.clear(SLOT)
+		end)
+		t.eq(cloneColor, Config.Pits[3].portalColor)
+		t.eq(templateColor, Color3.new(1, 1, 1))
+	end,
+	["el portal del Pozo 1 sigue morado y sin teñir"] = function(t)
+		local partColor, lightColor, cloneColor
+		local mesh = Instance.new("MeshPart")
+		mesh.Size = Vector3.new(8, 0.59, 8)
+		Instance.new("SurfaceAppearance").Parent = mesh
+		withPortalTemplate(mesh, function()
+			PitService.build(SLOT, OWNER, 2, 30, 30)
+			PitService.openPortal(SLOT, OWNER, "x")
+			PitService.clear(SLOT)
+			PitService.build(SLOT, OWNER, 1, 30, 30)
+			local portal = PitService.openPortal(SLOT, OWNER, "x")
+			partColor = portal.Color
+			lightColor = portal:FindFirstChildOfClass("PointLight").Color
+			cloneColor = portal:FindFirstChildWhichIsA("MeshPart"):FindFirstChildOfClass("SurfaceAppearance").Color
+			PitService.clear(SLOT)
+		end)
+		t.eq(partColor, Color3.fromRGB(150, 90, 255))
+		t.eq(lightColor, Color3.fromRGB(150, 80, 200))
+		t.eq(cloneColor, Color3.new(1, 1, 1))
+	end,
 	["el portal importado (MeshPart) apoya su base en el suelo, en su lugar, con luz"] = function(t)
 		local bottom, offX, offZ, hasLight, mat
 		local mesh = Instance.new("MeshPart")

@@ -536,6 +536,9 @@ function PitService.portal(slot: number): BasePart?
 	return if portal and portal:IsA("BasePart") then portal else nil
 end
 
+local PORTAL_COLOR = Color3.fromRGB(150, 90, 255)
+local PORTAL_LIGHT_COLOR = Color3.fromRGB(150, 80, 200)
+
 -- Crea el portal sobre la roca madre, tapado por la capa 30, si el pozo actual lleva a otro.
 function PitService.openPortal(slot: number, ownerUserId: number, actionText: string): BasePart?
 	local pit = current[slot]
@@ -544,6 +547,8 @@ function PitService.openPortal(slot: number, ownerUserId: number, actionText: st
 	if not portalTo or PitService.portal(slot) then
 		return nil
 	end
+	-- Color del pozo de destino; sin él, morado y el modelo sin teñir.
+	local tint = Config.Pits[portalTo] and Config.Pits[portalTo].portalColor
 	local spot = PitLayout.portalSpot(slot) -- en el suelo de la sala, junto a la pared norte
 	local thickness = 0.4
 	local floorY = spot.Y
@@ -557,7 +562,7 @@ function PitService.openPortal(slot: number, ownerUserId: number, actionText: st
 	portal.CanQuery = false
 	portal.CanTouch = false
 	portal.Material = Enum.Material.Neon
-	portal.Color = Color3.fromRGB(150, 90, 255)
+	portal.Color = tint or PORTAL_COLOR
 	portal:SetAttribute("Owner", ownerUserId)
 	portal:SetAttribute("PortalTo", portalTo)
 	portal:SetAttribute("ActionText", actionText)
@@ -587,12 +592,20 @@ function PitService.openPortal(slot: number, ownerUserId: number, actionText: st
 			part.CanTouch = false
 			part.Position = center + Vector3.new(0, part.Size.Y / 2, 0)
 		end
+		if tint then
+			local looks = clone:GetDescendants()
+			for _, d in looks do
+				if d:IsA("SurfaceAppearance") then
+					d.Color = tint
+				end
+			end
+		end
 		clone.Parent = portal
 		portal.Transparency = 1
 	end
-	-- La emisión de Blender no pasa a Roblox: el brillo es una luz morada.
+	-- La emisión de Blender no pasa a Roblox: el brillo es una luz (morada, o del color del destino).
 	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(150, 80, 200)
+	light.Color = tint or PORTAL_LIGHT_COLOR
 	light.Range = 14
 	light.Brightness = 2
 	light.Parent = portal
