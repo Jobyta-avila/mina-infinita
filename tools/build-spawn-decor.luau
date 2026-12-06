@@ -5,7 +5,8 @@
 -- Plaza de 80x80 centrada en el origen, superficie en Y = 0.5. Puestos: mina (0, -30), venta (-22, -8),
 -- mejoras (22, -8), skins (22, 14), leaderboards (-22, 14), altar (0, 18).
 -- Anillo de paredes del cañón fuera de la plaza (esquinas en ±46), valla con faroles en x = ±34 y z = 34,
--- vía con la vagoneta de la mina hacia el punto de venta, barriles y cajas junto a los puestos, pinos.
+-- vía con la vagoneta de la mina hacia el punto de venta, barriles y cajas junto a los puestos, pinos, y una barrera
+-- invisible delante de las rocas para que no se pueda escalar el cañón.
 
 local models = game:GetService("ServerStorage"):WaitForChild("Modelos")
 local spawnFolder = workspace:WaitForChild("Spawn")
@@ -194,6 +195,36 @@ pine(6, 38.5, 1.2)
 pine(24, 38, 0.95)
 pine(-15, -35, 1.25)
 pine(16, -35.5, 1.1)
+
+-- Barrera invisible -----------------------------------------------------------------------------------
+-- Cuatro paredes transparentes justo antes de donde empiezan las rocas, para que nadie pueda subirse a las
+-- paredes del cañón y ver la nada de afuera. Medido: las rocas empiezan en z = -32 (norte, detrás de la mina,
+-- que llega a -31.6), z = 34 (sur, en la valla) y x = ±39 (oeste y este).
+do
+	local BARRIER_HEIGHT = 60
+	local THICK = 1
+	local NORTH, SOUTH, WEST, EAST = -31.8, 33.8, -37.5, 37.5
+	local barrier = Instance.new("Folder")
+	barrier.Name = "Barrera"
+	local function wall(name: string, cx: number, cz: number, sx: number, sz: number)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanCollide = true
+		p.CanTouch = false
+		p.Transparency = 1
+		p.CastShadow = false
+		p.Size = Vector3.new(sx, BARRIER_HEIGHT, sz)
+		p.CFrame = CFrame.new(cx, GROUND + BARRIER_HEIGHT / 2, cz)
+		p.Parent = barrier
+	end
+	local w, d = EAST - WEST + 2 * THICK, SOUTH - NORTH + 2 * THICK
+	wall("Norte", (WEST + EAST) / 2, NORTH - THICK / 2, w, THICK)
+	wall("Sur", (WEST + EAST) / 2, SOUTH + THICK / 2, w, THICK)
+	wall("Oeste", WEST - THICK / 2, (NORTH + SOUTH) / 2, THICK, d)
+	wall("Este", EAST + THICK / 2, (NORTH + SOUTH) / 2, THICK, d)
+	barrier.Parent = folder
+end
 
 folder.Parent = spawnFolder
 return #folder:GetChildren()
