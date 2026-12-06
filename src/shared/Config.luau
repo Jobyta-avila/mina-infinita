@@ -170,7 +170,7 @@ Config.Pits = {
 			{ id = "MateriaOscura", name = "Materia Oscura", hp = 320000000000, reward = 3400000000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(168, 85, 247), material = Enum.Material.Neon, model = "Block_DarkMatter" },
 		},
 		minTier = 8,
-		portalPrice = 200000000000000, -- provisional: lo fija tools/pacing-sim-pozo8.luau
+		portalPrice = 500000000000000, -- tools/pacing-sim-pozo8.luau (límite 210 min)
 		minPrestiges = 17,
 		portalColor = Color3.fromRGB(139, 92, 246),
 		wallColor = Color3.fromRGB(36, 30, 46),
@@ -199,7 +199,7 @@ Config.Tiers = {
 	{ name = "Pico criogénico", price = 0, powerMult = 400 }, -- tools/pacing-sim-pozo5.luau
 	{ name = "Pico ancestral", price = 0, powerMult = 8000 }, -- tools/pacing-sim-pozo6.luau
 	{ name = "Pico de fisión", price = 0, powerMult = 160000 }, -- tools/pacing-sim-pozo7.luau
-	{ name = "Pico del vacío", price = 0, powerMult = 3200000 }, -- provisional: lo fija tools/pacing-sim-pozo8.luau
+	{ name = "Pico del vacío", price = 0, powerMult = 3200000 }, -- tools/pacing-sim-pozo8.luau
 } ::{ { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 
