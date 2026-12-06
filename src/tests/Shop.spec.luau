@@ -20,6 +20,22 @@ return {
 		t.eq(s.money, 0)
 		t.eq(s.levels.Power, 1)
 	end,
+	["con dinero sobre 2^53 comprar una mejora no deja el dinero negativo"] = function(t)
+		local s = PlayerState.new(1)
+		s.money = 12e15
+		local ok = ShopService.buyUpgrade(s, "Power")
+		t.eq(ok, true)
+		t.eq(s.levels.Power, 1)
+		t.truthy(s.money >= 0 and s.money < 12e15, "dinero: " .. tostring(s.money))
+	end,
+	["con dinero sobre 2^53 comprar Max no deja el dinero negativo"] = function(t)
+		local s = PlayerState.new(1)
+		s.money = 12e15
+		local ok = ShopService.buyUpgradeMax(s, "Power")
+		t.eq(ok, true)
+		t.truthy(s.levels.Power > 1, "nivel: " .. tostring(s.levels.Power))
+		t.truthy(s.money >= 0, "dinero negativo: " .. tostring(s.money))
+	end,
 	["sin dinero suficiente no compra"] = function(t)
 		local s = PlayerState.new(1)
 		s.money = 5

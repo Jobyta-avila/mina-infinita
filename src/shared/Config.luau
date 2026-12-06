@@ -38,7 +38,7 @@ export type PerkDef = { name: string, costPerLevel: number, perLevel: number, ma
 
 local Config = {}
 
--- Pozos. Los ids de mineral son únicos entre pozos. El Pozo 9 no tiene minerales (próximamente).
+-- Pozos. Los ids de mineral son únicos entre pozos. El Pozo 10 no tiene minerales (próximamente).
 Config.Pits = {
 	{
 		id = 1,
@@ -172,6 +172,8 @@ Config.Pits = {
 		minTier = 8,
 		portalPrice = 500000000000000, -- tools/pacing-sim-pozo8.luau (límite 210 min)
 		minPrestiges = 17,
+		portalTo = 9,
+		chestTier = 9,
 		portalColor = Color3.fromRGB(139, 92, 246),
 		wallColor = Color3.fromRGB(36, 30, 46),
 		wallMaterial = Enum.Material.Basalt,
@@ -180,11 +182,27 @@ Config.Pits = {
 		id = 9,
 		name = "Fragua Solar",
 		article = "la",
-		ores = {},
+		ores = {
+			{ id = "Topacio", name = "Topacio", hp = 880000000000, reward = 11000000000000, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(245, 158, 11), material = Enum.Material.Glass, model = "Block_Topaz" },
+			{ id = "RubiSolar", name = "Rubí Solar", hp = 2400000000000, reward = 35000000000000, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(220, 38, 38), material = Enum.Material.Glass, model = "Block_SolarRuby" },
+			{ id = "NucleoEstelar", name = "Núcleo Estelar", hp = 6400000000000, reward = 110000000000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(251, 191, 36), material = Enum.Material.Neon, model = "Block_StellarCore" },
+		},
 		minTier = 9,
-		portalPrice = 0,
+		portalPrice = 10000000000000000, -- provisional (tools/pacing-sim-pozo9.luau)
+		minPrestiges = 20,
+		portalColor = Color3.fromRGB(251, 191, 36),
 		wallColor = Color3.fromRGB(226, 204, 150),
 		wallMaterial = Enum.Material.Sandstone,
+	},
+	{
+		id = 10,
+		name = "Dimensión Cósmica",
+		article = "la",
+		ores = {},
+		minTier = 10,
+		portalPrice = 0,
+		wallColor = Color3.fromRGB(22, 30, 58),
+		wallMaterial = Enum.Material.Slate,
 	},
 } :: { PitDef }
 
@@ -200,6 +218,7 @@ Config.Tiers = {
 	{ name = "Pico ancestral", price = 0, powerMult = 8000 }, -- tools/pacing-sim-pozo6.luau
 	{ name = "Pico de fisión", price = 0, powerMult = 160000 }, -- tools/pacing-sim-pozo7.luau
 	{ name = "Pico del vacío", price = 0, powerMult = 3200000 }, -- tools/pacing-sim-pozo8.luau
+	{ name = "Pico solar", price = 0, powerMult = 64000000 }, -- provisional (tools/pacing-sim-pozo9.luau)
 } ::{ { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 

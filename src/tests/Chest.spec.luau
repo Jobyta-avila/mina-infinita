@@ -240,8 +240,35 @@ return {
 		t.eq(again, false)
 		t.eq(why, "AlreadyClaimed")
 	end,
-	["el Pozo 8 no tiene cofre"] = function(t)
+	["el Pozo 8 tiene cofre de tier 9"] = function(t)
 		PitService.build(SLOT, OWNER, 8, 1, 1)
+		local chest = PitService.chest(SLOT)
+		local tier = chest and chest:GetAttribute("ChestTier")
+		local pit = chest and chest:GetAttribute("Pit")
+		PitService.clear(SLOT)
+		t.truthy(chest, "no hay cofre")
+		t.eq(tier, 9)
+		t.eq(pit, 8)
+	end,
+	["el cofre del Pozo 8 da el tier 9 una vez por ronda"] = function(t)
+		PitService.build(SLOT, OWNER, 8, 1, 1)
+		local state = PlayerState.new(OWNER)
+		state.pit = 8
+		state.tier = 8
+		local base = PitService.chest(SLOT) :: BasePart
+		local pos = base.Position + Vector3.new(0, 0, -3)
+		local ok = ChestService.claim(state, base, pos)
+		local tierAfter = state.tier
+		state.tier = 8
+		local again, why = ChestService.claim(state, base, pos)
+		PitService.clear(SLOT)
+		t.eq(ok, true)
+		t.eq(tierAfter, 9)
+		t.eq(again, false)
+		t.eq(why, "AlreadyClaimed")
+	end,
+	["el Pozo 9 no tiene cofre"] = function(t)
+		PitService.build(SLOT, OWNER, 9, 1, 1)
 		local chest = PitService.chest(SLOT)
 		PitService.clear(SLOT)
 		t.eq(chest, nil)

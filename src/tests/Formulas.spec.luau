@@ -51,7 +51,7 @@ return {
 		t.eq(F.oreForLayer(1, 1).id, "Roca"); t.eq(F.oreForLayer(1, 30).id, "Hierro")
 		t.eq(F.oreForLayer(2, 1).id, "Cuarzo"); t.eq(F.oreForLayer(2, 11).id, "Amatista")
 		t.eq(F.oreForLayer(2, 30).id, "Esmeralda"); t.eq(F.oreForLayer(2, 31), nil)
-		t.eq(F.oreForLayer(1, 0), nil); t.eq(F.oreForLayer(3, 1).id, "Plata"); t.eq(F.oreForLayer(4, 1).id, "Basalto"); t.eq(F.oreForLayer(5, 1).id, "Permafrost"); t.eq(F.oreForLayer(6, 1).id, "Jade"); t.eq(F.oreForLayer(6, 30).id, "Reliquia"); t.eq(F.oreForLayer(7, 1).id, "Titanio"); t.eq(F.oreForLayer(7, 30).id, "Plutonio"); t.eq(F.oreForLayer(8, 1).id, "Sombrita"); t.eq(F.oreForLayer(8, 30).id, "MateriaOscura"); t.eq(F.oreForLayer(9, 1), nil)
+		t.eq(F.oreForLayer(1, 0), nil); t.eq(F.oreForLayer(3, 1).id, "Plata"); t.eq(F.oreForLayer(4, 1).id, "Basalto"); t.eq(F.oreForLayer(5, 1).id, "Permafrost"); t.eq(F.oreForLayer(6, 1).id, "Jade"); t.eq(F.oreForLayer(6, 30).id, "Reliquia"); t.eq(F.oreForLayer(7, 1).id, "Titanio"); t.eq(F.oreForLayer(7, 30).id, "Plutonio"); t.eq(F.oreForLayer(8, 1).id, "Sombrita"); t.eq(F.oreForLayer(8, 30).id, "MateriaOscura"); t.eq(F.oreForLayer(9, 1).id, "Topacio"); t.eq(F.oreForLayer(9, 30).id, "NucleoEstelar"); t.eq(F.oreForLayer(10, 1), nil)
 	end,
 	["valor de venta con minerales de varios pozos"] = function(t)
 		t.eq(F.sellValue({ Cuarzo = 1, Hierro = 1 }, 1), 350) -- Cuarzo 270 + Hierro 80
@@ -62,7 +62,7 @@ return {
 	end,
 	["pozos disponibles"] = function(t)
 		t.eq(F.pitAvailable(1), true); t.eq(F.pitAvailable(2), true); t.eq(F.pitAvailable(3), true)
-		t.eq(F.pitAvailable(4), true); t.eq(F.pitAvailable(5), true); t.eq(F.pitAvailable(6), true); t.eq(F.pitAvailable(7), true); t.eq(F.pitAvailable(8), true); t.eq(F.pitAvailable(9), false)
+		t.eq(F.pitAvailable(4), true); t.eq(F.pitAvailable(5), true); t.eq(F.pitAvailable(6), true); t.eq(F.pitAvailable(7), true); t.eq(F.pitAvailable(8), true); t.eq(F.pitAvailable(9), true); t.eq(F.pitAvailable(10), false)
 		t.eq(F.pitAvailable(0), false); t.eq(F.pitAvailable(1.5), false); t.eq(F.pitAvailable("2"), false)
 		t.eq(F.pitAvailable(nil), false); t.eq(F.pitAvailable(0 / 0), false)
 	end,
@@ -95,6 +95,11 @@ return {
 		t.eq(F.formatMoney(120000000000), "$120B"); t.eq(F.formatMoney(2500000000000), "$2.5T")
 		t.eq(F.formatMoney(350000000000), "$350B"); t.eq(F.formatMoney(1100000000000), "$1.1T")
 		t.eq(F.formatMoney(3400000000000), "$3.4T"); t.eq(F.formatMoney(2500000000000000), "$2.5Qa")
+		t.eq(F.formatMoney(11000000000000), "$11T"); t.eq(F.formatMoney(35000000000000), "$35T")
+		t.eq(F.formatMoney(110000000000000), "$110T"); t.eq(F.formatMoney(12000000000000000), "$12Qa")
+		for _, v in { 11000000000000, 35000000000000, 110000000000000, 12000000000000000 } do
+			t.eq(string.find(F.formatMoney(v), "e+", 1, true), nil)
+		end
 	end,
 	["valor de venta redondeado hacia abajo"] = function(t)
 		t.eq(F.sellValue({ Roca = 3, Cobre = 1 }, 1), 18)
@@ -132,7 +137,8 @@ return {
 		t.eq(F.chestPitFor(6), 5)
 		t.eq(F.chestPitFor(7), 6)
 		t.eq(F.chestPitFor(8), 7)
-		t.eq(F.chestPitFor(9), nil)
+		t.eq(F.chestPitFor(9), 8)
+		t.eq(F.chestPitFor(10), nil)
 	end,
 	["el nombre del pozo lleva su artículo"] = function(t)
 		t.eq(F.pitWithArticle(2), "la Caverna Cristalina")
@@ -149,6 +155,34 @@ return {
 		t.eq(F.toPit(7), "a la Fosa Radiactiva")
 		t.eq(F.toPit(8), "al Abismo del Vacío")
 		t.eq(F.toPit(9), "a la Fragua Solar")
+		t.eq(F.toPit(10), "a la Dimensión Cósmica")
+	end,
+	["el Pozo 9 tiene Topacio, Rubí Solar y Núcleo Estelar sin huecos de capas"] = function(t)
+		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+		local ores = Config.Pits[9].ores
+		t.eq(#ores, 3)
+		local expected = {
+			{ "Topacio", "Topacio", 880000000000, 11000000000000 },
+			{ "RubiSolar", "Rubí Solar", 2400000000000, 35000000000000 },
+			{ "NucleoEstelar", "Núcleo Estelar", 6400000000000, 110000000000000 },
+		}
+		for i, e in expected do
+			t.eq(ores[i].id, e[1]); t.eq(ores[i].name, e[2]); t.eq(ores[i].hp, e[3]); t.eq(ores[i].reward, e[4])
+		end
+		t.eq(ores[1].firstLayer, 1)
+		for i = 2, #ores do
+			t.eq(ores[i].firstLayer, ores[i - 1].lastLayer + 1)
+		end
+		t.eq(ores[#ores].lastLayer, Config.Pit.Layers)
+		t.eq(Config.Pits[9].minTier, 9)
+		t.eq(Config.Pits[9].minPrestiges, 20)
+		t.eq(Config.Pits[9].portalTo, nil)
+		t.eq(Config.Pits[9].chestTier, nil)
+		t.eq(Config.Tiers[9].name, "Pico solar")
+		t.eq(Config.Tiers[9].powerMult % 1, 0)
+		t.eq(Config.Pits[8].portalTo, 9)
+		t.eq(Config.Pits[8].chestTier, 9)
+		t.eq(Config.Pits[10].name, "Dimensión Cósmica")
 	end,
 	["el Pozo 8 tiene Sombrita, Amatista Oscura y Materia Oscura sin huecos de capas"] = function(t)
 		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
@@ -169,8 +203,8 @@ return {
 		t.eq(ores[#ores].lastLayer, Config.Pit.Layers)
 		t.eq(Config.Pits[8].minTier, 8)
 		t.eq(Config.Pits[8].minPrestiges, 17)
-		t.eq(Config.Pits[8].portalTo, nil)
-		t.eq(Config.Pits[8].chestTier, nil)
+		t.eq(Config.Pits[8].portalTo, 9)
+		t.eq(Config.Pits[8].chestTier, 9)
 		t.eq(Config.Tiers[8].name, "Pico del vacío")
 		t.eq(Config.Tiers[8].powerMult % 1, 0)
 		t.eq(Config.Pits[7].portalTo, 8)
