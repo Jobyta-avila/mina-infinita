@@ -73,10 +73,10 @@ local function checkLamp(t, character: Model, hand: BasePart, main: BasePart?)
 end
 
 return {
-	["el pico armado de los tiers 3 a 6 tiene su propio color de cabeza"] = function(t)
+	["el pico armado de los tiers 3 a 7 tiene su propio color de cabeza"] = function(t)
 		local folder = ServerStorage:FindFirstChild("Modelos")
 		local stash = {}
-		for _, name in { "PicoTier1", "PicoTier2", "PicoTier3", "PicoTier4", "PicoTier5", "PicoTier6" } do
+		for _, name in { "PicoTier1", "PicoTier2", "PicoTier3", "PicoTier4", "PicoTier5", "PicoTier6", "PicoTier7" } do
 			local m = folder and folder:FindFirstChild(name)
 			if m then
 				m.Parent = nil
@@ -101,6 +101,11 @@ return {
 			for i, c in { c1, c2, c3, c4, c5 } do
 				t.truthy(c6 ~= c, "el tier 6 usa el color del tier " .. i)
 			end
+			local c7 = Kit.make(7):FindFirstChild("Cabeza").Color
+			for i, c in { c1, c2, c3, c4, c5, c6 } do
+				t.truthy(c7 ~= c, "el tier 7 usa el color del tier " .. i)
+			end
+			t.eq(c7, Color3.fromRGB(101, 163, 13))
 		end)
 		for _, m in stash do
 			m.Parent = folder
