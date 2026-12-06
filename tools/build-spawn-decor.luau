@@ -17,6 +17,9 @@ local folder = Instance.new("Folder")
 folder.Name = "Decoracion"
 
 local GROUND = 0.5
+-- Tinte de las paredes del cañón: SurfaceAppearance.Color multiplica el ColorMap. Lleva el marrón de
+-- PaletaEntorno (164, 112, 76) a un chocolate rojizo (~82, 46, 36) sin volver a subir la textura.
+local WALL_TINT = Color3.fromRGB(128, 105, 121)
 local rng = Random.new(7)
 
 -- Centro de la caja de cada prop respecto de su origen de Blender (centro de la base), en ejes locales de Roblox:
@@ -53,6 +56,12 @@ local function place(name: string, x: number, z: number, yaw: number, scale: (nu
 	p.Anchored = true
 	p.CanCollide = if collide == nil then true else collide
 	p.CFrame = CFrame.new(x, GROUND + (y or 0), z) * CFrame.Angles(0, yaw, 0) * CFrame.new(OFFSET[name] * s)
+	if name:find("^Env_CliffWall") then
+		local sa = p:FindFirstChildOfClass("SurfaceAppearance")
+		if sa then
+			sa.Color = WALL_TINT
+		end
+	end
 	p.Parent = folder
 	return p
 end

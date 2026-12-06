@@ -65,8 +65,8 @@ plaza.Name = "Plaza"
 plaza.Anchored = true
 plaza.Size = Vector3.new(80, 1, 80)
 plaza.Position = Vector3.new(0, 0, 0)
-plaza.Material = Enum.Material.Cobblestone
-plaza.Color = Color3.fromRGB(130, 125, 115)
+plaza.Material = Enum.Material.Grass
+plaza.Color = Color3.fromRGB(78, 138, 70) -- pasto, entre los verdes de Env_PineTree
 plaza.Parent = spawnFolder
 
 local sl = workspace:FindFirstChildOfClass("SpawnLocation") or Instance.new("SpawnLocation")
