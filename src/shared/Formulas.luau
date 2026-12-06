@@ -13,6 +13,9 @@ end
 -- Cuántos niveles de una mejora se pueden comprar desde `level` con `money`, y su costo total.
 -- Se detiene cuando falta dinero o cuando el siguiente nivel ya no sube la estadística (tope).
 function Formulas.maxAffordable(stat: string, level: number, money: number): (number, number)
+	if money ~= money or money == math.huge then
+		return 0, 0 -- NaN o infinito: el bucle no terminaría nunca (los costos también llegan a infinito)
+	end
 	local n, total = 0, 0
 	while Formulas.statValue(stat, level + n + 1) ~= Formulas.statValue(stat, level + n) do
 		local cost = Formulas.upgradeCost(level + n)

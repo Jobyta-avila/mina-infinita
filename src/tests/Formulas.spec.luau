@@ -25,6 +25,14 @@ return {
 		t.truthy(cost <= 1e30)
 		t.truthy(cost + F.upgradeCost(n) > 1e30)
 	end,
+	["max: dinero infinito o NaN no cuelga y no compra"] = function(t)
+		local n, cost = F.maxAffordable("Power", 0, math.huge)
+		t.eq(n, 0)
+		t.eq(cost, 0)
+		n, cost = F.maxAffordable("Power", 0, 0 / 0)
+		t.eq(n, 0)
+		t.eq(cost, 0)
+	end,
 	["costo de mejora por nivel"] = function(t)
 		t.eq(F.upgradeCost(0), 10)
 		t.eq(F.upgradeCost(1), 11)
