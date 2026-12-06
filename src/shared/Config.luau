@@ -188,7 +188,7 @@ Config.Pits = {
 			{ id = "NucleoEstelar", name = "Núcleo Estelar", hp = 6400000000000, reward = 110000000000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(251, 191, 36), material = Enum.Material.Neon, model = "Block_StellarCore" },
 		},
 		minTier = 9,
-		portalPrice = 10000000000000000, -- provisional (tools/pacing-sim-pozo9.luau)
+		portalPrice = 100000000000000000, -- tools/pacing-sim-pozo9.luau (límite 250 min)
 		minPrestiges = 20,
 		portalColor = Color3.fromRGB(251, 191, 36),
 		wallColor = Color3.fromRGB(226, 204, 150),
@@ -218,7 +218,7 @@ Config.Tiers = {
 	{ name = "Pico ancestral", price = 0, powerMult = 8000 }, -- tools/pacing-sim-pozo6.luau
 	{ name = "Pico de fisión", price = 0, powerMult = 160000 }, -- tools/pacing-sim-pozo7.luau
 	{ name = "Pico del vacío", price = 0, powerMult = 3200000 }, -- tools/pacing-sim-pozo8.luau
-	{ name = "Pico solar", price = 0, powerMult = 64000000 }, -- provisional (tools/pacing-sim-pozo9.luau)
+	{ name = "Pico solar", price = 0, powerMult = 64000000 }, -- tools/pacing-sim-pozo9.luau
 } ::{ { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 
