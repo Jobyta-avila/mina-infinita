@@ -84,7 +84,7 @@ function UpgradeMenu.start()
 	panel.Size = UDim2.fromScale(0.5, 0.72)
 	local sizeLimit = Instance.new("UISizeConstraint")
 	sizeLimit.MinSize = Vector2.new(300, 220)
-	sizeLimit.MaxSize = Vector2.new(560, 440)
+	sizeLimit.MaxSize = Vector2.new(640, 440) -- más ancho por el botón Max
 	sizeLimit.Parent = panel
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0.04, 0)
@@ -122,8 +122,10 @@ function UpgradeMenu.start()
 	close.Size = UDim2.fromScale(0.26, 1)
 	close.Parent = header
 
-	-- Fila con texto a la izquierda y botón de compra a la derecha.
-	local function makeRow(name: string, order: number, onBuy: () -> ()): { info: TextLabel, buy: ImageButton }
+	type Row = { info: TextLabel, buy: ImageButton, max: ImageButton? }
+
+	-- Fila con texto a la izquierda y botón de compra a la derecha; con `onMax`, además un botón Max más angosto.
+	local function makeRow(name: string, order: number, onBuy: () -> (), onMax: (() -> ())?): Row
 		local row = Instance.new("Frame")
 		row.Name = name
 		row.LayoutOrder = order
@@ -135,7 +137,7 @@ function UpgradeMenu.start()
 		local info = Instance.new("TextLabel")
 		info.Name = "Info"
 		info.Position = UDim2.fromScale(0.03, 0.1)
-		info.Size = UDim2.fromScale(0.62, 0.8)
+		info.Size = UDim2.fromScale(if onMax then 0.5 else 0.62, 0.8)
 		info.BackgroundTransparency = 1
 		info.TextColor3 = Color3.new(1, 1, 1)
 		info.TextScaled = true
@@ -149,17 +151,31 @@ function UpgradeMenu.start()
 		local buy = UiStyle.button("Primary", "")
 		buy.Name = "Comprar"
 		buy.AnchorPoint = Vector2.new(1, 0.5)
-		buy.Position = UDim2.fromScale(0.97, 0.5)
-		buy.Size = UDim2.fromScale(0.3, 0.8)
+		buy.Position = UDim2.fromScale(if onMax then 0.79 else 0.97, 0.5)
+		buy.Size = UDim2.fromScale(if onMax then 0.26 else 0.3, 0.8)
 		buy.Parent = row
 		buy.Activated:Connect(onBuy)
-		return { info = info, buy = buy }
+
+		local max: ImageButton? = nil
+		if onMax then
+			local m = UiStyle.button("Max", "Max")
+			m.Name = "Max"
+			m.AnchorPoint = Vector2.new(1, 0.5)
+			m.Position = UDim2.fromScale(0.97, 0.5)
+			m.Size = UDim2.fromScale(0.17, 0.8)
+			m.Parent = row
+			m.Activated:Connect(onMax)
+			max = m
+		end
+		return { info = info, buy = buy, max = max }
 	end
 
-	local rows: { [string]: { info: TextLabel, buy: ImageButton } } = {}
+	local rows: { [string]: Row } = {}
 	for index, stat in STATS do
 		rows[stat.id] = makeRow(stat.id, index, function()
 			BuyUpgrade:FireServer(stat.id)
+		end, function()
+			BuyUpgrade:FireServer(stat.id, true) -- compra max: el servidor recalcula con el dinero real
 		end)
 	end
 	local tierRow = makeRow("Tier", #STATS + 1, function() end)
@@ -193,6 +209,9 @@ function UpgradeMenu.start()
 				row.info.Text = string.format("%s  Nv %d  ·  %s", stat.name, level, formatStat(stat.id, current))
 				UiStyle.setText(row.buy, "Máximo")
 				UiStyle.setKind(row.buy, "Disabled")
+				if row.max then
+					row.max.Visible = false
+				end
 			else
 				local cost = Formulas.upgradeCost(level)
 				row.info.Text = string.format(
@@ -204,6 +223,13 @@ function UpgradeMenu.start()
 				)
 				UiStyle.setText(row.buy, "Comprar " .. Formulas.formatMoney(cost))
 				UiStyle.setKind(row.buy, if money >= cost then "Primary" else "Disabled")
+				local maxButton = row.max
+				if maxButton then
+					local n = Formulas.maxAffordable(stat.id, level, money)
+					maxButton.Visible = true
+					UiStyle.setText(maxButton, if n > 0 then "Max ×" .. n else "Max")
+					UiStyle.setKind(maxButton, if n > 0 then "Max" else "Disabled")
+				end
 			end
 		end
 		-- Fila informativa: el pico se gana en el cofre del fondo, ya no se compra.
