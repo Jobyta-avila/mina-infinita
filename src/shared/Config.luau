@@ -152,7 +152,7 @@ Config.Pits = {
 			{ id = "Plutonio", name = "Plutonio", hp = 16000000000, reward = 120000000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(132, 226, 48), material = Enum.Material.Neon, model = "Block_Plutonium" },
 		},
 		minTier = 7,
-		portalPrice = 5000000000000, -- provisional hasta tools/pacing-sim-pozo7.luau
+		portalPrice = 15000000000000, -- tools/pacing-sim-pozo7.luau (límite subido a 160 min)
 		minPrestiges = 14,
 		portalColor = Color3.fromRGB(163, 230, 53),
 		wallColor = Color3.fromRGB(58, 62, 56),
@@ -180,7 +180,7 @@ Config.Tiers = {
 	{ name = "Pico de diamante", price = 0, powerMult = 25 }, -- tools/pacing-sim-pozo4.luau
 	{ name = "Pico criogénico", price = 0, powerMult = 400 }, -- tools/pacing-sim-pozo5.luau
 	{ name = "Pico ancestral", price = 0, powerMult = 8000 }, -- tools/pacing-sim-pozo6.luau
-	{ name = "Pico de fisión", price = 0, powerMult = 160000 }, -- provisional hasta tools/pacing-sim-pozo7.luau
+	{ name = "Pico de fisión", price = 0, powerMult = 160000 }, -- tools/pacing-sim-pozo7.luau
 } ::{ { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 
