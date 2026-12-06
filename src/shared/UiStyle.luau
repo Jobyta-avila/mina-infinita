@@ -20,6 +20,7 @@ export type Kind =
 	| "Prestige"
 	| "Tab"
 	| "TabActive"
+	| "Max"
 
 type Imageable = ImageButton | ImageLabel
 
@@ -48,6 +49,7 @@ UiStyle.Images = {
 	Prestige = { id = "rbxassetid://89723055562535", slice = BUTTON },
 	Tab = { id = "rbxassetid://81099873148987", slice = BUTTON },
 	TabActive = { id = "rbxassetid://95544444474230", slice = BUTTON },
+	Max = { id = "rbxassetid://130310036546112", slice = BUTTON },
 } :: { [Kind]: { id: string, slice: Rect } }
 
 UiStyle.LockIcon = "rbxassetid://100138150763979"
@@ -73,6 +75,7 @@ UiStyle.Fallback = {
 	Prestige = Color3.fromRGB(140, 70, 200),
 	Tab = Color3.fromRGB(84, 79, 106),
 	TabActive = Color3.fromRGB(160, 98, 220),
+	Max = Color3.fromRGB(200, 140, 40),
 } :: { [Kind]: Color3 }
 
 local CORNER = "Esquinas"

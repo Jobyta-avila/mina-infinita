@@ -1,10 +1,10 @@
 # Imágenes de la interfaz
 
-Exportadas del archivo de Figma **"Mina Incremental · Botones"** (https://www.figma.com/design/8HE90oZ9Rylwa3aWhWj22N), páginas "Botones UI" y "UI Fase 1", más la sección "UI Fase 2B". Cada imagen es un componente de Figma.
+Exportadas del archivo de Figma **"Mina Incremental · Botones"** (https://www.figma.com/design/8HE90oZ9Rylwa3aWhWj22N), páginas "Botones UI" y "UI Fase 1", más la sección "UI Fase 2B" (con el botón Max). Cada imagen es un componente de Figma.
 
 Están dibujadas a **2×**: el PNG ya tiene el tamaño final en píxeles (se exportan a escala 1 desde Figma). No llevan texto; Roblox escribe el texto encima.
 
-Las 20 imágenes ya están en esta carpeta y subidas a Roblox. Los ids viven en `UiStyle.Images` (`src/shared/UiStyle.luau`).
+Las 21 imágenes ya están en esta carpeta y subidas a Roblox. Los ids viven en `UiStyle.Images` (`src/shared/UiStyle.luau`).
 
 | Archivo | Uso (`UiStyle` Kind) | Tamaño (px) | `SliceCenter` | `rbxassetid` |
 | ------- | -------------------- | ----------- | ------------- | ------------ |
@@ -28,6 +28,7 @@ Las 20 imágenes ya están en esta carpeta y subidas a Roblox. Los ids viven en 
 | `Tab.png` | Pestaña sin seleccionar del panel de prestigio | 128 × 64 | `Rect.new(16, 16, 112, 48)` | 81099873148987 |
 | `TabActive.png` | Pestaña seleccionada | 128 × 64 | `Rect.new(16, 16, 112, 48)` | 95544444474230 |
 | `Cristal.png` | Icono de Cristal (`UiStyle.CrystalIcon`), fondo transparente | 64 × 64 | — (no es 9-slice, `ScaleType.Fit`) | 133017891753328 |
+| `Max.png` | Botón "Max ×N" del menú de mejoras (ámbar) | 128 × 64 | `Rect.new(16, 16, 112, 48)` | 130310036546112 |
 
 El relleno de la barra no debe quedar más angosto que 20 px de imagen (10 px en pantalla con `SliceScale = 0.5`). Con 0 objetos, mejor ocultarlo.
 

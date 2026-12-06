@@ -32,6 +32,11 @@ return {
 			t.eq(UiStyle.button("Prestige", "Prestigiar").BackgroundColor3, Color3.fromRGB(140, 70, 200))
 		end)
 	end,
+	["el botón max sin imagen es ámbar"] = function(t)
+		withImage("Max", "", function()
+			t.eq(UiStyle.button("Max", "Max ×3").BackgroundColor3, Color3.fromRGB(200, 140, 40))
+		end)
+	end,
 	["con imagen el botón usa la imagen estirada"] = function(t)
 		withImage("Primary", "rbxassetid://1", function()
 			local b = UiStyle.button("Primary", "Comprar")
