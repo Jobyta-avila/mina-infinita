@@ -112,16 +112,16 @@ return {
 	end,
 	["destinos inválidos se rechazan"] = function(t)
 		local s = PlayerState.new(1)
-		s.unlockedPit = 7
-		for _, bad in { 0, 8, 99, 1.5, "1", nil, {}, 0 / 0 } do
+		s.unlockedPit = 8
+		for _, bad in { 0, 9, 99, 1.5, "1", nil, {}, 0 / 0 } do
 			t.eq(TravelService.canEnter(s, bad :: any), false, tostring(bad))
 		end
 	end,
-	["no se puede viajar al Pozo 8"] = function(t)
+	["no se puede viajar al Pozo 9"] = function(t)
 		local s = PlayerState.new(1)
-		s.unlockedPit = 8
-		t.eq(TravelService.canEnter(s, 7), true)
-		t.eq(TravelService.canEnter(s, 8), false)
+		s.unlockedPit = 9
+		t.eq(TravelService.canEnter(s, 8), true)
+		t.eq(TravelService.canEnter(s, 9), false)
 	end,
 	["la última profundidad se cuenta por pozo"] = function(t)
 		local s = PlayerState.new(1)
