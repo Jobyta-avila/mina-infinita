@@ -18,6 +18,7 @@ local HEAD_COLORS: { [number]: Color3 } = {
 	[6] = Color3.fromRGB(212, 175, 55), -- oro antiguo (ancestral)
 	[7] = Color3.fromRGB(101, 163, 13), -- verde uranio (fisión)
 	[8] = Color3.fromRGB(139, 92, 246), -- amatista (vacío)
+	[9] = Color3.fromRGB(251, 191, 36), -- oro solar
 }
 
 -- Altura del agarre del modelo importado por tier (el origen de la malla es el centro de su caja).
@@ -30,6 +31,7 @@ local IMPORTED_GRIP_POS: { [number]: Vector3 } = {
 	[6] = Vector3.new(0, -0.63, 0), -- copia del 5 con gema de jade (solo crece en Y: el agarre no cambia)
 	[7] = Vector3.new(0, -0.63, 0), -- copia del 5 con barra de uranio y placas (medido: -0.628)
 	[8] = Vector3.new(0, -0.63, 0), -- copia del 5 con núcleo y cristales de amatista (medido: -0.628)
+	[9] = Vector3.new(0, -0.63, 0), -- copia del 5 con estrella solar y cristales de topacio (medido: -0.628)
 }
 
 -- La cabeza del pico va a lo largo del eje X del mango; girado 90° en Y, las puntas miran al frente.
