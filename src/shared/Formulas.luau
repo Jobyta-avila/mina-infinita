@@ -10,6 +10,21 @@ function Formulas.upgradeCost(level: number): number
 	return math.floor(Config.UpgradeBaseCost * Config.UpgradeCostGrowth ^ level)
 end
 
+-- Cuántos niveles de una mejora se pueden comprar desde `level` con `money`, y su costo total.
+-- Se detiene cuando falta dinero o cuando el siguiente nivel ya no sube la estadística (tope).
+function Formulas.maxAffordable(stat: string, level: number, money: number): (number, number)
+	local n, total = 0, 0
+	while Formulas.statValue(stat, level + n + 1) ~= Formulas.statValue(stat, level + n) do
+		local cost = Formulas.upgradeCost(level + n)
+		if total + cost > money then
+			break
+		end
+		total += cost
+		n += 1
+	end
+	return n, total
+end
+
 -- Valor de una estadística en un nivel dado, respetando su máximo si lo tiene.
 function Formulas.statValue(stat: string, level: number): number
 	local def = Config.Upgrades[stat]

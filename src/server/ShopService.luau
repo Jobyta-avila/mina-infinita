@@ -41,6 +41,28 @@ function ShopService.buyUpgrade(state: PlayerState.State, stat: string): (boolea
 	return true, nil
 end
 
+-- Compra de una vez todos los niveles de una mejora que alcance el dinero (botón Max).
+-- Devuelve (true, nil, niveles) o (false, motivo).
+function ShopService.buyUpgradeMax(state: PlayerState.State, stat: string): (boolean, string?, number?)
+	if typeof(stat) ~= "string" or Config.Upgrades[stat] == nil then
+		return false, "UnknownStat"
+	end
+	local level = state.levels[stat] or 0
+	if Formulas.statValue(stat, level + 1) == Formulas.statValue(stat, level) then
+		return false, "MaxLevel"
+	end
+	local n, cost = Formulas.maxAffordable(stat, level, state.money)
+	if n == 0 then
+		return false, "NotEnoughMoney"
+	end
+	state.money -= cost
+	state.levels[stat] = level + n
+	if stat == "Capacity" then
+		PlayerState.refreshCapacity(state)
+	end
+	return true, nil, n
+end
+
 -- Compra la lámpara de minero: una sola vez por ronda. Devuelve (false, motivo) si no se puede.
 function ShopService.buyLamp(state: PlayerState.State): (boolean, string?)
 	if state.hasLamp then

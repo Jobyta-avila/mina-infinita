@@ -80,13 +80,19 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	end
 end)
 
--- Compra de mejoras pedida desde el menú del cliente.
-Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: any)
+-- Compra de mejoras pedida desde el menú del cliente. Con `max == true` compra todos los niveles que alcance el dinero;
+-- cualquier otro valor compra un solo nivel.
+Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: any, max: any)
 	local state = PlayerState.get(player)
 	if not state then
 		return
 	end
-	local ok, reason = ShopService.buyUpgrade(state, stat)
+	local ok, reason
+	if max == true then
+		ok, reason = ShopService.buyUpgradeMax(state, stat)
+	else
+		ok, reason = ShopService.buyUpgrade(state, stat)
+	end
 	if ok then
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Upgraded", stat)

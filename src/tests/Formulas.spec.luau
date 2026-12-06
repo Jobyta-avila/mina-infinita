@@ -1,6 +1,30 @@
 local F = require(game:GetService("ReplicatedStorage").Shared.Formulas)
 
 return {
+	["max: niveles que alcanzan con el dinero"] = function(t)
+		-- costos desde 0: 10, 11, 13, 15, 17
+		local n, cost = F.maxAffordable("Power", 0, 49)
+		t.eq(n, 4)
+		t.eq(cost, 49)
+		n, cost = F.maxAffordable("Power", 0, 48)
+		t.eq(n, 3)
+		t.eq(cost, 34)
+		n, cost = F.maxAffordable("Power", 0, 9)
+		t.eq(n, 0)
+		t.eq(cost, 0)
+	end,
+	["max: la velocidad se corta en su tope"] = function(t)
+		local n, cost = F.maxAffordable("Speed", 38, 1e12)
+		t.eq(n, 2)
+		t.eq(cost, F.upgradeCost(38) + F.upgradeCost(39))
+		t.eq((F.maxAffordable("Speed", 40, 1e12)), 0)
+	end,
+	["max: con muchísimo dinero no se pasa"] = function(t)
+		local n, cost = F.maxAffordable("Power", 0, 1e30)
+		t.truthy(n > 100)
+		t.truthy(cost <= 1e30)
+		t.truthy(cost + F.upgradeCost(n) > 1e30)
+	end,
 	["costo de mejora por nivel"] = function(t)
 		t.eq(F.upgradeCost(0), 10)
 		t.eq(F.upgradeCost(1), 11)

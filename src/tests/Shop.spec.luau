@@ -47,6 +47,40 @@ return {
 		t.eq(s.money, 1e12)
 		t.eq(s.levels.Speed, 40)
 	end,
+	["comprar max sube varios niveles y cobra la suma"] = function(t)
+		local s = PlayerState.new(1)
+		s.money = 49
+		local ok, reason, n = ShopService.buyUpgradeMax(s, "Power")
+		t.eq(ok, true)
+		t.eq(reason, nil)
+		t.eq(n, 4)
+		t.eq(s.money, 0)
+		t.eq(s.levels.Power, 4)
+	end,
+	["comprar max sin dinero no compra"] = function(t)
+		local s = PlayerState.new(1)
+		s.money = 5
+		local ok, reason = ShopService.buyUpgradeMax(s, "Power")
+		t.eq(ok, false)
+		t.eq(reason, "NotEnoughMoney")
+		t.eq(s.money, 5)
+		t.eq(s.levels.Power, 0)
+	end,
+	["comprar max con velocidad al tope o mejora inventada"] = function(t)
+		local s = PlayerState.new(1)
+		s.levels.Speed = 40
+		s.money = 1e12
+		t.eq(select(2, ShopService.buyUpgradeMax(s, "Speed")), "MaxLevel")
+		t.eq(s.money, 1e12)
+		t.eq(select(2, ShopService.buyUpgradeMax(s, "Hack")), "UnknownStat")
+	end,
+	["comprar max de capacidad agranda la mochila"] = function(t)
+		local s = PlayerState.new(1)
+		s.money = 21
+		ShopService.buyUpgradeMax(s, "Capacity")
+		t.eq(s.levels.Capacity, 2)
+		t.eq(s.backpack.capacity, 30)
+	end,
 	["comprar capacidad agranda la mochila"] = function(t)
 		local s = PlayerState.new(1)
 		s.money = 10
