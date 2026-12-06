@@ -38,7 +38,7 @@ export type PerkDef = { name: string, costPerLevel: number, perLevel: number, ma
 
 local Config = {}
 
--- Pozos. Los ids de mineral son únicos entre pozos. El Pozo 7 no tiene minerales (próximamente).
+-- Pozos. Los ids de mineral son únicos entre pozos. El Pozo 8 no tiene minerales (próximamente).
 Config.Pits = {
 	{
 		id = 1,
@@ -137,6 +137,8 @@ Config.Pits = {
 		minTier = 6,
 		portalPrice = 400000000000, -- tools/pacing-sim-pozo6.luau
 		minPrestiges = 11,
+		portalTo = 7,
+		chestTier = 7,
 		portalColor = Color3.fromRGB(76, 175, 80),
 		wallColor = Color3.fromRGB(74, 86, 70),
 		wallMaterial = Enum.Material.Slate,
@@ -144,11 +146,27 @@ Config.Pits = {
 	{
 		id = 7,
 		name = "Fosa Radiactiva",
-		ores = {},
+		ores = {
+			{ id = "Titanio", name = "Titanio", hp = 2200000000, reward = 11000000000, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(113, 128, 150), material = Enum.Material.Metal, model = "Block_Titanium" },
+			{ id = "Uranio", name = "Uranio", hp = 6000000000, reward = 36000000000, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(57, 255, 20), material = Enum.Material.Neon, model = "Block_Uranium" },
+			{ id = "Plutonio", name = "Plutonio", hp = 16000000000, reward = 120000000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(132, 226, 48), material = Enum.Material.Neon, model = "Block_Plutonium" },
+		},
 		minTier = 7,
-		portalPrice = 0,
+		portalPrice = 5000000000000, -- provisional hasta tools/pacing-sim-pozo7.luau
+		minPrestiges = 14,
+		portalColor = Color3.fromRGB(163, 230, 53),
 		wallColor = Color3.fromRGB(58, 62, 56),
 		wallMaterial = Enum.Material.DiamondPlate,
+	},
+	{
+		id = 8,
+		name = "Abismo del Vacío",
+		article = "el",
+		ores = {},
+		minTier = 8,
+		portalPrice = 0,
+		wallColor = Color3.fromRGB(36, 30, 46),
+		wallMaterial = Enum.Material.Basalt,
 	},
 } :: { PitDef }
 
@@ -162,6 +180,7 @@ Config.Tiers = {
 	{ name = "Pico de diamante", price = 0, powerMult = 25 }, -- tools/pacing-sim-pozo4.luau
 	{ name = "Pico criogénico", price = 0, powerMult = 400 }, -- tools/pacing-sim-pozo5.luau
 	{ name = "Pico ancestral", price = 0, powerMult = 8000 }, -- tools/pacing-sim-pozo6.luau
+	{ name = "Pico de fisión", price = 0, powerMult = 160000 }, -- provisional hasta tools/pacing-sim-pozo7.luau
 } ::{ { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 
