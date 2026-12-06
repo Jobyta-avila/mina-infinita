@@ -206,7 +206,7 @@ Config.Pits = {
 			{ id = "Singularidad", name = "Singularidad", hp = 128000000000000, reward = 3520000000000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(0, 245, 212), material = Enum.Material.Neon, model = "Block_Singularity" },
 		},
 		minTier = 10,
-		portalPrice = 1000000000000000000, -- provisional hasta tools/pacing-sim-pozo10.luau
+		portalPrice = 8000000000000000000, -- tools/pacing-sim-pozo10.luau (límite 300 min)
 		minPrestiges = 23,
 		portalColor = Color3.fromRGB(34, 211, 238),
 		wallColor = Color3.fromRGB(22, 30, 58),
@@ -237,7 +237,7 @@ Config.Tiers = {
 	{ name = "Pico de fisión", price = 0, powerMult = 160000 }, -- tools/pacing-sim-pozo7.luau
 	{ name = "Pico del vacío", price = 0, powerMult = 3200000 }, -- tools/pacing-sim-pozo8.luau
 	{ name = "Pico solar", price = 0, powerMult = 64000000 }, -- tools/pacing-sim-pozo9.luau
-	{ name = "Pico cósmico", price = 0, powerMult = 1280000000 }, -- provisional hasta tools/pacing-sim-pozo10.luau
+	{ name = "Pico cósmico", price = 0, powerMult = 640000000 }, -- tools/pacing-sim-pozo10.luau
 } ::{ { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 
