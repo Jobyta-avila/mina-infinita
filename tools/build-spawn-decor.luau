@@ -21,6 +21,8 @@ local GROUND = 0.5
 -- Tinte de las paredes del cañón: SurfaceAppearance.Color multiplica el ColorMap. Lleva el marrón de
 -- PaletaEntorno (164, 112, 76) a un chocolate rojizo (~82, 46, 36) sin volver a subir la textura.
 local WALL_TINT = Color3.fromRGB(128, 105, 121)
+-- Las montañas de fondo, más oscuras que el cañón para que se lean como lejanas.
+local MOUNTAIN_TINT = Color3.fromRGB(104, 88, 104)
 local rng = Random.new(7)
 
 -- Centro de la caja de cada prop respecto de su origen de Blender (centro de la base), en ejes locales de Roblox:
@@ -36,6 +38,9 @@ local OFFSET = {
 	Env_CliffWall_Wide = Vector3.new(0, 7.631, -0.443),
 	Env_CliffWall_Ledge = Vector3.new(0, 8.254, -0.546),
 	Env_CliffWall_Corner = Vector3.new(-3.95, 7.652, -3.95),
+	Env_Mountain_Peak = Vector3.new(1.014, 27.5, -0.673),
+	Env_Mountain_Twin = Vector3.new(-1.397, 25, -1.228),
+	Env_Mountain_Ridge = Vector3.new(-1.198, 17.5, -0.342),
 }
 
 -- Ángulo Y con el que el frente (LookVector) mira hacia la dirección (dx, dz).
@@ -57,10 +62,11 @@ local function place(name: string, x: number, z: number, yaw: number, scale: (nu
 	p.Anchored = true
 	p.CanCollide = if collide == nil then true else collide
 	p.CFrame = CFrame.new(x, GROUND + (y or 0), z) * CFrame.Angles(0, yaw, 0) * CFrame.new(OFFSET[name] * s)
-	if name:find("^Env_CliffWall") then
+	local tint = if name:find("^Env_CliffWall") then WALL_TINT elseif name:find("^Env_Mountain") then MOUNTAIN_TINT else nil
+	if tint then
 		local sa = p:FindFirstChildOfClass("SurfaceAppearance")
 		if sa then
-			sa.Color = WALL_TINT
+			sa.Color = tint
 		end
 	end
 	p.Parent = folder
@@ -224,6 +230,38 @@ do
 	wall("Oeste", WEST - THICK / 2, (NORTH + SOUTH) / 2, THICK, d)
 	wall("Este", EAST + THICK / 2, (NORTH + SOUTH) / 2, THICK, d)
 	barrier.Parent = folder
+end
+
+-- Montañas de fondo y suelo exterior ------------------------------------------------------------------
+-- Un anillo cerrado de montañas detrás del cañón (radio ~100, 90–130 de alto, solapadas) y una placa de tierra
+-- debajo, para que no se vea el Baseplate desde la plaza, la valla ni con la cámara alejada. Sin colisión: la
+-- barrera ya impide llegar. Usan su propio Random para no cambiar el acomodo de lo de arriba.
+do
+	local mrng = Random.new(85)
+	local RING = { -- pieza, escala mínima y máxima (altura final 90–130)
+		{ "Env_Mountain_Peak", 1.7, 2.3 }, { "Env_Mountain_Ridge", 2.6, 3.2 }, { "Env_Mountain_Twin", 1.8, 2.5 },
+		{ "Env_Mountain_Peak", 1.9, 2.3 }, { "Env_Mountain_Ridge", 2.6, 3.0 }, { "Env_Mountain_Twin", 2.0, 2.5 },
+		{ "Env_Mountain_Ridge", 2.7, 3.2 }, { "Env_Mountain_Peak", 1.7, 2.2 }, { "Env_Mountain_Twin", 1.9, 2.4 },
+		{ "Env_Mountain_Ridge", 2.6, 3.1 },
+	}
+	for i, m in RING do
+		local a = (i - 1) * math.pi * 2 / #RING + math.rad(mrng:NextNumber(-4, 4))
+		local r = mrng:NextNumber(97, 103)
+		local x, z = r * math.cos(a), r * math.sin(a)
+		local s = mrng:NextNumber(m[2], m[3])
+		place(m[1], x, z, facing(-x, -z) + math.rad(mrng:NextNumber(-6, 6)), s, 0, false)
+	end
+	local ground = Instance.new("Part")
+	ground.Name = "SueloExterior"
+	ground.Anchored = true
+	ground.CanCollide = false
+	ground.CanTouch = false
+	ground.Material = Enum.Material.Sand -- Ground color tierra se leía gris plano con la bruma
+	ground.Color = Color3.fromRGB(150, 98, 70)
+	-- del tamaño del Baseplate (2048): desde la cámara alta se ve por encima de las montañas; no llega a los pozos (x ≈ 2000)
+	ground.Size = Vector3.new(2048, 1, 2048)
+	ground.CFrame = CFrame.new(0, GROUND - 0.2 - 0.5, 0) -- la cara de arriba queda en y = 0.3, bajo la plaza (0.5)
+	ground.Parent = folder
 end
 
 folder.Parent = spawnFolder
