@@ -249,7 +249,12 @@ do
 		local r = mrng:NextNumber(97, 103)
 		local x, z = r * math.cos(a), r * math.sin(a)
 		local s = mrng:NextNumber(m[2], m[3])
-		place(m[1], x, z, facing(-x, -z) + math.rad(mrng:NextNumber(-6, 6)), s, 0, false)
+		-- la base se hunde un poco en SueloExterior (cara de arriba en 0.3) para que no quede rendija debajo;
+		-- sin sombra: con el sol bajo taparía la plaza
+		local mt = place(m[1], x, z, facing(-x, -z) + math.rad(mrng:NextNumber(-6, 6)), s, -0.3, false)
+		if mt then
+			mt.CastShadow = false
+		end
 	end
 	local ground = Instance.new("Part")
 	ground.Name = "SueloExterior"
