@@ -36,6 +36,34 @@ return {
 		t.truthy(s.levels.Power > 1, "nivel: " .. tostring(s.levels.Power))
 		t.truthy(s.money >= 0, "dinero negativo: " .. tostring(s.money))
 	end,
+	["con dinero sobre 2^63 comprar una mejora cobra y no deja el dinero negativo"] = function(t)
+		local Formulas = require(game:GetService("ReplicatedStorage").Shared.Formulas)
+		local L = 0
+		while Formulas.upgradeCost(L) <= 1e5 do
+			L += 1
+		end
+		local s = PlayerState.new(1)
+		s.money = 2e19
+		s.levels.Power = L
+		local ok = ShopService.buyUpgrade(s, "Power")
+		t.eq(ok, true)
+		t.eq(s.levels.Power, L + 1)
+		t.truthy(s.money >= 0 and s.money < 2e19, "dinero: " .. tostring(s.money))
+	end,
+	["con dinero sobre 2^63 comprar Max cobra y no deja el dinero negativo"] = function(t)
+		local Formulas = require(game:GetService("ReplicatedStorage").Shared.Formulas)
+		local L = 0
+		while Formulas.upgradeCost(L) <= 1e5 do
+			L += 1
+		end
+		local s = PlayerState.new(1)
+		s.money = 2e19
+		s.levels.Power = L
+		local ok = ShopService.buyUpgradeMax(s, "Power")
+		t.eq(ok, true)
+		t.truthy(s.levels.Power > L + 1, "nivel: " .. tostring(s.levels.Power))
+		t.truthy(s.money >= 0 and s.money < 2e19, "dinero: " .. tostring(s.money))
+	end,
 	["sin dinero suficiente no compra"] = function(t)
 		local s = PlayerState.new(1)
 		s.money = 5
