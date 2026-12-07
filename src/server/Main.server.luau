@@ -29,14 +29,20 @@ local ChestService = require(script.Parent.ChestService)
 local PrestigeService = require(script.Parent.PrestigeService)
 local SaveService = require(script.Parent.SaveService)
 local AdminService = require(script.Parent.AdminService)
+local RelicService = require(script.Parent.RelicService)
+local TitleService = require(script.Parent.TitleService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
+local RelicConfig = require(ReplicatedStorage.Shared.RelicConfig)
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle" } do
 	Remotes.get(name)
 end
 
 local Notify = Remotes.get("Notify")
+local RelicFound = Remotes.get("RelicFound")
+local MythicAnnounce = Remotes.get("MythicAnnounce")
+local relicRng = Random.new()
 
 -- Golpe pedido por el cliente: el servidor valida distancia, dueño y ritmo.
 Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: any)
@@ -58,6 +64,20 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 		return
 	end
 	PlayerState.publish(player, state)
+	-- Cualquier bloque roto tira reliquia en el pozo donde está el jugador (el azar es del servidor).
+	if (result == "Broken" or result == "BrokenNoOre") and state.pit then
+		local relicId, newTitles = RelicService.onBlockBroken(state, state.pit, relicRng:NextNumber())
+		if relicId then
+			if player.Parent then
+				RelicFound:FireClient(player, relicId, newTitles)
+			end
+			local relic = RelicConfig.byId[relicId]
+			if relic and relic.rarity == "Mitica" then
+				MythicAnnounce:FireAllClients(player.DisplayName, relicId)
+			end
+			TitleService.apply(player, state) -- RelicCount y la lista de reliquias cambian siempre
+		end
+	end
 	if result == "BrokenNoOre" then
 		local def = Config.Pits[state.pit]
 		Notify:FireClient(player, "TierTooLow", if def then def.minTier else nil)
@@ -168,6 +188,23 @@ Remotes.get("BuyPerk").OnServerEvent:Connect(function(player: Player, perk: any)
 	else
 		Notify:FireClient(player, reason)
 	end
+end)
+
+-- Equipar o quitar ("") un título ganado, desde el álbum. Una vez cada 0.5 s por jugador.
+local lastEquip: { [Player]: number } = {}
+Remotes.get("EquipTitle").OnServerEvent:Connect(function(player: Player, titleId: any)
+	local state = PlayerState.get(player)
+	local now = os.clock()
+	if not state or now - (lastEquip[player] or -math.huge) < 0.5 then
+		return
+	end
+	lastEquip[player] = now
+	if TitleService.equip(state, titleId) then
+		TitleService.apply(player, state)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player: Player)
+	lastEquip[player] = nil
 end)
 
 -- Teletransporte del HUD: "Spawn" o un número de pozo, con espera entre usos.
@@ -336,6 +373,7 @@ if RunService:IsStudio() then
 				PitService.clear(state.slot)
 			end
 			refreshKit(player, state)
+			TitleService.apply(player, state) -- al apagar vuelven las reliquias y el título de antes
 			PlayerState.publish(player, state)
 			Notify:FireClient(player, if turningOn then "TestModeOn" else "TestModeOff")
 		elseif action == "Money" then
@@ -380,6 +418,14 @@ local function onCharacterAdded(player: Player, character: Model)
 			end
 		end)
 	end
+	if state then
+		task.spawn(function()
+			character:WaitForChild("Head", 10)
+			if character.Parent and PlayerState.get(player) == state then
+				TitleService.apply(player, state)
+			end
+		end)
+	end
 	if state and state.hasLamp and state.lampOn then
 		-- La mano llega con el resto del cuerpo; R15 trae LeftHand y R6 Left Arm.
 		local waited = 0
@@ -418,6 +464,7 @@ local function onPlayerAdded(player: Player)
 			Notify:FireClient(player, "LoadFailed")
 		end
 		PlayerState.publish(player, state)
+		TitleService.apply(player, state)
 	end)
 
 	player.CharacterAdded:Connect(function(character)

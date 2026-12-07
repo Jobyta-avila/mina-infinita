@@ -1,0 +1,31 @@
+--!strict
+-- Reliquias al romper bloques: tira, guarda la nueva y suma los títulos que se completen. Sin remotes (eso es de Main).
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Relics = require(Shared.Relics)
+local PlayerState = require(script.Parent.PlayerState)
+
+local RelicService = {}
+
+-- Devuelve la reliquia nueva (o nil) y los títulos nuevos en orden: el del pozo y luego "Title_Legend".
+function RelicService.onBlockBroken(state: PlayerState.State, pit: number, r: number): (string?, { string })
+	local id = Relics.roll(state.relics, pit, r, state.prestiges)
+	if not id then
+		return nil, {}
+	end
+	state.relics[id] = true
+	state.permDirty = true
+	local fresh = {}
+	local pitTitle = Relics.titleFor(state.relics, pit)
+	if pitTitle and not state.titles[pitTitle] then
+		state.titles[pitTitle] = true
+		table.insert(fresh, pitTitle)
+	end
+	if not state.titles.Title_Legend and Relics.legendComplete(state.relics) then
+		state.titles.Title_Legend = true
+		table.insert(fresh, "Title_Legend")
+	end
+	return id, fresh
+end
+
+return RelicService
