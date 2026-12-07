@@ -9,6 +9,10 @@ local RelicService = {}
 
 -- Devuelve la reliquia nueva (o nil) y los títulos nuevos en orden: el del pozo y luego "Title_Legend".
 function RelicService.onBlockBroken(state: PlayerState.State, pit: number, r: number): (string?, { string })
+	-- Mientras carga el guardado no se tira: la carga pisaría la reliquia y aún no se conocen los prestigios.
+	if not (state.saveEnabled or state.loadFailed) then
+		return nil, {}
+	end
 	local id = Relics.roll(state.relics, pit, r, state.prestiges)
 	if not id then
 		return nil, {}

@@ -9,7 +9,26 @@ local function mythicBand(pit: number): number
 	return Config.Relics.mythic * Config.Relics.pitMult[pit]
 end
 
+local realNew = PlayerState.new
+-- Jugador con el guardado ya cargado (las tiradas esperan a la carga).
+local PlayerState = table.clone(PlayerState)
+function PlayerState.new(id: number)
+	local s = realNew(id)
+	s.saveEnabled = true
+	return s
+end
+
 return {
+	["mientras carga el guardado no sale nada (la carga lo pisaría)"] = function(t)
+		local s = realNew(1)
+		s.prestiges = 1
+		local id, titles = RelicService.onBlockBroken(s, 1, mythicBand(1) / 2)
+		t.eq(id, nil)
+		t.eq(#titles, 0)
+		t.eq(next(s.relics), nil)
+		s.loadFailed = true -- sin guardado se juega igual
+		t.eq(RelicService.onBlockBroken(s, 1, mythicBand(1) / 2), "Relic_P01_4")
+	end,
 	["romper con r en la franja mítica guarda la reliquia y avisa el título al completar"] = function(t)
 		local s = PlayerState.new(1)
 		s.prestiges = 1
