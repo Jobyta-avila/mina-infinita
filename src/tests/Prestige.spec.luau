@@ -96,7 +96,10 @@ return {
 		s.relics = { Relic_P01_1 = true }
 		s.titles = { Title_P01 = true }
 		s.equippedTitle = "Title_P01"
+		s.museum = { Mon_P01 = { Roca = 350, Cobre = 180, Hierro = 50 }, Mon_P02 = { Cuarzo = 10 } }
 		PrestigeService.prestige(s)
+		t.eq(s.museum.Mon_P01.Hierro, 50)
+		t.eq(s.museum.Mon_P02.Cuarzo, 10)
 		t.eq(s.relics.Relic_P01_1, true)
 		t.eq(s.titles.Title_P01, true)
 		t.eq(s.equippedTitle, "Title_P01")

@@ -9,6 +9,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local RelicConfig = require(Shared.RelicConfig)
 local Relics = require(Shared.Relics)
+local Museum = require(Shared.Museum)
 local PlayerState = require(script.Parent.PlayerState)
 
 export type Store = {
@@ -24,6 +25,7 @@ export type PermData = {
 	relics: { [string]: boolean },
 	titles: { [string]: boolean },
 	equippedTitle: string,
+	museum: { [string]: { [string]: number } },
 }
 
 local SaveService = {}
@@ -68,6 +70,7 @@ function SaveService.clean(raw: any): PermData
 		relics = relics,
 		titles = titles,
 		equippedTitle = if typeof(equipped) == "string" and titles[equipped] then equipped else "",
+		museum = Museum.sanitize(source.museum),
 	}
 end
 
@@ -78,6 +81,7 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		prestiges = state.prestiges,
 		relics = state.relics,
 		equippedTitle = state.equippedTitle,
+		museum = state.museum,
 	})
 end
 
@@ -112,6 +116,7 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	state.relics = data.relics
 	state.titles = data.titles
 	state.equippedTitle = data.equippedTitle
+	state.museum = data.museum
 	state.money += Formulas.perkEffect("Capital", data.perks.Capital or 0)
 	state.saveEnabled = true
 	state.permDirty = false

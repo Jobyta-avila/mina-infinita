@@ -36,6 +36,23 @@ local function size(tbl: { [any]: any }): number
 end
 
 return {
+	["el progreso del museo va y vuelve, y se recorta al cargar"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		t.eq(size(s.museum), 0) -- partida nueva o vieja sin museo
+		s.museum = { Mon_P01 = { Roca = 350, Cobre = 20 } }
+		s.permDirty = true
+		t.eq(SaveService.save(store, s, noWait), true)
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(store, s2, noWait)
+		t.eq(s2.museum.Mon_P01.Roca, 350)
+		t.eq(s2.museum.Mon_P01.Cobre, 20)
+		local c = SaveService.clean({ museum = { Mon_P01 = { Roca = 9999 }, Falso = { Roca = 1 } } })
+		t.eq(c.museum.Mon_P01.Roca, 350)
+		t.eq(c.museum.Falso, nil)
+		t.eq(size(SaveService.clean({ museum = "x" }).museum), 0)
+	end,
 	["las reliquias, títulos y título equipado van y vuelven"] = function(t)
 		local store = fakeStore(0)
 		local s = PlayerState.new(1)
@@ -175,7 +192,7 @@ return {
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), true)
 		local saved = store.data["u_7"]
-		t.eq(saved.version, 2)
+		t.eq(saved.version, 3)
 		t.eq(saved.crystals, 7)
 		t.eq(saved.perks.Fuerza, 0)
 		t.eq(saved.perks.Tasador, 0)

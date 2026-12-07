@@ -32,6 +32,7 @@ export type State = {
 	relics: { [string]: boolean }, -- permanente: reliquias halladas
 	titles: { [string]: boolean }, -- permanente: títulos ganados (se recalculan de las reliquias al cargar)
 	equippedTitle: string, -- permanente: "" si no lleva título
+	museum: { [string]: { [string]: number } }, -- permanente: minerales depositados por monumento
 	roundEarned: number, -- dinero cobrado en esta ronda (se reinicia al prestigiar)
 	permDirty: boolean, -- hay cambios permanentes sin guardar
 	saveEnabled: boolean, -- true solo si la carga salió bien
@@ -78,6 +79,7 @@ function PlayerState.new(userId: number): State
 		relics = {},
 		titles = {},
 		equippedTitle = "",
+		museum = {},
 		roundEarned = 0,
 		permDirty = false,
 		saveEnabled = false,
