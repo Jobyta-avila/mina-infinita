@@ -67,9 +67,27 @@ table.insert(RelicConfig.Titles, { id = "Title_P09", name = "Forjador Estelar", 
 table.insert(RelicConfig.Titles, { id = "Title_P10", name = "Maestro Cósmico", pit = 10, style = style(10) })
 table.insert(RelicConfig.Titles, { id = "Title_Legend", name = "Leyenda del Subsuelo", pit = nil, style = "Leyenda" })
 
+-- Íconos hechos en Figma (assets/ui/reliquias), subidos por la usuaria; ids comprobados por nombre.
+local ICONS: { [string]: number } = {
+	Relic_P01_1 = 117617478764766, Relic_P01_2 = 122499582124041, Relic_P01_3 = 102895459711369, Relic_P01_4 = 84581734043820,
+	Relic_P02_1 = 81728553881910, Relic_P02_2 = 107703505062726, Relic_P02_3 = 120485807225895, Relic_P02_4 = 94566789977020,
+	Relic_P03_1 = 75346046054549, Relic_P03_2 = 131623410461544, Relic_P03_3 = 127423130394200, Relic_P03_4 = 114034679287966,
+	Relic_P04_1 = 125219587211292, Relic_P04_2 = 107185874651107, Relic_P04_3 = 111283908611147, Relic_P04_4 = 131234681506496,
+	Relic_P05_1 = 71182014099610, Relic_P05_2 = 126030519051213, Relic_P05_3 = 128271319187873, Relic_P05_4 = 116889155526089,
+	Relic_P06_1 = 82401362378969, Relic_P06_2 = 98660775069774, Relic_P06_3 = 99284757597049, Relic_P06_4 = 121959170730518,
+	Relic_P07_1 = 109527166190630, Relic_P07_2 = 84081370438761, Relic_P07_3 = 126196933423652, Relic_P07_4 = 95128581945679,
+	Relic_P08_1 = 113395182216512, Relic_P08_2 = 94529289337076, Relic_P08_3 = 111027521532220, Relic_P08_4 = 80221565769329,
+	Relic_P09_1 = 76927110928261, Relic_P09_2 = 126644473426020, Relic_P09_3 = 89818357148752, Relic_P09_4 = 128837235243955,
+	Relic_P10_1 = 85410124054189, Relic_P10_2 = 94181490852721, Relic_P10_3 = 134185476200959, Relic_P10_4 = 108077072454107,
+}
+
 RelicConfig.byId = {} :: { [string]: Relic }
 for _, r in RelicConfig.Relics do
 	RelicConfig.byId[r.id] = r
+	local icon = ICONS[r.id]
+	if icon then
+		r.icon = "rbxassetid://" .. icon
+	end
 end
 
 RelicConfig.titleById = {} :: { [string]: Title }

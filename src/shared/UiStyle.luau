@@ -191,8 +191,8 @@ UiStyle.TitleColor = {
 	Leyenda = Color3.fromHex("C084FC"),
 } :: { [string]: Color3 }
 -- Botón del álbum (libro) y banner de hallazgo, hechos en Figma; vacío = respaldo de color y texto.
-UiStyle.CollectionIcon = ""
-UiStyle.RelicBanner = ""
+UiStyle.CollectionIcon = "rbxassetid://107918474821266"
+UiStyle.RelicBanner = "rbxassetid://113311413279876" -- 512×192 a 2x, esquinas de 32
 
 function UiStyle.titleStyle(titleId: string): string?
 	local title = RelicConfig.titleById[titleId]

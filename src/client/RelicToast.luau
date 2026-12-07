@@ -38,9 +38,12 @@ function RelicToast.start(onFound: (pit: number) -> ())
 	if UiStyle.RelicBanner ~= "" then
 		banner.Image = UiStyle.RelicBanner
 		banner.ScaleType = Enum.ScaleType.Slice
-		banner.SliceCenter = Rect.new(32, 32, 224, 64)
+		banner.SliceCenter = Rect.new(32, 32, 480, 160)
 		banner.SliceScale = 0.5
 		banner.BackgroundTransparency = 1
+		local c = Instance.new("UICorner") -- redondea el borde de color igual que la imagen
+		c.CornerRadius = UDim.new(0, 16)
+		c.Parent = banner
 	else
 		banner.BackgroundColor3 = Color3.fromHex("1E293B")
 		local c = Instance.new("UICorner")
@@ -66,6 +69,9 @@ function RelicToast.start(onFound: (pit: number) -> ())
 	flare.ZIndex = 1
 	local flareRatio = Instance.new("UIAspectRatioConstraint")
 	flareRatio.Parent = flare
+	local flareRound = Instance.new("UICorner")
+	flareRound.CornerRadius = UDim.new(1, 0)
+	flareRound.Parent = flare
 	local flareGradient = Instance.new("UIGradient")
 	flareGradient.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
