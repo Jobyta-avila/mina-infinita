@@ -34,8 +34,10 @@ local TitleService = require(script.Parent.TitleService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local RelicConfig = require(ReplicatedStorage.Shared.RelicConfig)
+local MuseumConfig = require(ReplicatedStorage.Shared.MuseumConfig)
+local MuseumService = require(script.Parent.MuseumService)
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum" } do
 	Remotes.get(name)
 end
 
@@ -203,8 +205,32 @@ Remotes.get("EquipTitle").OnServerEvent:Connect(function(player: Player, titleId
 		TitleService.apply(player, state)
 	end
 end)
+-- Depositar en un monumento todo lo compatible de la mochila. Una vez cada 0.5 s por jugador.
+local lastDeposit: { [Player]: number } = {}
+Remotes.get("DepositMuseum").OnServerEvent:Connect(function(player: Player, monId: any)
+	local state = PlayerState.get(player)
+	local now = os.clock()
+	if not state or now - (lastDeposit[player] or -math.huge) < 0.5 then
+		return
+	end
+	lastDeposit[player] = now
+	local moved, done = MuseumService.deposit(state, monId)
+	if not moved then
+		return
+	end
+	if not next(moved) then
+		Notify:FireClient(player, "NothingToDeposit")
+		return
+	end
+	PlayerState.publish(player, state)
+	MuseumService.apply(player, state)
+	if done then
+		Notify:FireClient(player, "MonumentDone", MuseumConfig.byId[monId].pit)
+	end
+end)
 Players.PlayerRemoving:Connect(function(player: Player)
 	lastEquip[player] = nil
+	lastDeposit[player] = nil
 end)
 
 -- Teletransporte del HUD: "Spawn" o un número de pozo, con espera entre usos.
@@ -465,6 +491,7 @@ local function onPlayerAdded(player: Player)
 		end
 		PlayerState.publish(player, state)
 		TitleService.apply(player, state)
+		MuseumService.apply(player, state)
 	end)
 
 	player.CharacterAdded:Connect(function(character)

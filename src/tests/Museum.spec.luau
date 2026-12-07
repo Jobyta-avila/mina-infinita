@@ -12,7 +12,53 @@ local function bpWith(counts: { [string]: number })
 	return bp
 end
 
+local Server = game:GetService("ServerScriptService").Server
+local MuseumService = require(Server.MuseumService)
+local PlayerState = require(Server.PlayerState)
+
+local function loaded(counts: { [string]: number })
+	local s = PlayerState.new(1)
+	s.saveEnabled = true
+	for ore, n in counts do
+		s.backpack.counts[ore] = n
+		s.backpack.used += n
+	end
+	return s
+end
+
 return {
+	["servicio: mientras carga el guardado no deposita"] = function(t)
+		local s = loaded({ Roca = 10 })
+		s.saveEnabled = false
+		t.eq(MuseumService.deposit(s, "Mon_P01"), nil)
+		t.eq(s.backpack.counts.Roca, 10)
+		t.eq(next(s.museum), nil)
+	end,
+	["servicio: ids inválidos no hacen nada"] = function(t)
+		local s = loaded({ Roca = 10 })
+		t.eq(MuseumService.deposit(s, "Nope"), nil)
+		t.eq(MuseumService.deposit(s, 5), nil)
+		t.eq(s.backpack.counts.Roca, 10)
+		t.eq(s.permDirty, false)
+	end,
+	["servicio: deposita, guarda y avisa al terminar"] = function(t)
+		local s = loaded({ Roca = 400, Cobre = 180, Hierro = 49 })
+		local moved, done = MuseumService.deposit(s, "Mon_P01")
+		t.eq((moved :: any).Roca, 350)
+		t.eq(done, false)
+		t.eq(s.permDirty, true)
+		t.eq(s.museum.Mon_P01.Hierro, 49)
+		s.backpack.counts.Hierro = 1
+		s.backpack.used += 1
+		local _, done2 = MuseumService.deposit(s, "Mon_P01")
+		t.eq(done2, true)
+		s.permDirty = false
+		local again, done3 = MuseumService.deposit(s, "Mon_P01")
+		t.eq(next(again :: any), nil)
+		t.eq(done3, false)
+		t.eq(s.permDirty, false)
+		t.eq(s.backpack.counts.Roca, 50)
+	end,
 	["hay 10 monumentos con 3 minerales y las recetas de la especificación"] = function(t)
 		t.eq(#MuseumConfig.Monuments, 10)
 		for i, m in MuseumConfig.Monuments do
