@@ -91,6 +91,16 @@ return {
 		t.eq(s.prestiges, 3)
 		t.eq(s.money, 1000)
 	end,
+	["después de prestigiar, las reliquias y el título equipado siguen"] = function(t)
+		local s = bigRound(8005)
+		s.relics = { Relic_P01_1 = true }
+		s.titles = { Title_P01 = true }
+		s.equippedTitle = "Title_P01"
+		PrestigeService.prestige(s)
+		t.eq(s.relics.Relic_P01_1, true)
+		t.eq(s.titles.Title_P01, true)
+		t.eq(s.equippedTitle, "Title_P01")
+	end,
 	["el segundo prestigio seguido se rechaza"] = function(t)
 		local s = bigRound(8006)
 		PrestigeService.prestige(s)

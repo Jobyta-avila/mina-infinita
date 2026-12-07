@@ -27,7 +27,56 @@ local function fakeStore(failFirst: number, initial: { [string]: any }?)
 	return store
 end
 
+local function size(tbl: { [any]: any }): number
+	local n = 0
+	for _ in tbl do
+		n += 1
+	end
+	return n
+end
+
 return {
+	["las reliquias, títulos y título equipado van y vuelven"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		s.relics = { Relic_P01_1 = true, Relic_P01_2 = true, Relic_P01_3 = true, Relic_P01_4 = true }
+		s.titles = { Title_P01 = true }
+		s.equippedTitle = "Title_P01"
+		s.permDirty = true
+		t.eq(SaveService.save(store, s, noWait), true)
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(store, s2, noWait)
+		t.eq(size(s2.relics), 4)
+		t.eq(s2.relics.Relic_P01_4, true)
+		t.eq(s2.titles.Title_P01, true)
+		t.eq(s2.equippedTitle, "Title_P01")
+	end,
+	["una partida vieja carga reliquias vacías"] = function(t)
+		local store = fakeStore(0, { u_1 = { crystals = 5, prestiges = 2 } })
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		t.eq(size(s.relics), 0)
+		t.eq(size(s.titles), 0)
+		t.eq(s.equippedTitle, "")
+		t.eq(s.crystals, 5)
+		t.eq(s.prestiges, 2)
+	end,
+	["la basura no rompe la carga"] = function(t)
+		local a = SaveService.clean({ relics = 5, equippedTitle = 7 })
+		t.eq(size(a.relics), 0)
+		t.eq(a.equippedTitle, "")
+		local b = SaveService.clean({ relics = { Falsa = true, Relic_P01_1 = "x" } })
+		t.eq(size(b.relics), 0)
+		t.eq(b.equippedTitle, "")
+		local c = SaveService.clean({ relics = { Relic_P01_1 = true }, titles = "x" })
+		t.eq(c.relics.Relic_P01_1, true)
+	end,
+	["un título sin sus reliquias no se carga ni se equipa"] = function(t)
+		local c = SaveService.clean({ titles = { Title_P05 = true }, equippedTitle = "Title_P05" })
+		t.eq(c.titles.Title_P05, nil)
+		t.eq(c.equippedTitle, "")
+	end,
 	["en modo prueba no se guarda"] = function(t)
 		local store = fakeStore(0)
 		local s = PlayerState.new(1)
@@ -126,7 +175,7 @@ return {
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), true)
 		local saved = store.data["u_7"]
-		t.eq(saved.version, 1)
+		t.eq(saved.version, 2)
 		t.eq(saved.crystals, 7)
 		t.eq(saved.perks.Fuerza, 0)
 		t.eq(saved.perks.Tasador, 0)

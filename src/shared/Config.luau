@@ -310,7 +310,7 @@ Config.Admin = {
 
 Config.Save = {
 	StoreName = "Permanente_v1",
-	Version = 1,
+	Version = 2, -- 2: reliquias, títulos y título equipado
 	Retries = 3, -- intentos por carga o guardado
 	RetryBaseSeconds = 1, -- espera antes del intento n+1: RetryBaseSeconds × 2^(n−1)
 	AutosaveSeconds = 60,

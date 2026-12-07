@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
+local RelicConfig = require(Shared.RelicConfig)
+local Relics = require(Shared.Relics)
 local PlayerState = require(script.Parent.PlayerState)
 
 export type Store = {
@@ -19,6 +21,9 @@ export type PermData = {
 	crystals: number,
 	perks: { [string]: number },
 	prestiges: number,
+	relics: { [string]: boolean },
+	titles: { [string]: boolean },
+	equippedTitle: string,
 }
 
 local SaveService = {}
@@ -45,11 +50,24 @@ function SaveService.clean(raw: any): PermData
 	for id, def in Config.Prestige.Perks do
 		perks[id] = math.min(count(rawPerks[id]), def.max)
 	end
+	-- Solo reliquias que existen y con valor true; los títulos salen de ellas, nunca de lo guardado.
+	local rawRelics: { [any]: any } = if typeof(source.relics) == "table" then source.relics else {}
+	local relics: { [string]: boolean } = {}
+	for id, has in rawRelics do
+		if has == true and typeof(id) == "string" and RelicConfig.byId[id] then
+			relics[id] = true
+		end
+	end
+	local titles = Relics.titlesFrom(relics)
+	local equipped = source.equippedTitle
 	return {
 		version = Config.Save.Version,
 		crystals = count(source.crystals),
 		perks = perks,
 		prestiges = count(source.prestiges),
+		relics = relics,
+		titles = titles,
+		equippedTitle = if typeof(equipped) == "string" and titles[equipped] then equipped else "",
 	}
 end
 
@@ -58,6 +76,8 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		crystals = state.crystals,
 		perks = state.perks,
 		prestiges = state.prestiges,
+		relics = state.relics,
+		equippedTitle = state.equippedTitle,
 	})
 end
 
@@ -89,6 +109,9 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	state.crystals = data.crystals
 	state.perks = data.perks
 	state.prestiges = data.prestiges
+	state.relics = data.relics
+	state.titles = data.titles
+	state.equippedTitle = data.equippedTitle
 	state.money += Formulas.perkEffect("Capital", data.perks.Capital or 0)
 	state.saveEnabled = true
 	state.permDirty = false

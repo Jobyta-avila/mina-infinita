@@ -28,6 +28,12 @@ return {
 		t.eq(s.backpack.used, 3)
 		t.eq(s.backpack.counts.Roca, 3)
 	end,
+	["un estado nuevo empieza sin reliquias"] = function(t)
+		local s = PlayerState.new(1)
+		t.eq(next(s.relics), nil)
+		t.eq(next(s.titles), nil)
+		t.eq(s.equippedTitle, "")
+	end,
 	["el estado nuevo trae lo permanente en cero"] = function(t)
 		local s = PlayerState.new(1)
 		t.eq(s.crystals, 0); t.eq(s.prestiges, 0); t.eq(s.roundEarned, 0)

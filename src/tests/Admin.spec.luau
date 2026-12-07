@@ -123,6 +123,17 @@ return {
 		t.eq(s.prestiges, 1)
 		t.eq(s.permDirty, true)
 	end,
+	["apagar el modo prueba restaura reliquias y título"] = function(t)
+		local s = midRound()
+		AdminService.enable(s)
+		s.relics.Relic_P02_1 = true
+		s.titles.Title_P02 = true
+		s.equippedTitle = "Title_P02"
+		AdminService.disable(s)
+		t.eq(s.relics.Relic_P02_1, nil)
+		t.eq(s.titles.Title_P02, nil)
+		t.eq(s.equippedTitle, "")
+	end,
 	["la copia no cambia al jugar en modo prueba"] = function(t)
 		local s = midRound()
 		AdminService.enable(s)
