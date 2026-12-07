@@ -6,12 +6,18 @@ local LampSlot = require(script.Parent.LampSlot)
 local MiningController = require(script.Parent.MiningController)
 local PrestigePanel = require(script.Parent.PrestigePanel)
 local UpgradeMenu = require(script.Parent.UpgradeMenu)
+local RelicAlbum = require(script.Parent.RelicAlbum)
+local RelicToast = require(script.Parent.RelicToast)
+local TitleChat = require(script.Parent.TitleChat)
 
 Hud.start()
 UpgradeMenu.start()
 PrestigePanel.start()
 MiningController.start()
 LampSlot.start()
+RelicAlbum.start()
+RelicToast.start(RelicAlbum.markUnseen)
+TitleChat.start()
 
 -- El menú de admin (modo prueba) solo existe en Studio; el servidor tampoco crea su remote fuera de Studio.
 if game:GetService("RunService"):IsStudio() then

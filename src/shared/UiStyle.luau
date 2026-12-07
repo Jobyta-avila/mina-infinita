@@ -24,6 +24,8 @@ export type Kind =
 
 type Imageable = ImageButton | ImageLabel
 
+local RelicConfig = require(script.Parent.RelicConfig)
+
 local UiStyle = {}
 
 -- Único lugar con ids de imágenes. Están dibujadas a 2x: se usan con SliceScale 0.5.
@@ -171,6 +173,44 @@ function UiStyle.lockIcon(): GuiObject
 	label.TextScaled = true
 	label.TextColor3 = Color3.new(1, 1, 1)
 	return label
+end
+
+-- Reliquias y títulos -------------------------------------------------------------------------------------------
+
+-- Color principal de cada rareza y de cada estilo de título (el chat usa el primero del degradado).
+UiStyle.RarityColor = {
+	Comun = Color3.fromHex("94A3B8"),
+	Rara = Color3.fromHex("38BDF8"),
+	Mitica = Color3.fromHex("C084FC"),
+} :: { [string]: Color3 }
+UiStyle.RarityName = { Comun = "Común", Rara = "Rara", Mitica = "Mítica" } :: { [string]: string }
+UiStyle.TitleColor = {
+	Bronce = Color3.fromHex("94A3B8"),
+	Gelido = Color3.fromHex("38BDF8"),
+	Dorado = Color3.fromHex("FBBF24"),
+	Leyenda = Color3.fromHex("C084FC"),
+} :: { [string]: Color3 }
+-- Botón del álbum (libro) y banner de hallazgo, hechos en Figma; vacío = respaldo de color y texto.
+UiStyle.CollectionIcon = ""
+UiStyle.RelicBanner = ""
+
+function UiStyle.titleStyle(titleId: string): string?
+	local title = RelicConfig.titleById[titleId]
+	return if title then title.style else nil
+end
+
+-- Lee el atributo "Relics" (ids separados por coma); ignora los que no existen.
+function UiStyle.parseRelics(list: any): { [string]: boolean }
+	local owned = {}
+	if typeof(list) ~= "string" then
+		return owned
+	end
+	for _, id in string.split(list, ",") do
+		if RelicConfig.byId[id] then
+			owned[id] = true
+		end
+	end
+	return owned
 end
 
 function UiStyle.crystalIcon(): GuiObject

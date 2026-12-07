@@ -99,4 +99,23 @@ return {
 		UiStyle.LockIcon = saved
 		t.truthy(icon:IsA("TextLabel")); t.eq((icon :: TextLabel).Text, "🔒")
 	end,
+	["el estilo del título sale de su pozo"] = function(t)
+		t.eq(UiStyle.titleStyle("Title_P04"), "Bronce")
+		t.eq(UiStyle.titleStyle("Title_P05"), "Gelido")
+		t.eq(UiStyle.titleStyle("Title_P10"), "Dorado")
+		t.eq(UiStyle.titleStyle("Title_Legend"), "Leyenda")
+		t.eq(UiStyle.titleStyle("Nada"), nil)
+	end,
+	["la lista de reliquias del atributo se lee bien"] = function(t)
+		local two = UiStyle.parseRelics("Relic_P01_1,Relic_P01_2")
+		local n = 0
+		for _ in two do
+			n += 1
+		end
+		t.eq(n, 2)
+		t.eq(two.Relic_P01_2, true)
+		t.eq(next(UiStyle.parseRelics("")), nil)
+		t.eq(next(UiStyle.parseRelics(nil)), nil)
+		t.eq(next(UiStyle.parseRelics("Falsa,,Relic_P99_1")), nil)
+	end,
 }
