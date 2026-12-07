@@ -1,0 +1,73 @@
+local Shared = game:GetService("ReplicatedStorage").Shared
+local MuseumConfig = require(Shared.MuseumConfig)
+local Museum = require(Shared.Museum)
+local Backpack = require(Shared.Backpack)
+
+local function bpWith(counts: { [string]: number })
+	local bp = Backpack.new(10000)
+	for ore, n in counts do
+		bp.counts[ore] = n
+		bp.used += n
+	end
+	return bp
+end
+
+return {
+	["hay 10 monumentos con 3 minerales y las recetas de la especificación"] = function(t)
+		t.eq(#MuseumConfig.Monuments, 10)
+		for i, m in MuseumConfig.Monuments do
+			t.eq(m.pit, i)
+			t.eq(#m.recipe, 3)
+			t.eq(MuseumConfig.byId[m.id], m)
+		end
+		local p1 = MuseumConfig.byId.Mon_P01
+		t.eq(p1.name, "El Primer Pico")
+		t.eq(p1.model, "Monument_P01")
+		t.eq(p1.recipe[1].ore, "Roca"); t.eq(p1.recipe[1].amount, 350)
+		t.eq(p1.recipe[2].ore, "Cobre"); t.eq(p1.recipe[2].amount, 180)
+		t.eq(p1.recipe[3].ore, "Hierro"); t.eq(p1.recipe[3].amount, 50)
+		local p10 = MuseumConfig.byId.Mon_P10
+		t.eq(p10.name, "Corona del Cosmos")
+		t.eq(p10.recipe[1].ore, "Meteorito"); t.eq(p10.recipe[1].amount, 240)
+		t.eq(p10.recipe[2].ore, "CristalAstral"); t.eq(p10.recipe[2].amount, 120)
+		t.eq(p10.recipe[3].ore, "Singularidad"); t.eq(p10.recipe[3].amount, 25)
+	end,
+	["depositar saca solo lo que falta y deja el resto"] = function(t)
+		local bp = bpWith({ Roca = 400, Cobre = 10, Oro = 3 })
+		local progress = {}
+		local moved = Museum.deposit(progress, MuseumConfig.byId.Mon_P01, bp)
+		t.eq(moved.Roca, 350)
+		t.eq(moved.Cobre, 10)
+		t.eq(moved.Hierro, nil)
+		t.eq(bp.counts.Roca, 50)
+		t.eq(bp.counts.Cobre, nil)
+		t.eq(bp.counts.Oro, 3)
+		t.eq(bp.used, 53)
+		t.eq(progress.Roca, 350)
+		t.eq(progress.Cobre, 10)
+	end,
+	["un monumento terminado no saca nada"] = function(t)
+		local mon = MuseumConfig.byId.Mon_P01
+		local progress = { Roca = 350, Cobre = 180, Hierro = 50 }
+		local bp = bpWith({ Roca = 5 })
+		t.eq(Museum.isDone(progress, mon), true)
+		t.eq(next(Museum.deposit(progress, mon, bp)), nil)
+		t.eq(bp.counts.Roca, 5)
+		t.eq(bp.used, 5)
+		t.eq(Museum.isDone({ Roca = 350 }, mon), false)
+	end,
+	["porcentaje sobre el total de la receta"] = function(t)
+		local mon = MuseumConfig.byId.Mon_P01
+		t.eq(Museum.percent({ Roca = 290 }, mon), 290 / 580)
+		t.eq(Museum.percent({}, mon), 0)
+	end,
+	["sanitize recorta y descarta lo desconocido"] = function(t)
+		local s = Museum.sanitize({ Mon_P01 = { Roca = 999, Oro = 5, Cobre = "x", Hierro = 2.7 }, Nope = {} })
+		t.eq(s.Mon_P01.Roca, 350)
+		t.eq(s.Mon_P01.Oro, nil)
+		t.eq(s.Mon_P01.Cobre, nil)
+		t.eq(s.Mon_P01.Hierro, 2)
+		t.eq(s.Nope, nil)
+		t.eq(next(Museum.sanitize("basura")), nil)
+	end,
+}
