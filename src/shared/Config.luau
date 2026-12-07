@@ -316,4 +316,14 @@ Config.Save = {
 	AutosaveSeconds = 60,
 }
 
+-- Reliquias: probabilidad por bloque roto en el Pozo 1 (common es por cada una de las dos comunes).
+-- pitMult[p] escala las tres en el pozo p. Valores provisionales hasta tools/relic-sim.luau.
+Config.Relics = {
+	common = 0.025,
+	rare = 0.008,
+	mythic = 0.0015,
+	MythicMinPrestiges = 1, -- sin este número de prestigios la franja mítica no da nada
+	pitMult = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+}
+
 return Config
