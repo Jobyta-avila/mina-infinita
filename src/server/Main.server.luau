@@ -172,15 +172,27 @@ Remotes.get("Prestige").OnServerEvent:Connect(function(player: Player)
 		end
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Prestiged", gained)
+	elseif reason == "NeedBottom" then
+		Notify:FireClient(player, reason, state.unlockedPit)
 	else
 		Notify:FireClient(player, reason)
 	end
 end)
 
--- Compra de una mejora permanente con Cristales.
+-- Compra de una mejora permanente con Cristales, o del desbloqueo siguiente ("StartPit").
 Remotes.get("BuyPerk").OnServerEvent:Connect(function(player: Player, perk: any)
 	local state = PlayerState.get(player)
 	if not state then
+		return
+	end
+	if perk == "StartPit" then
+		local bought, why = PrestigeService.buyStart(state)
+		if bought then
+			PlayerState.publish(player, state)
+			Notify:FireClient(player, "StartBought", state.startPit)
+		else
+			Notify:FireClient(player, why)
+		end
 		return
 	end
 	local ok, reason = PrestigeService.buyPerk(state, perk)
@@ -489,6 +501,8 @@ local function onPlayerAdded(player: Player)
 		end
 		if not loaded then
 			Notify:FireClient(player, "LoadFailed")
+		elseif state.startPit > 1 then
+			Kit.swap(player, state.tier) -- el pico del pozo de inicio, si el personaje salió antes de cargar
 		end
 		PlayerState.publish(player, state)
 		TitleService.apply(player, state)

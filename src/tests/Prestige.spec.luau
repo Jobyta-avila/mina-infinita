@@ -197,4 +197,61 @@ return {
 		t.eq(s.hasLamp, false)
 		t.eq(s.lampOn, true, "la próxima lámpara se compra encendida")
 	end,
+	["empezando en el Pozo 5 hay que llegar al fondo para prestigiar"] = function(t)
+		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+		local s = PlayerState.new(15)
+		s.startPit, s.bestPit = 5, 5
+		PlayerState.applyStart(s)
+		local gained, reason = PrestigeService.prestige(s)
+		t.eq(gained, nil)
+		t.eq(reason, "NeedBottom")
+		s.deepest[5] = Config.Pit.Layers
+		s.money = 123
+		gained = PrestigeService.prestige(s)
+		t.eq(gained, Config.Pits[5].crystals)
+		t.eq(s.unlockedPit, 5)
+		t.truthy(s.tier >= Config.Pits[5].minTier, "pico del Pozo 5")
+		t.eq(s.money, Config.Pits[5].startMoney)
+		t.eq(s.deepest[5], nil)
+	end,
+	["los desbloqueos se compran en orden y hay que haber llegado"] = function(t)
+		local Formulas = require(game:GetService("ReplicatedStorage").Shared.Formulas)
+		local s = PlayerState.new(16)
+		s.saveEnabled = true
+		s.bestPit = 3
+		s.crystals = 1000
+		t.eq(PrestigeService.buyStart(s), true)
+		t.eq(s.startPit, 2)
+		t.eq(s.crystals, 1000 - Formulas.unlockCost(2))
+		t.eq(s.permDirty, true)
+		t.eq(s.unlockedPit, 1, "la ronda en curso no cambia")
+		t.eq(PrestigeService.buyStart(s), true)
+		t.eq(s.startPit, 3)
+		local ok, reason = PrestigeService.buyStart(s)
+		t.eq(ok, false)
+		t.eq(reason, "NotReached")
+		t.eq(s.startPit, 3)
+	end,
+	["sin Cristales, al máximo o cargando no se compra el desbloqueo"] = function(t)
+		local s = PlayerState.new(17)
+		s.saveEnabled = true
+		s.bestPit = 5
+		s.crystals = 1
+		local ok, reason = PrestigeService.buyStart(s)
+		t.eq(ok, false)
+		t.eq(reason, "NotEnoughCrystals")
+		t.eq(s.startPit, 1)
+		t.eq(s.crystals, 1)
+		s.crystals = 99999
+		s.startPit, s.bestPit = 10, 10
+		ok, reason = PrestigeService.buyStart(s)
+		t.eq(reason, "MaxLevel")
+		t.eq(s.crystals, 99999)
+		local loading = PlayerState.new(18)
+		loading.bestPit = 3
+		loading.crystals = 1000
+		ok, reason = PrestigeService.buyStart(loading)
+		t.eq(ok, false)
+		t.eq(reason, "Loading")
+	end,
 }

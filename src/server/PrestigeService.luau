@@ -11,10 +11,13 @@ local TravelService = require(script.Parent.TravelService)
 
 local PrestigeService = {}
 
--- Devuelve los Cristales ganados, o nil y el motivo: "NotReady", "Busy" o "NotAtSpawn".
+-- Devuelve los Cristales ganados, o nil y el motivo: "NotReady", "NeedBottom", "Busy" o "NotAtSpawn".
 function PrestigeService.prestige(state: PlayerState.State): (number?, string?)
 	if state.unlockedPit < Config.Prestige.MinPit then
 		return nil, "NotReady"
+	end
+	if not Formulas.canPrestige(state.unlockedPit, state.startPit, PlayerState.deepestIn(state, state.unlockedPit)) then
+		return nil, "NeedBottom" -- sin abrir un pozo nuevo ni llegar al fondo del más hondo
 	end
 	if state.travelling then
 		return nil, "Busy"
@@ -37,9 +40,33 @@ function PrestigeService.prestige(state: PlayerState.State): (number?, string?)
 	state.lampOn = fresh.lampOn
 	state.roundEarned = fresh.roundEarned
 	TravelService.resetPits(state)
+	PlayerState.applyStart(state)
 	state.prestiges += 1
 	state.permDirty = true
 	return gained, nil
+end
+
+-- Compra el desbloqueo siguiente, "Empieza en el Pozo startPit + 1". No cambia la ronda en curso: vale desde
+-- el próximo prestigio (o la próxima carga). Devuelve true, o false y el motivo.
+function PrestigeService.buyStart(state: PlayerState.State): (boolean, string?)
+	if not (state.saveEnabled or state.loadFailed) then
+		return false, "Loading" -- con los Cristales todavía en cero, la compra se perdería al cargar
+	end
+	local nextPit = state.startPit + 1
+	local cost = Formulas.unlockCost(nextPit)
+	if cost == nil then
+		return false, "MaxLevel"
+	end
+	if state.bestPit < nextPit then
+		return false, "NotReached"
+	end
+	if state.crystals < cost then
+		return false, "NotEnoughCrystals"
+	end
+	state.crystals -= cost
+	state.startPit = nextPit
+	state.permDirty = true
+	return true, nil
 end
 
 -- Compra el nivel siguiente de una mejora permanente. Devuelve true, o false y el motivo.
