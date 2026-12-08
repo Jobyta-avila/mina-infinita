@@ -88,8 +88,8 @@ function CosmeticService.worn(state: PlayerState.State): Worn
 end
 
 -- Attachment del Handle -> ranura que ocupa. Los nombres son los del cuerpo de Roblox (R15 y R6).
--- El pelo cuenta como "Hat": si no, atraviesa el casco y lo tapa.
-local ATTACHMENT_SLOT = { HatAttachment = "Hat", HairAttachment = "Hat", BodyBackAttachment = "Back" }
+-- El pelo (HairAttachment) no cuenta: se ve siempre, aunque lleve casco (decisión de la usuaria).
+local ATTACHMENT_SLOT = { HatAttachment = "Hat", BodyBackAttachment = "Back" }
 
 -- Ranura de un accesorio según el Attachment de su Handle, o nil.
 local function slotOf(accessory: Accessory): string?

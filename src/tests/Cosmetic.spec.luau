@@ -97,14 +97,14 @@ return {
 		t.near((cap :: any).Handle.Transparency, 0.2, 1e-6)
 		character:Destroy()
 	end,
-	["el pelo se oculta con el casco y la mochila propia con la del stand"] = function(t)
+	["el pelo se ve con el casco y la mochila propia se oculta con la del stand"] = function(t)
 		local character, source = scene()
 		local hair = accessory("PeloPropio", "HairAttachment")
 		hair.Parent = character
 		local bag = accessory("MochilaPropia", "BodyBackAttachment")
 		bag.Parent = character
 		CosmeticService.apply(character, { Hat = "Acc_Hat_ClassicMiner", Back = "Acc_Backpack_Explorer" }, source)
-		t.eq((hair :: any).Handle.Transparency, 1, "el pelo no atraviesa el casco")
+		t.near((hair :: any).Handle.Transparency, 0.2, 1e-6, "el casco no oculta el pelo")
 		t.eq((bag :: any).Handle.Transparency, 1)
 		CosmeticService.apply(character, { Hat = "", Back = "" }, source)
 		t.near((hair :: any).Handle.Transparency, 0.2, 1e-6)
