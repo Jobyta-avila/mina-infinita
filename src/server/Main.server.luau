@@ -447,7 +447,7 @@ if RunService:IsStudio() then
 			local turningOn = not state.testMode
 			-- Lo real sin guardar se guarda antes: si se cierra Play con el modo prendido, no se pierde.
 			-- Si ese guardado falla, no se prende: los cambios reales quedarían solo en la copia.
-			if turningOn and store and state.saveEnabled and state.permDirty and not state.travelling then
+			if turningOn and store and state.saveEnabled and SaveService.pending(state) and not state.travelling then
 				if not trackedSave(state) then
 					Notify:FireClient(player, "SaveFirstFailed")
 					return
@@ -619,7 +619,7 @@ local function onPlayerRemoving(player: Player)
 		PitService.freeSlot(state.slot)
 	end
 	-- Solo si hay cambios: sin bloqueo de sesión, guardar sin cambios podría pisar datos más nuevos de otro servidor.
-	if state and store and state.permDirty then
+	if state and store and SaveService.pending(state) then
 		trackedSave(state)
 	end
 	PlayerState.remove(player)
@@ -631,14 +631,14 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 
--- Autoguardado: guarda a quien tenga cambios permanentes sin guardar.
+-- Autoguardado: guarda a quien tenga cambios sin guardar (de lo permanente o de la ronda).
 task.spawn(function()
 	while true do
 		task.wait(Config.Save.AutosaveSeconds)
 		if store then
 			for _, player in Players:GetPlayers() do
 				local state = PlayerState.get(player)
-				if state and state.permDirty then
+				if state and SaveService.pending(state) then
 					task.spawn(trackedSave, state)
 				end
 			end
@@ -653,7 +653,7 @@ game:BindToClose(function()
 	end
 	for _, player in Players:GetPlayers() do
 		local state = PlayerState.get(player)
-		if state and state.permDirty then
+		if state and SaveService.pending(state) then
 			task.spawn(trackedSave, state)
 		end
 	end

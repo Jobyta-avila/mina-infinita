@@ -334,6 +334,13 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	return true
 end
 
+-- Hay algo sin guardar: un cambio permanente marcado, o la foto actual distinta de la última guardada o cargada
+-- (así cualquier cambio de la ronda cuenta sin marcarlo en cada servicio). Un orden distinto de claves en el
+-- JSON solo provoca un guardado de más.
+function SaveService.pending(state: PlayerState.State): boolean
+	return state.permDirty or HttpService:JSONEncode(SaveService.snapshot(state)) ~= state.lastSaved
+end
+
 -- Un solo guardado a la vez por jugador. Si llega otro mientras uno corre, no lanza un UpdateAsync en
 -- paralelo: lo marca con saveAgain y devuelve true; el guardado en curso vuelve a guardar al terminar
 -- si quedaron cambios. Así quien espera (BindToClose) solo tiene que esperar al guardado en curso.
@@ -357,18 +364,24 @@ function SaveService.save(store: Store, state: PlayerState.State, wait: ((second
 			end
 			-- Se limpia antes de cada intento: un cambio que llegue mientras el guardado espera vuelve a marcarla.
 			state.permDirty = false
+			local written: string? = nil
 			store:UpdateAsync(key, function(): any
 				if state.testMode then
 					return nil -- nil cancela la escritura
 				end
 				-- La foto se toma al escribir, en cada intento: un reintento tardío nunca escribe datos viejos.
-				return SaveService.snapshot(state)
+				local snap = SaveService.snapshot(state)
+				written = HttpService:JSONEncode(snap)
+				return snap
 			end)
+			if written then
+				state.lastSaved = written
+			end
 		end, wait)
 		if not ok then
 			state.permDirty = true
 		end
-	until state.testMode or not (state.saveAgain and state.permDirty)
+	until state.testMode or not (state.saveAgain and SaveService.pending(state))
 	state.saveAgain = false
 	state.saving = false
 	return ok

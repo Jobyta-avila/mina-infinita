@@ -2,6 +2,7 @@ local Server = game:GetService("ServerScriptService").Server
 local SaveService = require(Server.SaveService)
 local PlayerState = require(Server.PlayerState)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Formulas = require(game:GetService("ReplicatedStorage").Shared.Formulas)
 
 local function noWait() end
 
@@ -62,6 +63,41 @@ local function midRound(): PlayerState.State
 end
 
 return {
+	["recién cargado no hay nada pendiente"] = function(t)
+		local store = fakeStore(0, { u_1 = { version = 5, perks = { Capital = 1 } } })
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		t.eq(SaveService.pending(s), false)
+	end,
+	["un cambio de ronda queda pendiente sin permDirty"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		Backpack.add(s.backpack, "Roca")
+		t.eq(s.permDirty, false)
+		t.eq(SaveService.pending(s), true)
+		t.eq(SaveService.save(store, s, noWait), true)
+		t.eq(SaveService.pending(s), false)
+		t.eq(store.data.u_1.round.bag.Roca, 1)
+	end,
+	["el prestigio guarda la ronda nueva"] = function(t)
+		local PrestigeService = require(Server.PrestigeService)
+		local store = fakeStore(0)
+		local s = midRound()
+		s.perks.Capital = 1
+		s.deepest[2] = Config.Pit.Layers
+		s.saveEnabled = true
+		local gained = PrestigeService.prestige(s)
+		t.truthy(gained, "no se pudo prestigiar")
+		t.eq(SaveService.save(store, s, noWait), true)
+		local saved = store.data.u_1
+		t.eq(saved.round.money, Formulas.perkEffect("Capital", 1))
+		t.eq(saved.round.unlockedPit, 1)
+		t.eq(next(saved.round.bag), nil)
+		t.eq(next(saved.round.memory), nil)
+		t.eq(saved.crystals, gained)
+		t.eq(saved.prestiges, 1)
+	end,
 	["la ronda va y vuelve"] = function(t)
 		local store = fakeStore(0)
 		local s = midRound()
