@@ -40,7 +40,7 @@ local function plaque(pedestal: BasePart): (TextLabel, TextLabel, Frame)
 	gui.Size = UDim2.fromOffset(220, 70)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, pedestal.Size.Y / 2 + 0.6, 0)
 	gui.ExtentsOffsetWorldSpace = Vector3.zero
-	gui.MaxDistance = 45
+	gui.MaxDistance = 20 -- solo se leen de cerca; desde la entrada no se amontonan
 	gui.AlwaysOnTop = false
 	gui.Adornee = pedestal
 	gui.Parent = pedestal
