@@ -55,6 +55,25 @@ local function named(character: Model, name: string): number
 end
 
 return {
+	["las piezas del place están completas y bien soldadas"] = function(t)
+		local folder = game:GetService("ReplicatedStorage"):FindFirstChild("Cosmetics")
+		t.truthy(folder, "falta ReplicatedStorage.Cosmetics")
+		for _, item in CosmeticConfig.items do
+			local acc = (folder :: Instance):FindFirstChild(item.id)
+			t.truthy(acc and acc:IsA("Accessory"), "falta " .. item.id)
+			local handle = (acc :: any).Handle
+			local attName = if item.slot == "Hat" then "HatAttachment" else "BodyBackAttachment"
+			t.truthy(handle:FindFirstChild(attName), item.id .. " sin " .. attName)
+			for _, part in (acc :: Instance):GetChildren() do
+				if part:IsA("BasePart") and part ~= handle then
+					-- WeldConstraint no sirve: el clon se mueve fuera del workspace y las partes quedan atrás.
+					local weld = part:FindFirstChildOfClass("Weld")
+					t.truthy(weld and weld.Part0 == handle, item.id .. ": " .. part.Name .. " sin Weld al Handle")
+					t.eq(part.Anchored, false)
+				end
+			end
+		end
+	end,
 	["poner las piezas en el personaje sin duplicarlas"] = function(t)
 		local character, source = scene()
 		CosmeticService.apply(character, { Hat = "Acc_Hat_ClassicMiner", Back = "" }, source)
