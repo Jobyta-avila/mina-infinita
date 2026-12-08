@@ -50,6 +50,10 @@ function PortalService.use(state: PlayerState.State, portal: any): PortalResult
 	end
 	state.money -= price
 	state.unlockedPit = to
+	if to > state.bestPit then
+		state.bestPit = to -- permanente: habilita comprar "Empieza en el Pozo N"
+		state.permDirty = true
+	end
 	return "Unlocked"
 end
 

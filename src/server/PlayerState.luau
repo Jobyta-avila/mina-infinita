@@ -29,6 +29,8 @@ export type State = {
 	crystals: number, -- permanente
 	perks: { [string]: number }, -- permanente: nivel de cada mejora de cristal
 	prestiges: number, -- permanente
+	startPit: number, -- permanente: desbloqueo "Empieza en el Pozo N" más alto comprado (1 = ninguno)
+	bestPit: number, -- permanente: pozo más hondo abierto jugando
 	relics: { [string]: boolean }, -- permanente: reliquias halladas
 	titles: { [string]: boolean }, -- permanente: títulos ganados (se recalculan de las reliquias al cargar)
 	equippedTitle: string, -- permanente: "" si no lleva título
@@ -76,6 +78,8 @@ function PlayerState.new(userId: number): State
 		crystals = 0,
 		perks = perks,
 		prestiges = 0,
+		startPit = 1,
+		bestPit = 1,
 		relics = {},
 		titles = {},
 		equippedTitle = "",
@@ -115,6 +119,15 @@ function PlayerState.refreshCapacity(state: State)
 	state.backpack.capacity = PlayerState.stat(state, "Capacity")
 end
 
+-- Deja la ronda lista en el pozo de inicio: lo abre, da el pico que pide y suma su dinero de arranque.
+-- El Capital no se suma aquí: lo suma quien llama (carga o prestigio).
+function PlayerState.applyStart(state: State)
+	local def = Config.Pits[state.startPit]
+	state.unlockedPit = math.max(state.unlockedPit, state.startPit)
+	state.tier = math.max(state.tier, def.minTier)
+	state.money += def.startMoney or 0
+end
+
 function PlayerState.register(player: Player, state: State)
 	states[player] = state
 end
@@ -151,7 +164,9 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("Prestiges", state.prestiges)
 	player:SetAttribute("RoundEarned", state.roundEarned)
 	player:SetAttribute("CrystalsOnPrestige", Formulas.crystalsFor(state.unlockedPit))
-	player:SetAttribute("CanPrestige", state.unlockedPit >= Config.Prestige.MinPit)
+	player:SetAttribute("CanPrestige", Formulas.canPrestige(state.unlockedPit, state.startPit, PlayerState.deepestIn(state, state.unlockedPit)))
+	player:SetAttribute("StartPit", state.startPit)
+	player:SetAttribute("BestPit", state.bestPit)
 	for id in Config.Prestige.Perks do
 		player:SetAttribute("Perk_" .. id, state.perks[id] or 0)
 	end

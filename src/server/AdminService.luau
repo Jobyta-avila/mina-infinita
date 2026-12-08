@@ -14,7 +14,7 @@ local AdminService = {}
 -- Campos que se copian al prender y se restauran al apagar: la ronda, los bloques rotos y lo permanente.
 local SNAPSHOT_FIELDS = {
 	"money", "levels", "backpack", "unlockedPit", "tier", "deepest", "chestsClaimed", "hasLamp", "lampOn",
-	"roundEarned", "memory", "crystals", "perks", "prestiges", "permDirty",
+	"roundEarned", "memory", "crystals", "perks", "prestiges", "startPit", "bestPit", "permDirty",
 	"relics", "titles", "equippedTitle", "museum",
 }
 
@@ -63,6 +63,7 @@ function AdminService.enable(state: PlayerState.State): (boolean, string?)
 	for _, pit in pits do
 		state.deepest[pit] = Config.Pit.Layers
 		state.unlockedPit = math.max(state.unlockedPit, pit)
+		state.bestPit = math.max(state.bestPit, pit) -- para probar la compra de desbloqueos
 	end
 	state.tier = #Config.Tiers
 	state.testMode = true

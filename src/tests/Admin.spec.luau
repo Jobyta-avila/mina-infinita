@@ -162,4 +162,14 @@ return {
 		t.eq(ok, false)
 		t.eq(reason, "NotOn")
 	end,
+	["el modo prueba llega a todos los pozos y al apagar restaura inicio y más hondo"] = function(t)
+		local s = midRound()
+		s.startPit, s.bestPit = 2, 3
+		AdminService.enable(s)
+		t.eq(s.bestPit, 10)
+		s.startPit = 6
+		AdminService.disable(s)
+		t.eq(s.startPit, 2)
+		t.eq(s.bestPit, 3)
+	end,
 }

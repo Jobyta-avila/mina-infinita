@@ -22,6 +22,8 @@ export type PermData = {
 	crystals: number,
 	perks: { [string]: number },
 	prestiges: number,
+	startPit: number,
+	bestPit: number,
 	relics: { [string]: boolean },
 	titles: { [string]: boolean },
 	equippedTitle: string,
@@ -45,6 +47,20 @@ local function count(value: any): number
 	return math.floor(value)
 end
 
+-- Último pozo jugable (el Pozo 11 "???" no cuenta).
+local LAST_PIT = 1
+while Formulas.pitAvailable(LAST_PIT + 1) do
+	LAST_PIT += 1
+end
+
+-- Pozo guardado: entero entre 1 y `max`; cualquier otra cosa pasa a 1.
+local function pit(value: any, max: number): number
+	if typeof(value) ~= "number" or value ~= value or value < 1 then
+		return 1
+	end
+	return math.min(math.floor(value), max)
+end
+
 function SaveService.clean(raw: any): PermData
 	local source: { [any]: any } = if typeof(raw) == "table" then raw else {}
 	local rawPerks: { [any]: any } = if typeof(source.perks) == "table" then source.perks else {}
@@ -62,11 +78,14 @@ function SaveService.clean(raw: any): PermData
 	end
 	local titles = Relics.titlesFrom(relics)
 	local equipped = source.equippedTitle
+	local bestPit = pit(source.bestPit, LAST_PIT)
 	return {
 		version = Config.Save.Version,
 		crystals = count(source.crystals),
 		perks = perks,
 		prestiges = count(source.prestiges),
+		startPit = pit(source.startPit, bestPit),
+		bestPit = bestPit,
 		relics = relics,
 		titles = titles,
 		equippedTitle = if typeof(equipped) == "string" and titles[equipped] then equipped else "",
@@ -79,6 +98,8 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		crystals = state.crystals,
 		perks = state.perks,
 		prestiges = state.prestiges,
+		startPit = state.startPit,
+		bestPit = state.bestPit,
 		relics = state.relics,
 		equippedTitle = state.equippedTitle,
 		museum = state.museum,
@@ -117,7 +138,10 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	state.titles = data.titles
 	state.equippedTitle = data.equippedTitle
 	state.museum = data.museum
+	state.startPit = data.startPit
+	state.bestPit = data.bestPit
 	state.money += Formulas.perkEffect("Capital", data.perks.Capital or 0)
+	PlayerState.applyStart(state)
 	state.saveEnabled = true
 	state.permDirty = false
 	return true

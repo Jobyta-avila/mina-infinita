@@ -701,4 +701,20 @@ return {
 		end)
 		t.near(bottom, floorTop(), 0.01, "base del modelo")
 	end,
+	["pagar un portal sube el pozo más hondo y lo marca para guardar"] = function(t)
+		local s = PlayerState.new(OWNER)
+		s.unlockedPit = 2
+		s.money = Config.Pits[3].portalPrice
+		t.eq(PortalService.use(s, fakePortal(OWNER, 3)), "Unlocked")
+		t.eq(s.bestPit, 3)
+		t.eq(s.permDirty, true)
+	end,
+	["pagar un portal menor que el más hondo no lo baja"] = function(t)
+		local s = PlayerState.new(OWNER)
+		s.unlockedPit, s.startPit, s.bestPit = 2, 2, 5
+		s.money = Config.Pits[3].portalPrice
+		t.eq(PortalService.use(s, fakePortal(OWNER, 3)), "Unlocked")
+		t.eq(s.bestPit, 5)
+		t.eq(s.permDirty, false)
+	end,
 }

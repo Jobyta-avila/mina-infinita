@@ -1,6 +1,7 @@
 local Server = game:GetService("ServerScriptService").Server
 local SaveService = require(Server.SaveService)
 local PlayerState = require(Server.PlayerState)
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local function noWait() end
 
@@ -192,7 +193,7 @@ return {
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), true)
 		local saved = store.data["u_7"]
-		t.eq(saved.version, 3)
+		t.eq(saved.version, 4)
 		t.eq(saved.crystals, 7)
 		t.eq(saved.perks.Fuerza, 0)
 		t.eq(saved.perks.Tasador, 0)
@@ -281,5 +282,53 @@ return {
 		t.eq(store.data["u_1"].crystals, 7)
 		t.eq(s.permDirty, false)
 		t.eq((s :: any).saving, false)
+	end,
+	["el pozo de inicio y el más hondo se recortan al leer y van en la foto"] = function(t)
+		local c = SaveService.clean({})
+		t.eq(c.startPit, 1)
+		t.eq(c.bestPit, 1)
+		c = SaveService.clean({ startPit = 99, bestPit = 99 })
+		t.eq(c.startPit, 10)
+		t.eq(c.bestPit, 10)
+		c = SaveService.clean({ startPit = 6, bestPit = 3 })
+		t.eq(c.startPit, 3)
+		t.eq(c.bestPit, 3)
+		t.eq(SaveService.clean({ startPit = "5", bestPit = 5 }).startPit, 1)
+		t.eq(SaveService.clean({ startPit = 0, bestPit = 0 }).bestPit, 1)
+		local s = PlayerState.new(1)
+		s.startPit, s.bestPit = 3, 7
+		local snap = SaveService.snapshot(s)
+		t.eq(snap.startPit, 3)
+		t.eq(snap.bestPit, 7)
+	end,
+	["cargar con pozo de inicio deja la ronda en ese pozo"] = function(t)
+		local store = fakeStore(0, {
+			u_1 = { version = 4, crystals = 0, perks = { Capital = 2 }, prestiges = 9, startPit = 4, bestPit = 5 },
+		})
+		local s = PlayerState.new(1)
+		t.eq(SaveService.loadInto(store, s, noWait), true)
+		t.eq(s.startPit, 4)
+		t.eq(s.bestPit, 5)
+		t.eq(s.unlockedPit, 4)
+		t.truthy(s.tier >= Config.Pits[4].minTier, "pico del Pozo 4")
+		t.eq(s.money, 1000 + Config.Pits[4].startMoney)
+	end,
+	["una partida vieja empieza en el Pozo 1"] = function(t)
+		local store = fakeStore(0, { u_1 = { version = 3, crystals = 40, perks = {}, prestiges = 6 } })
+		local s = PlayerState.new(1)
+		t.eq(SaveService.loadInto(store, s, noWait), true)
+		t.eq(s.startPit, 1)
+		t.eq(s.bestPit, 1)
+		t.eq(s.unlockedPit, 1)
+		t.eq(s.crystals, 40)
+		t.eq(s.money, 0)
+	end,
+	["si la carga falla la ronda sigue en el Pozo 1"] = function(t)
+		local s = PlayerState.new(1)
+		s.money = 30
+		t.eq(SaveService.loadInto(fakeStore(math.huge), s, noWait), false)
+		t.eq(s.unlockedPit, 1)
+		t.eq(s.startPit, 1)
+		t.eq(s.money, 30)
 	end,
 }
