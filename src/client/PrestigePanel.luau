@@ -282,6 +282,54 @@ function PrestigePanel.start()
 		perkRows[id] = { info = info, buy = buy }
 	end
 
+	-- Desbloqueos "Empieza en el Pozo N": se compran en orden y solo después de llegar jugando a ese pozo.
+	local startTitle = label("Desbloqueos", #perkIds + 2, 28, 16, perksPage)
+	startTitle.Text = "Empieza más hondo"
+	startTitle.TextColor3 = Color3.fromRGB(200, 150, 255)
+	local startRows: { [number]: { row: ImageLabel, info: TextLabel, buy: ImageButton, lock: GuiObject } } = {}
+	local startPits: { number } = {}
+	for pit = 2, #Config.Pits do
+		if Formulas.pitAvailable(pit) and Formulas.unlockCost(pit) then
+			table.insert(startPits, pit)
+		end
+	end
+	for index, pit in startPits do
+		local def = Config.Pits[pit]
+		local row = UiStyle.image("RowUnlocked")
+		row.Name = "Empieza_" .. pit
+		row.LayoutOrder = #perkIds + 2 + index
+		row.Size = UDim2.new(1, 0, 0, 62)
+		row.Parent = perksPage
+		local info = Instance.new("TextLabel")
+		info.Name = "Info"
+		info.Position = UDim2.new(0, 10, 0, 4)
+		info.Size = UDim2.new(0.62, -10, 1, -8)
+		info.BackgroundTransparency = 1
+		info.TextColor3 = TEXT_COLOR
+		info.TextSize = 13
+		info.TextWrapped = true
+		info.TextXAlignment = Enum.TextXAlignment.Left
+		info.Font = UiStyle.Font
+		info.Text = string.format("Empieza en el Pozo %d · %s\nTrae el %s · %d 💎", pit, def.name,
+			Config.Tiers[def.minTier].name, Formulas.unlockCost(pit) :: number)
+		info.Parent = row
+		local buy = UiStyle.button("Primary", "Comprar")
+		buy.Name = "Comprar"
+		buy.AnchorPoint = Vector2.new(1, 0.5)
+		buy.Position = UDim2.new(1, -8, 0.5, 0)
+		buy.Size = UDim2.new(0.34, 0, 0, 40)
+		buy.Parent = row
+		buy.Activated:Connect(function()
+			BuyPerk:FireServer("StartPit")
+		end)
+		local lock = UiStyle.lockIcon()
+		lock.AnchorPoint = Vector2.new(1, 0.5)
+		lock.Position = UDim2.new(1, -20, 0.5, 0)
+		lock.Size = UDim2.fromOffset(30, 30)
+		lock.Parent = row
+		startRows[pit] = { row = row, info = info, buy = buy, lock = lock }
+	end
+
 	-- Estado del botón de confirmación.
 	local confirmToken = 0
 	local confirming = false
@@ -326,6 +374,9 @@ function PrestigePanel.start()
 		warning.Visible = (player:GetAttribute("BackpackUsed") or 0) > 0
 		prestigeButton.Visible = can
 		notReady.Visible = not can
+		notReady.Text = if unlockedPit < Config.Prestige.MinPit
+			then NOT_READY_TEXT
+			else string.format("Llega al fondo del Pozo %d o abre uno nuevo para prestigiar", unlockedPit)
 		if not can and confirming then
 			resetConfirm()
 		end
@@ -345,6 +396,26 @@ function PrestigePanel.start()
 				local cost = Formulas.perkCost(id, level)
 				row.info.Text = string.format("%s\nCosto: %d Cristales", head, cost)
 				UiStyle.setText(row.buy, "Comprar")
+				UiStyle.setKind(row.buy, if crystals >= cost then "Primary" else "Disabled")
+			end
+		end
+
+		local startPit = player:GetAttribute("StartPit") or 1
+		local bestPit = player:GetAttribute("BestPit") or 1
+		for pit, row in startRows do
+			local nextOne = pit == startPit + 1
+			row.buy.Visible = pit <= startPit or nextOne
+			row.lock.Visible = not row.buy.Visible
+			UiStyle.setKind(row.row, if row.lock.Visible then "RowLocked" else "RowUnlocked")
+			if pit <= startPit then
+				UiStyle.setText(row.buy, "Comprado")
+				UiStyle.setKind(row.buy, "Bought")
+			elseif bestPit < pit then
+				UiStyle.setText(row.buy, string.format("Llega al Pozo %d", pit))
+				UiStyle.setKind(row.buy, "Disabled")
+			else
+				local cost = Formulas.unlockCost(pit) :: number
+				UiStyle.setText(row.buy, string.format("Comprar %d 💎", cost))
 				UiStyle.setKind(row.buy, if crystals >= cost then "Primary" else "Disabled")
 			end
 		end
