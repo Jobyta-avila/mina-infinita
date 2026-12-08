@@ -1,0 +1,58 @@
+--!strict
+-- Reglas puras del stand de skins: qué piezas tiene un jugador y qué se puede equipar.
+-- Lo que se tiene no se guarda: sale de los prestigios, del pozo más hondo alcanzado y de los pases comprados.
+
+local CosmeticConfig = require(script.Parent.CosmeticConfig)
+
+local Cosmetics = {}
+
+-- Piezas que tiene el jugador. `passes` tiene true por id de pieza con su pase comprado.
+function Cosmetics.owned(prestiges: number, bestPit: number, passes: { [string]: boolean }): { [string]: boolean }
+	local owned: { [string]: boolean } = {}
+	for _, item in CosmeticConfig.items do
+		local has = (item.unlock == "Free")
+			or (item.unlock == "Prestige" and prestiges >= 1)
+			or (item.unlock == "Pit10" and bestPit >= 10)
+			or (item.unlock == "Pass" and passes[item.id] == true)
+		if has then
+			owned[item.id] = true
+		end
+	end
+	return owned
+end
+
+-- ¿`slot` es una ranura y `id` es "" (quitar) o una pieza de esa ranura? Acepta cualquier valor.
+function Cosmetics.validEquip(slot: any, id: any): boolean
+	if slot ~= "Hat" and slot ~= "Back" then
+		return false
+	end
+	if id == "" then
+		return true
+	end
+	local item = if typeof(id) == "string" then CosmeticConfig.byId[id] else nil
+	return item ~= nil and item.slot == slot
+end
+
+-- Piezas que están en `after` y no en `before`, en el orden del stand.
+function Cosmetics.newlyOwned(before: { [string]: boolean }, after: { [string]: boolean }): { string }
+	local new = {}
+	for _, item in CosmeticConfig.items do
+		if after[item.id] and not before[item.id] then
+			table.insert(new, item.id)
+		end
+	end
+	return new
+end
+
+-- Qué falta para una pieza que se gana jugando; nil para las demás.
+function Cosmetics.lockText(id: string): string?
+	local item = CosmeticConfig.byId[id]
+	if item and item.unlock == "Prestige" then
+		return "Haz tu primer prestigio"
+	elseif item and item.unlock == "Pit10" then
+		return "Llega al Pozo 10"
+	end
+	return nil
+end
+
+return Cosmetics
