@@ -34,15 +34,30 @@ local function total(mon: MuseumConfig.Monument): number
 	return n
 end
 
+-- El texto va pegado a la placa frontal del pedestal (hija "Placa"), en la cara que mira hacia afuera.
+-- Si el pedestal no tiene placa, cae a un cartel flotante pequeño.
 local function plaque(pedestal: BasePart): (TextLabel, TextLabel, Frame)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Placa"
-	gui.Size = UDim2.fromOffset(220, 70)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, pedestal.Size.Y / 2 + 0.6, 0)
-	gui.ExtentsOffsetWorldSpace = Vector3.zero
-	gui.MaxDistance = 20 -- solo se leen de cerca; desde la entrada no se amontonan
-	gui.AlwaysOnTop = false
-	gui.Adornee = pedestal
+	local plate = pedestal:FindFirstChild("Placa")
+	local gui: LayerCollector
+	if plate and plate:IsA("BasePart") then
+		local surface = Instance.new("SurfaceGui")
+		local out = plate.CFrame:VectorToObjectSpace(plate.Position - pedestal.Position)
+		surface.Face = if out.Z < 0 then Enum.NormalId.Front else Enum.NormalId.Back
+		surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		surface.PixelsPerStud = 120
+		surface.LightInfluence = 0
+		surface.MaxDistance = 30
+		surface.Adornee = plate
+		gui = surface
+	else
+		local board = Instance.new("BillboardGui")
+		board.Size = UDim2.fromOffset(160, 50)
+		board.StudsOffsetWorldSpace = Vector3.new(0, pedestal.Size.Y / 2 + 0.6, 0)
+		board.MaxDistance = 20
+		board.Adornee = pedestal
+		gui = board
+	end
+	gui.Name = "Rotulo"
 	gui.Parent = pedestal
 	local function label(y: number, h: number): TextLabel
 		local l = Instance.new("TextLabel")
@@ -52,15 +67,16 @@ local function plaque(pedestal: BasePart): (TextLabel, TextLabel, Frame)
 		l.Font = Enum.Font.GothamBlack
 		l.TextScaled = true
 		l.TextColor3 = Color3.new(1, 1, 1)
-		l.TextStrokeTransparency = 0.2
+		l.TextStrokeTransparency = 0.4
 		l.Parent = gui
 		return l
 	end
-	local title = label(0, 0.45)
-	local sub = label(0.45, 0.3)
+	local title = label(0.06, 0.44)
+	local sub = label(0.52, 0.3)
 	local bar = Instance.new("Frame")
-	bar.Position = UDim2.fromScale(0.15, 0.8)
-	bar.Size = UDim2.fromScale(0.7, 0.14)
+	bar.Position = UDim2.fromScale(0.1, 0.84)
+	bar.Size = UDim2.fromScale(0.8, 0.1)
+	bar.BorderSizePixel = 0
 	bar.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
 	bar.Parent = gui
 	local fill = Instance.new("Frame")
@@ -126,7 +142,7 @@ local function paint(slot: Slot, progress: { [string]: number }?)
 	else
 		slot.title.Text = "???"
 		slot.title.TextColor3 = HOLO
-		slot.sub.Text = string.format("%d minerales · %s", total(mon), Config.Pits[mon.pit].name)
+		slot.sub.Text = string.format("Pozo %d · %d minerales", mon.pit, total(mon))
 	end
 end
 
