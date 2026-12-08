@@ -40,7 +40,7 @@ local function scene(): (Model, Folder)
 	Instance.new("Humanoid").Parent = character
 	local source = Instance.new("Folder")
 	accessory("Acc_Hat_ClassicMiner", "HatAttachment").Parent = source
-	accessory("Acc_Backpack_Explorer", "BackAttachment").Parent = source
+	accessory("Acc_Backpack_Explorer", "BodyBackAttachment").Parent = source
 	return character, source
 end
 
@@ -69,13 +69,27 @@ return {
 		local character, source = scene()
 		local cap = accessory("GorraPropia", "HatAttachment")
 		cap.Parent = character
-		local bag = accessory("MochilaPropia", "BackAttachment")
+		local bag = accessory("MochilaPropia", "BodyBackAttachment")
 		bag.Parent = character
 		CosmeticService.apply(character, { Hat = "Acc_Hat_ClassicMiner", Back = "" }, source)
 		t.eq((cap :: any).Handle.Transparency, 1)
 		t.near((bag :: any).Handle.Transparency, 0.2, 1e-6, "la mochila propia no se toca")
 		CosmeticService.apply(character, { Hat = "", Back = "" }, source)
 		t.near((cap :: any).Handle.Transparency, 0.2, 1e-6)
+		character:Destroy()
+	end,
+	["el pelo se oculta con el casco y la mochila propia con la del stand"] = function(t)
+		local character, source = scene()
+		local hair = accessory("PeloPropio", "HairAttachment")
+		hair.Parent = character
+		local bag = accessory("MochilaPropia", "BodyBackAttachment")
+		bag.Parent = character
+		CosmeticService.apply(character, { Hat = "Acc_Hat_ClassicMiner", Back = "Acc_Backpack_Explorer" }, source)
+		t.eq((hair :: any).Handle.Transparency, 1, "el pelo no atraviesa el casco")
+		t.eq((bag :: any).Handle.Transparency, 1)
+		CosmeticService.apply(character, { Hat = "", Back = "" }, source)
+		t.near((hair :: any).Handle.Transparency, 0.2, 1e-6)
+		t.near((bag :: any).Handle.Transparency, 0.2, 1e-6)
 		character:Destroy()
 	end,
 	["una pieza que falta en la carpeta no rompe nada"] = function(t)

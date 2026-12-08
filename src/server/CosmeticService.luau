@@ -87,7 +87,9 @@ function CosmeticService.worn(state: PlayerState.State): Worn
 	}
 end
 
-local SLOT_ATTACHMENT = { Hat = "HatAttachment", Back = "BackAttachment" }
+-- Attachment del Handle -> ranura que ocupa. Los nombres son los del cuerpo de Roblox (R15 y R6).
+-- El pelo cuenta como "Hat": si no, atraviesa el casco y lo tapa.
+local ATTACHMENT_SLOT = { HatAttachment = "Hat", HairAttachment = "Hat", BodyBackAttachment = "Back" }
 
 -- Ranura de un accesorio según el Attachment de su Handle, o nil.
 local function slotOf(accessory: Accessory): string?
@@ -95,9 +97,9 @@ local function slotOf(accessory: Accessory): string?
 	if not handle then
 		return nil
 	end
-	for slot, attachmentName in SLOT_ATTACHMENT do
-		if handle:FindFirstChild(attachmentName) then
-			return slot
+	for _, child in handle:GetChildren() do
+		if child:IsA("Attachment") and ATTACHMENT_SLOT[child.Name] then
+			return ATTACHMENT_SLOT[child.Name]
 		end
 	end
 	return nil
