@@ -132,6 +132,7 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("Money", state.money)
 	player:SetAttribute("BackpackUsed", state.backpack.used)
 	player:SetAttribute("BackpackCapacity", state.backpack.capacity)
+	player:SetAttribute("Bag", game:GetService("HttpService"):JSONEncode(state.backpack.counts)) -- para el Taller del Museo
 	player:SetAttribute("Pit", state.pit or 0)
 	player:SetAttribute("InPit", state.pit ~= nil)
 	player:SetAttribute("UnlockedPit", state.unlockedPit)

@@ -18,6 +18,8 @@ LampSlot.start()
 RelicAlbum.start()
 RelicToast.start(RelicAlbum.markUnseen)
 TitleChat.start()
+task.spawn(require(script.Parent.MuseumHall).start)
+task.spawn(require(script.Parent.MuseumWorkshop).start)
 
 -- El menú de admin (modo prueba) solo existe en Studio; el servidor tampoco crea su remote fuera de Studio.
 if game:GetService("RunService"):IsStudio() then

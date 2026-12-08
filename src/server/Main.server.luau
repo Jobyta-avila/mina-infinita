@@ -326,6 +326,7 @@ Prompts.setup({
 		end
 	end,
 	PrestigeAltar = function() end, -- el panel se abre en el cliente
+	MuseumWorkshop = function() end, -- el taller se abre en el cliente
 	SellPoint = function(player: Player)
 		local state = PlayerState.get(player)
 		if not state then
