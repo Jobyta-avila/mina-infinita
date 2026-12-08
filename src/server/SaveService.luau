@@ -31,7 +31,26 @@ export type PermData = {
 	titles: { [string]: boolean },
 	equippedTitle: string,
 	museum: { [string]: { [string]: number } },
+	round: RoundData?, -- nil: partida sin ronda guardada (se empieza una nueva)
 }
+
+-- La ronda en curso. Las claves de pozo van como texto ("3"): el DataStore no acepta tablas con huecos.
+export type RoundData = {
+	money: number,
+	roundEarned: number,
+	levels: { [string]: number },
+	tier: number,
+	unlockedPit: number,
+	deepest: { [string]: number },
+	chests: { [string]: boolean },
+	hasLamp: boolean,
+	lampOn: boolean,
+	bag: { [string]: number },
+	memory: { [string]: { lo: number, blocks: { [string]: number } } },
+}
+
+local HttpService = game:GetService("HttpService")
+local Backpack = require(Shared.Backpack)
 
 local SaveService = {}
 
@@ -64,6 +83,151 @@ local function pit(value: any, max: number): number
 	return math.min(math.floor(value), max)
 end
 
+-- Número finito >= 0, sin redondear (el dinero pasa de 2^63); cualquier otra cosa pasa a 0.
+local function amount(value: any): number
+	if typeof(value) ~= "number" or value ~= value or value < 0 or value == math.huge then
+		return 0
+	end
+	return value
+end
+
+-- Número de pozo jugable a partir de una clave guardada ("3" o 3), o nil.
+local function pitKey(key: any): number?
+	local n = tonumber(key)
+	if n and n == math.floor(n) and n >= 1 and n <= LAST_PIT then
+		return n
+	end
+	return nil
+end
+
+local function tableOr(value: any): { [any]: any }
+	return if typeof(value) == "table" then value else {}
+end
+
+-- Minerales que existen en algún pozo.
+local ORE_IDS: { [string]: boolean } = {}
+for _, def in Config.Pits do
+	for _, ore in def.ores do
+		ORE_IDS[ore.id] = true
+	end
+end
+
+function SaveService.cleanRound(raw: any, startPit: number, bestPit: number): RoundData?
+	if typeof(raw) ~= "table" then
+		return nil
+	end
+	local levels: { [string]: number } = {}
+	local rawLevels = tableOr(raw.levels)
+	for stat, def in Config.Upgrades do
+		local level = count(rawLevels[stat])
+		levels[stat] = if def.max then math.min(level, def.max) else level
+	end
+	local deepest: { [string]: number } = {}
+	for key, layer in tableOr(raw.deepest) do
+		local p = pitKey(key)
+		if p then
+			deepest[tostring(p)] = math.min(count(layer), Config.Pit.Layers)
+		end
+	end
+	local chests: { [string]: boolean } = {}
+	for key, claimed in tableOr(raw.chests) do
+		local p = pitKey(key)
+		if p and claimed == true then
+			chests[tostring(p)] = true
+		end
+	end
+	local bag: { [string]: number } = {}
+	for id, n in tableOr(raw.bag) do
+		if typeof(id) == "string" and ORE_IDS[id] and count(n) > 0 then
+			bag[id] = count(n)
+		end
+	end
+	local memory: { [string]: { lo: number, blocks: { [string]: number } } } = {}
+	for key, entry in tableOr(raw.memory) do
+		local p = pitKey(key)
+		if p and typeof(entry) == "table" then
+			local blocks: { [string]: number } = {}
+			for blockKey, hp in tableOr(entry.blocks) do
+				if typeof(blockKey) == "string" and string.match(blockKey, "^%d+:%-?%d+:%-?%d+$") then
+					blocks[blockKey] = amount(hp)
+				end
+			end
+			memory[tostring(p)] = { lo = math.max(1, count(entry.lo)), blocks = blocks }
+		end
+	end
+	return {
+		money = amount(raw.money),
+		roundEarned = amount(raw.roundEarned),
+		levels = levels,
+		tier = math.clamp(count(raw.tier), Config.Pits[startPit].minTier, #Config.Tiers),
+		unlockedPit = math.max(pit(raw.unlockedPit, bestPit), startPit),
+		deepest = deepest,
+		chests = chests,
+		hasLamp = raw.hasLamp == true,
+		lampOn = raw.lampOn ~= false,
+		bag = bag,
+		memory = memory,
+	}
+end
+
+-- La ronda del estado, con claves de texto (sin limpiar: la limpia clean).
+local function roundOf(state: PlayerState.State): { [string]: any }
+	local deepest, chests, memory = {}, {}, {}
+	for p, layer in state.deepest do
+		deepest[tostring(p)] = layer
+	end
+	for p, claimed in state.chestsClaimed do
+		chests[tostring(p)] = claimed
+	end
+	for p, mem in state.memory do
+		memory[tostring(p)] = { lo = mem.lo, blocks = mem.blocks }
+	end
+	return {
+		money = state.money,
+		roundEarned = state.roundEarned,
+		levels = state.levels,
+		tier = state.tier,
+		unlockedPit = state.unlockedPit,
+		deepest = deepest,
+		chests = chests,
+		hasLamp = state.hasLamp,
+		lampOn = state.lampOn,
+		bag = state.backpack.counts,
+		memory = memory,
+	}
+end
+
+-- Copia una ronda limpia al estado (claves de pozo de vuelta a número).
+local function applyRound(state: PlayerState.State, round: RoundData)
+	state.money = round.money
+	state.roundEarned = round.roundEarned
+	for stat, level in round.levels do
+		state.levels[stat] = level
+	end
+	state.tier = round.tier
+	state.unlockedPit = round.unlockedPit
+	state.deepest = {}
+	for key, layer in round.deepest do
+		state.deepest[tonumber(key) :: number] = layer
+	end
+	state.chestsClaimed = {}
+	for key in round.chests do
+		state.chestsClaimed[tonumber(key) :: number] = true
+	end
+	state.hasLamp = round.hasLamp
+	state.lampOn = round.lampOn
+	local bp = Backpack.new(PlayerState.stat(state, "Capacity"))
+	for id, n in round.bag do
+		bp.counts[id] = n
+		bp.used += n
+	end
+	state.backpack = bp
+	state.memory = {}
+	for key, mem in round.memory do
+		state.memory[tonumber(key) :: number] = { lo = mem.lo, blocks = mem.blocks }
+	end
+end
+
 function SaveService.clean(raw: any): PermData
 	local source: { [any]: any } = if typeof(raw) == "table" then raw else {}
 	local rawPerks: { [any]: any } = if typeof(source.perks) == "table" then source.perks else {}
@@ -82,12 +246,13 @@ function SaveService.clean(raw: any): PermData
 	local titles = Relics.titlesFrom(relics)
 	local equipped = source.equippedTitle
 	local bestPit = pit(source.bestPit, LAST_PIT)
+	local startPit = pit(source.startPit, bestPit)
 	return {
 		version = Config.Save.Version,
 		crystals = count(source.crystals),
 		perks = perks,
 		prestiges = count(source.prestiges),
-		startPit = pit(source.startPit, bestPit),
+		startPit = startPit,
 		bestPit = bestPit,
 		-- Lo puesto del stand: solo un id de esa ranura. No se comprueba si lo tiene (un pase puede no estar
 		-- confirmado todavía): eso lo decide CosmeticService.worn al ponerlo.
@@ -101,6 +266,7 @@ function SaveService.clean(raw: any): PermData
 		titles = titles,
 		equippedTitle = if typeof(equipped) == "string" and titles[equipped] then equipped else "",
 		museum = Museum.sanitize(source.museum),
+		round = SaveService.cleanRound(source.round, startPit, bestPit),
 	}
 end
 
@@ -116,6 +282,7 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		relics = state.relics,
 		equippedTitle = state.equippedTitle,
 		museum = state.museum,
+		round = roundOf(state),
 	})
 end
 
@@ -155,10 +322,15 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	state.bestPit = data.bestPit
 	state.equippedHat = data.equippedHat
 	state.equippedBack = data.equippedBack
-	state.money += Formulas.perkEffect("Capital", data.perks.Capital or 0)
-	PlayerState.applyStart(state)
+	if data.round then
+		applyRound(state, data.round) -- se sigue la ronda guardada: sin dinero de arranque otra vez
+	else
+		state.money += Formulas.perkEffect("Capital", data.perks.Capital or 0)
+		PlayerState.applyStart(state)
+	end
 	state.saveEnabled = true
 	state.permDirty = false
+	state.lastSaved = HttpService:JSONEncode(SaveService.snapshot(state))
 	return true
 end
 

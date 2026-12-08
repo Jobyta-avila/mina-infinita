@@ -47,6 +47,7 @@ export type State = {
 	saveAgain: boolean, -- llegó otro pedido de guardado mientras corría uno
 	testMode: boolean, -- modo prueba del menú de admin (solo Studio): no se guarda nada
 	testSnapshot: any?, -- copia del estado tomada al prender el modo prueba
+	lastSaved: string?, -- JSON de lo último guardado o cargado (para saber si hay cambios)
 }
 
 local PlayerState = {}
@@ -99,6 +100,7 @@ function PlayerState.new(userId: number): State
 		saveAgain = false,
 		testMode = false,
 		testSnapshot = nil,
+		lastSaved = nil,
 	}
 end
 

@@ -36,7 +36,135 @@ local function size(tbl: { [any]: any }): number
 	return n
 end
 
+local Backpack = require(game:GetService("ReplicatedStorage").Shared.Backpack)
+local PitMemory = require(Server.PitMemory)
+local HttpService = game:GetService("HttpService")
+
+-- Partida con una ronda a medias en el Pozo 2.
+local function midRound(): PlayerState.State
+	local s = PlayerState.new(1)
+	s.bestPit = 2
+	s.money = 1234.5
+	s.roundEarned = 999
+	s.levels.Power = 3
+	s.tier = 2
+	s.unlockedPit = 2
+	s.deepest = { [1] = 30, [2] = 4 }
+	s.chestsClaimed = { [1] = true }
+	s.hasLamp = true
+	s.lampOn = false
+	for _ = 1, 5 do
+		Backpack.add(s.backpack, "Roca")
+	end
+	local mem = PitMemory.forPit(s.memory, 2)
+	PitMemory.record(mem, 3, 0, 1, 0)
+	return s
+end
+
 return {
+	["la ronda va y vuelve"] = function(t)
+		local store = fakeStore(0)
+		local s = midRound()
+		s.saveEnabled = true
+		s.permDirty = true
+		t.eq(SaveService.save(store, s, noWait), true)
+		local s2 = PlayerState.new(1)
+		t.eq(SaveService.loadInto(store, s2, noWait), true)
+		t.eq(s2.money, 1234.5)
+		t.eq(s2.roundEarned, 999)
+		t.eq(s2.levels.Power, 3)
+		t.eq(s2.tier, 2)
+		t.eq(s2.unlockedPit, 2)
+		t.eq(s2.deepest[1], 30)
+		t.eq(s2.deepest[2], 4)
+		t.eq(s2.chestsClaimed[1], true)
+		t.eq(s2.chestsClaimed[2], nil)
+		t.eq(s2.hasLamp, true)
+		t.eq(s2.lampOn, false)
+		t.eq(s2.backpack.counts.Roca, 5)
+		t.eq(s2.backpack.used, 5)
+		t.eq(s2.backpack.capacity, PlayerState.stat(s2, "Capacity"))
+		local mem2 = s2.memory[2]
+		t.truthy(mem2, "falta la memoria del Pozo 2")
+		t.eq(PitMemory.hpAt(mem2, 3, 0, 1), 0)
+	end,
+	["volver a entrar no suma el Capital otra vez"] = function(t)
+		local store = fakeStore(0, { u_1 = { version = 5, perks = { Capital = 2 } } })
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		t.eq(s.money, 1000)
+		s.permDirty = true
+		SaveService.save(store, s, noWait)
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(store, s2, noWait)
+		t.eq(s2.money, 1000)
+		s2.permDirty = true
+		SaveService.save(store, s2, noWait)
+		local s3 = PlayerState.new(1)
+		SaveService.loadInto(store, s3, noWait)
+		t.eq(s3.money, 1000)
+	end,
+	["la ronda rara se limpia"] = function(t)
+		local c = SaveService.clean({
+			startPit = 1,
+			bestPit = 3,
+			round = {
+				money = -5,
+				levels = { Speed = 99, Power = -1 },
+				tier = 99,
+				unlockedPit = 9,
+				deepest = { ["11"] = 5, ["2"] = 999 },
+				bag = { Roca = 2, Falso = 9 },
+				memory = { ["1"] = { lo = 1, blocks = { x = 1, ["1:0:0"] = -3 } } },
+			},
+		})
+		local r = c.round :: any
+		t.truthy(r, "falta la ronda")
+		t.eq(r.money, 0)
+		t.eq(r.levels.Speed, 10)
+		t.eq(r.levels.Power, 0)
+		t.eq(r.tier, #Config.Tiers)
+		t.eq(r.unlockedPit, 3)
+		t.eq(r.deepest["11"], nil)
+		t.eq(r.deepest["2"], Config.Pit.Layers)
+		t.eq(r.bag.Roca, 2)
+		t.eq(r.bag.Falso, nil)
+		t.eq(r.memory["1"].blocks.x, nil)
+		t.eq(r.memory["1"].blocks["1:0:0"], 0)
+		t.eq(SaveService.clean({ round = { money = 0 / 0 } }).round.money, 0)
+		t.eq(SaveService.clean({ round = "x" }).round, nil)
+		t.eq(SaveService.clean({}).round, nil)
+	end,
+	["pozos sueltos van y vuelven"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		s.saveEnabled = true
+		s.bestPit = 3
+		s.unlockedPit = 3
+		s.deepest = { [3] = 7 }
+		PitMemory.record(PitMemory.forPit(s.memory, 3), 7, 1, 1, 2)
+		s.permDirty = true
+		SaveService.save(store, s, noWait)
+		local saved = store.data.u_1.round
+		t.eq(saved.deepest["3"], 7)
+		t.truthy(saved.memory["3"], "la memoria va con clave de texto")
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(store, s2, noWait)
+		t.eq(s2.deepest[3], 7)
+		t.eq(PitMemory.hpAt(s2.memory[3], 7, 1, 1), 2)
+	end,
+	["el dinero enorme va y vuelve"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		s.saveEnabled = true
+		s.money = 2e19
+		s.permDirty = true
+		SaveService.save(store, s, noWait)
+		store.data = HttpService:JSONDecode(HttpService:JSONEncode(store.data))
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(store, s2, noWait)
+		t.eq(s2.money, 2e19)
+	end,
 	["el progreso del museo va y vuelve, y se recorta al cargar"] = function(t)
 		local store = fakeStore(0)
 		local s = PlayerState.new(1)
@@ -193,7 +321,7 @@ return {
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), true)
 		local saved = store.data["u_7"]
-		t.eq(saved.version, 5)
+		t.eq(saved.version, 6)
 		t.eq(saved.crystals, 7)
 		t.eq(saved.perks.Fuerza, 0)
 		t.eq(saved.perks.Tasador, 0)
