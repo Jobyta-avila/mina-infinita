@@ -135,19 +135,47 @@ return {
 		t.eq(s.equippedBack, "")
 		t.eq(s.permDirty, false)
 	end,
+	["cada pieza de pase tiene su id y no se repiten"] = function(t)
+		local seen = {}
+		for _, item in CosmeticConfig.items do
+			if item.unlock == "Pass" then
+				t.truthy(item.gamePassId > 0, item.id .. " sin gamePassId")
+				t.truthy(not seen[item.gamePassId], item.id .. " repite id")
+				seen[item.gamePassId] = true
+			else
+				t.eq(item.gamePassId, 0, item.id .. " no es de pase")
+			end
+		end
+	end,
 	["la consulta de pases anota los comprados"] = function(t)
-		withPass(111, function()
+		-- Un pase sin id (0) no se pregunta: la Mochila cósmica pasa a 0 mientras dura el test.
+		local cosmic = CosmeticConfig.byId.Acc_Backpack_CosmicCore
+		local savedCosmic = cosmic.gamePassId
+		cosmic.gamePassId = 0
+		local ok, err = pcall(withPass, 111, function()
 			local s = PlayerState.new(1)
 			local asked = {}
-			local ok = CosmeticService.checkPasses(s, function(passId)
+			local expected = 0
+			for _, item in CosmeticConfig.items do
+				if item.unlock == "Pass" and item.gamePassId > 0 then
+					expected += 1
+				end
+			end
+			local answered = CosmeticService.checkPasses(s, function(passId)
 				table.insert(asked, passId)
 				return passId == 111
 			end, noWait)
-			t.eq(ok, true)
-			t.eq(#asked, 1, "solo se preguntan los pases con id")
+			t.eq(answered, true)
+			t.eq(#asked, expected, "solo se preguntan los pases con id")
+			t.eq(table.find(asked, 0), nil)
 			t.eq(s.passes.Acc_Hat_Explorer, true)
+			t.eq(s.passes.Acc_Backpack_MagmaTank, nil, "el que no tiene no se anota")
 			t.eq(CosmeticService.owned(s).Acc_Hat_Explorer, true)
 		end)
+		cosmic.gamePassId = savedCosmic
+		if not ok then
+			error(err, 0)
+		end
 	end,
 	["si la consulta falla no se anota nada"] = function(t)
 		withPass(111, function()
