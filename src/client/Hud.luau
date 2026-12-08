@@ -82,9 +82,8 @@ local function hudPanel(name: string, parent: Instance, order: number, width: nu
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.5
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
+	UiStyle.outline(label, 2)
 	maxText(label, 26)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0.05, 0)
@@ -121,29 +120,50 @@ function Hud.start()
 	statsSize.Parent = stats
 	stats.Parent = gui
 
-	local _, money = hudPanel("Dinero", stats, 1, 0.19)
+	-- Ícono cuadrado a la izquierda de la cápsula; el texto empieza justo después.
+	local function withIcon(panel: ImageLabel, label: TextLabel, icon: GuiObject)
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.fromScale(0.02, 0.5)
+		icon.Size = UDim2.fromScale(0.86, 0.86)
+		icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		icon.ZIndex = 2
+		icon.Parent = panel
+		local pad = label:FindFirstChildOfClass("UIPadding")
+		local function fit()
+			if pad then
+				pad.PaddingLeft = UDim.new(0, icon.AbsoluteSize.X + 4)
+			end
+		end
+		panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		fit()
+	end
+	local function iconImage(id: string): ImageLabel
+		local icon = Instance.new("ImageLabel")
+		icon.BackgroundTransparency = 1
+		icon.Image = id
+		icon.ScaleType = Enum.ScaleType.Fit
+		return icon
+	end
+
+	local moneyPanel, money = hudPanel("Dinero", stats, 1, 0.19)
 	money.TextColor3 = Color3.fromRGB(255, 220, 90)
+	withIcon(moneyPanel, money, iconImage(UiStyle.Icons.Coin))
 	-- Cristales: ícono (o 💎) a la izquierda y la cantidad a la derecha.
 	local crystalPanel, crystals = hudPanel("Cristales", stats, 2, 0.15)
 	crystals.TextColor3 = Color3.fromRGB(200, 150, 255)
-	local crystalPad = crystals:FindFirstChildOfClass("UIPadding")
-	if crystalPad then
-		crystalPad.PaddingLeft = UDim.new(0.34, 0)
-	end
-	local crystalIcon = UiStyle.crystalIcon()
-	crystalIcon.Position = UDim2.fromScale(0.06, 0.12)
-	crystalIcon.Size = UDim2.fromScale(0.3, 0.76)
-	crystalIcon.Parent = crystalPanel
+	withIcon(crystalPanel, crystals, UiStyle.crystalIcon())
 	local backpackPanel, backpack = hudPanel("Mochila", stats, 3, 0.29)
-	local _, layerLabel = hudPanel("Capa", stats, 4, 0.29)
+	local layerPanel, layerLabel = hudPanel("Capa", stats, 4, 0.29)
+	withIcon(backpackPanel, backpack, iconImage(UiStyle.Icons.Backpack))
+	withIcon(layerPanel, layerLabel, iconImage(UiStyle.Icons.Pin))
 
 	-- Barra de mochila bajo el texto: el relleno crece con lo que llevas.
 	backpack.Size = UDim2.fromScale(1, 0.58)
 	local barBg = UiStyle.image("BarBg")
 	barBg.Name = "Barra"
-	barBg.AnchorPoint = Vector2.new(0.5, 1)
-	barBg.Position = UDim2.fromScale(0.5, 0.92)
-	barBg.Size = UDim2.fromScale(0.86, 0.3)
+	barBg.AnchorPoint = Vector2.new(1, 1)
+	barBg.Position = UDim2.fromScale(0.94, 0.86)
+	barBg.Size = UDim2.fromScale(0.68, 0.26) -- a la derecha del ícono de la mochila
 	barBg.Parent = backpackPanel
 	local barFill = UiStyle.image("BarFill")
 	barFill.Name = "Relleno"
@@ -152,15 +172,11 @@ function Hud.start()
 	barFill.Parent = barBg
 
 	-- Botón que abre el menú de teletransporte (a la derecha, por encima del botón de saltar en móvil).
-	local openTravel = UiStyle.button("Primary", "Teletransportar")
+	-- Botón lateral cuadrado con portal; el texto va debajo.
+	local openTravel = UiStyle.sideButton(UiStyle.Icons.SideTravel, "Teletransportar", 68)
 	openTravel.Name = "Teletransportar"
 	openTravel.AnchorPoint = Vector2.new(1, 0.5)
-	openTravel.Position = UDim2.fromScale(0.99, 0.4)
-	openTravel.Size = UDim2.fromScale(0.2, 0.1)
-	local travelSize = Instance.new("UISizeConstraint")
-	travelSize.MinSize = Vector2.new(130, 40)
-	travelSize.MaxSize = Vector2.new(260, 56)
-	travelSize.Parent = openTravel
+	openTravel.Position = UDim2.new(1, -36, 0.5, 0)
 	openTravel.Parent = gui
 	TravelMenu.start(openTravel)
 
@@ -181,7 +197,7 @@ function Hud.start()
 	noticeText.BackgroundTransparency = 1
 	noticeText.TextColor3 = Color3.new(1, 1, 1)
 	noticeText.TextScaled = true
-	noticeText.Font = Enum.Font.GothamBold
+	noticeText.Font = UiStyle.Font
 	maxText(noticeText, 24)
 	local noticePad = Instance.new("UIPadding")
 	noticePad.PaddingLeft = UDim.new(0.05, 0)

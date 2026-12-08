@@ -26,7 +26,7 @@ local function text(parent: Instance, name: string, value: string, size: number)
 	l.Name = name
 	l.BackgroundTransparency = 1
 	l.TextColor3 = Color3.new(1, 1, 1)
-	l.Font = Enum.Font.GothamBold
+	l.Font = UiStyle.Font
 	l.TextScaled = true
 	l.Text = value
 	local limit = Instance.new("UITextSizeConstraint")
@@ -90,33 +90,14 @@ function RelicAlbum.start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	-- Botón del HUD, sobre el de teletransportar.
-	local open = UiStyle.button("Primary", if UiStyle.CollectionIcon == "" then "📖 Álbum" else "")
+	-- Botón lateral cuadrado (libro), sobre el de teletransportar; insignia "!" si hay algo sin ver.
+	local open = UiStyle.sideButton(UiStyle.CollectionIcon, "Álbum", 68)
 	open.Name = "Btn_Collection"
 	open.AnchorPoint = Vector2.new(1, 0.5)
-	open.Position = UDim2.fromScale(0.99, 0.29)
-	open.Size = UDim2.fromScale(0.14, 0.09)
-	local openSize = Instance.new("UISizeConstraint")
-	openSize.MinSize = Vector2.new(100, 40)
-	openSize.MaxSize = Vector2.new(180, 56)
-	openSize.Parent = open
-	if UiStyle.CollectionIcon ~= "" then
-		local book = Instance.new("ImageLabel")
-		book.BackgroundTransparency = 1
-		book.Image = UiStyle.CollectionIcon
-		book.ScaleType = Enum.ScaleType.Fit
-		book.Size = UDim2.fromScale(1, 1)
-		book.Parent = open
-	end
-	local dot = text(open, "Aviso", "!", 22)
-	dot.BackgroundTransparency = 0
-	dot.BackgroundColor3 = Color3.fromRGB(220, 38, 38)
-	dot.AnchorPoint = Vector2.new(0.5, 0.5)
-	dot.Position = UDim2.fromScale(0.97, 0.08)
-	dot.Size = UDim2.fromOffset(22, 22)
+	open.Position = UDim2.new(1, -36, 0.3, 0)
+	local dot = UiStyle.badge()
 	dot.Visible = false
-	local dotCorner = Instance.new("UICorner")
-	dotCorner.CornerRadius = UDim.new(1, 0)
-	dotCorner.Parent = dot
+	dot.Parent = open
 	open.Parent = gui
 
 	-- Ventana.

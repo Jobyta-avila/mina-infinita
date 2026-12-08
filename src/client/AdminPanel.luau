@@ -26,7 +26,7 @@ local function label(text: string, parent: Instance): TextLabel
 	l.TextColor3 = TEXT_COLOR
 	l.TextSize = 20
 	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.Font = Enum.Font.GothamBold
+	l.Font = UiStyle.Font
 	l.Parent = parent
 	return l
 end
@@ -61,10 +61,9 @@ function AdminPanel.start()
 	gui.DisplayOrder = 10
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local open = UiStyle.button("Primary", "Admin")
+	local open = UiStyle.sideButton(UiStyle.Icons.SideAdmin, "Admin", 48)
 	open.Name = "Admin"
-	open.Position = UDim2.fromOffset(20, 20)
-	open.Size = UDim2.fromOffset(110, 40)
+	open.Position = UDim2.fromOffset(20, 12)
 	open.Parent = gui
 
 	local panel = UiStyle.image("ModalWindow")
@@ -148,7 +147,7 @@ function AdminPanel.start()
 	banner.Text = "MODO PRUEBA"
 	banner.TextColor3 = Color3.new(1, 1, 1)
 	banner.TextScaled = true
-	banner.Font = Enum.Font.GothamBlack
+	banner.Font = UiStyle.Font
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = banner

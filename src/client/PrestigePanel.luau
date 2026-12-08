@@ -43,7 +43,7 @@ local function label(name: string, order: number, height: number, size: number, 
 	l.TextSize = size
 	l.TextWrapped = true
 	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.Font = Enum.Font.GothamBold
+	l.Font = UiStyle.Font
 	l.Parent = parent
 	return l
 end
@@ -122,7 +122,7 @@ function PrestigePanel.start()
 	title.TextColor3 = TEXT_COLOR
 	title.TextScaled = true
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Font = Enum.Font.GothamBlack
+	title.Font = UiStyle.Font
 	title.Parent = header
 
 	local close = UiStyle.button("Close", "Cerrar")
@@ -205,7 +205,7 @@ function PrestigePanel.start()
 		t.TextColor3 = Color3.fromRGB(255, 220, 90)
 		t.TextSize = 15
 		t.TextXAlignment = Enum.TextXAlignment.Left
-		t.Font = Enum.Font.GothamBlack
+		t.Font = UiStyle.Font
 		t.Parent = f
 		local b = Instance.new("TextLabel")
 		b.Position = UDim2.fromOffset(0, 22)
@@ -268,7 +268,7 @@ function PrestigePanel.start()
 		info.TextSize = 13
 		info.TextWrapped = true
 		info.TextXAlignment = Enum.TextXAlignment.Left
-		info.Font = Enum.Font.GothamBold
+		info.Font = UiStyle.Font
 		info.Parent = row
 		local buy = UiStyle.button("Primary", "Comprar")
 		buy.Name = "Comprar"

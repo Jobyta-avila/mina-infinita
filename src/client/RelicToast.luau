@@ -105,7 +105,7 @@ function RelicToast.start(onFound: (pit: number) -> ())
 		local l = Instance.new("TextLabel")
 		l.Name = name
 		l.BackgroundTransparency = 1
-		l.Font = Enum.Font.GothamBlack
+		l.Font = UiStyle.Font
 		l.TextScaled = true
 		l.TextXAlignment = Enum.TextXAlignment.Left
 		l.TextColor3 = Color3.new(1, 1, 1)

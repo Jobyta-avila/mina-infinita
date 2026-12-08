@@ -112,7 +112,7 @@ function UpgradeMenu.start()
 	title.TextColor3 = Color3.new(1, 1, 1)
 	title.TextScaled = true
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Font = Enum.Font.GothamBlack
+	title.Font = UiStyle.Font
 	title.Parent = header
 
 	local close = UiStyle.button("Close", "Cerrar")
@@ -142,7 +142,7 @@ function UpgradeMenu.start()
 		info.TextColor3 = Color3.new(1, 1, 1)
 		info.TextScaled = true
 		info.TextXAlignment = Enum.TextXAlignment.Left
-		info.Font = Enum.Font.GothamBold
+		info.Font = UiStyle.Font
 		local infoLimit = Instance.new("UITextSizeConstraint")
 		infoLimit.MaxTextSize = 20
 		infoLimit.Parent = info

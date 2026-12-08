@@ -28,35 +28,62 @@ local RelicConfig = require(script.Parent.RelicConfig)
 
 local UiStyle = {}
 
--- Único lugar con ids de imágenes. Están dibujadas a 2x: se usan con SliceScale 0.5.
-local BUTTON = Rect.new(16, 16, 112, 48)
+-- Único lugar con ids de imágenes. Estilo arcade (assets/ui/arcade), dibujadas a 2x: se usan con SliceScale 0.5.
+-- Botones 128x80 (esquina 22 + labio abajo), cápsulas del HUD 128x80, filas 256x64.
+local BUTTON = Rect.new(24, 22, 104, 52)
+local HUD = Rect.new(28, 28, 100, 52)
 local ROW = Rect.new(16, 16, 240, 48)
 local BAR_FILL = Rect.new(10, 10, 54, 16)
 UiStyle.Images = {
-	Primary = { id = "rbxassetid://114715823760011", slice = BUTTON },
-	Disabled = { id = "rbxassetid://131805929046004", slice = BUTTON },
-	Bought = { id = "rbxassetid://96074354255548", slice = BUTTON },
-	Cooldown = { id = "rbxassetid://126558818060727", slice = BUTTON },
-	Close = { id = "rbxassetid://129345998820562", slice = Rect.new(16, 16, 48, 48) },
-	RowUnlocked = { id = "rbxassetid://136853230588138", slice = ROW },
-	RowLocked = { id = "rbxassetid://94543452549063", slice = ROW },
-	RowSoon = { id = "rbxassetid://129270054523248", slice = ROW },
-	PanelHUD = { id = "rbxassetid://70584425402194", slice = BUTTON },
-	PanelHUDAlert = { id = "rbxassetid://103228795197493", slice = BUTTON },
-	BannerWarning = { id = "rbxassetid://71076281452014", slice = ROW },
-	BarBg = { id = "rbxassetid://119135925860179", slice = Rect.new(12, 12, 116, 20) },
-	BarFill = { id = "rbxassetid://86479652902611", slice = BAR_FILL },
-	BarFillFull = { id = "rbxassetid://135544009650642", slice = BAR_FILL },
-	ModalWindow = { id = "rbxassetid://80554264672167", slice = Rect.new(24, 24, 104, 104) },
-	Prestige = { id = "rbxassetid://89723055562535", slice = BUTTON },
-	Tab = { id = "rbxassetid://81099873148987", slice = BUTTON },
-	TabActive = { id = "rbxassetid://95544444474230", slice = BUTTON },
-	Max = { id = "rbxassetid://130310036546112", slice = BUTTON },
+	Primary = { id = "rbxassetid://123437042640327", slice = BUTTON },
+	Disabled = { id = "rbxassetid://119791621306618", slice = BUTTON },
+	Bought = { id = "rbxassetid://118366893865346", slice = BUTTON },
+	Cooldown = { id = "rbxassetid://119791621306618", slice = BUTTON }, -- igual que Disabled
+	Close = { id = "rbxassetid://121644296149177", slice = BUTTON },
+	RowUnlocked = { id = "rbxassetid://92915621251464", slice = ROW },
+	RowLocked = { id = "rbxassetid://95196776682935", slice = ROW },
+	RowSoon = { id = "rbxassetid://93069897177718", slice = ROW },
+	PanelHUD = { id = "rbxassetid://104462349932483", slice = HUD },
+	PanelHUDAlert = { id = "rbxassetid://139592333881822", slice = HUD },
+	BannerWarning = { id = "rbxassetid://81191986721747", slice = ROW },
+	BarBg = { id = "rbxassetid://130967120320620", slice = Rect.new(12, 12, 116, 20) },
+	BarFill = { id = "rbxassetid://99312557645053", slice = BAR_FILL },
+	BarFillFull = { id = "rbxassetid://119127815514903", slice = BAR_FILL },
+	ModalWindow = { id = "rbxassetid://125761651108284", slice = Rect.new(24, 24, 104, 104) },
+	Prestige = { id = "rbxassetid://90859050457486", slice = BUTTON },
+	Tab = { id = "rbxassetid://90591695175769", slice = BUTTON },
+	TabActive = { id = "rbxassetid://108616766884286", slice = BUTTON },
+	Max = { id = "rbxassetid://94228126347250", slice = BUTTON },
 } :: { [Kind]: { id: string, slice: Rect } }
 
 UiStyle.LockIcon = "rbxassetid://100138150763979"
 -- Ícono de Cristales para el HUD y el panel; vacío = texto "💎".
-UiStyle.CrystalIcon = "rbxassetid://133017891753328"
+UiStyle.CrystalIcon = "rbxassetid://116715048255151"
+-- Íconos de las cápsulas del HUD, botones laterales cuadrados (con el ícono dibujado) e insignia "!".
+UiStyle.Icons = {
+	Coin = "rbxassetid://139860944201979",
+	Backpack = "rbxassetid://76532458072327",
+	Pin = "rbxassetid://131406482653219",
+	Badge = "rbxassetid://88920865061351",
+	SideTravel = "rbxassetid://85055022757064",
+	SideCollection = "rbxassetid://86428822298186",
+	SideAdmin = "rbxassetid://126717680627112",
+}
+
+-- Letra del estilo arcade: redondeada y gruesa, con contorno oscuro.
+UiStyle.Font = Enum.Font.FredokaOne
+UiStyle.Ink = Color3.fromHex("1B1424")
+
+-- Contorno oscuro para un texto (UIStroke); no duplica si ya tiene.
+function UiStyle.outline(label: TextLabel, thickness: number?)
+	label.Font = UiStyle.Font
+	label.TextStrokeTransparency = 1
+	local stroke = label:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+	stroke.Color = UiStyle.Ink
+	stroke.Thickness = thickness or 2
+	stroke.LineJoinMode = Enum.LineJoinMode.Round
+	stroke.Parent = label
+end
 
 UiStyle.Fallback = {
 	Primary = Color3.fromRGB(60, 150, 80),
@@ -130,19 +157,60 @@ function UiStyle.button(kind: Kind, text: string): ImageButton
 	label.BackgroundTransparency = 1
 	label.TextColor3 = Color3.new(1, 1, 1)
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
 	label.Text = text
+	UiStyle.outline(label)
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 20
+	limit.MaxTextSize = 22
 	limit.Parent = label
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0.06, 0)
 	pad.PaddingRight = UDim.new(0.06, 0)
-	pad.PaddingTop = UDim.new(0.12, 0)
-	pad.PaddingBottom = UDim.new(0.12, 0)
+	pad.PaddingTop = UDim.new(0.1, 0)
+	pad.PaddingBottom = UDim.new(0.18, 0) -- el labio de abajo: el texto queda centrado en la cara
 	pad.Parent = label
 	label.Parent = button
 	return button
+end
+
+-- Botón lateral cuadrado: el ícono es la imagen completa y el texto va debajo (hijo "Texto", así setText sirve).
+-- size es el lado en píxeles.
+function UiStyle.sideButton(icon: string, text: string, size: number): ImageButton
+	local button = Instance.new("ImageButton")
+	button.BackgroundTransparency = 1
+	button.BorderSizePixel = 0
+	button.Image = icon
+	button.ScaleType = Enum.ScaleType.Fit
+	button.Size = UDim2.fromOffset(size, size)
+	local label = Instance.new("TextLabel")
+	label.Name = "Texto"
+	label.BackgroundTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.new(0.5, 0, 1, -2)
+	label.Size = UDim2.new(1.7, 0, 0, math.floor(size * 0.3))
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextScaled = true
+	label.Text = text
+	UiStyle.outline(label, 2)
+	label.Parent = button
+	return button
+end
+
+-- Oscurece un botón lateral (por ejemplo, mientras espera).
+function UiStyle.setDimmed(button: ImageButton, dimmed: boolean)
+	button.ImageColor3 = if dimmed then Color3.fromRGB(120, 120, 130) else Color3.new(1, 1, 1)
+end
+
+-- Insignia roja "!" para poner en la esquina de un botón.
+function UiStyle.badge(): ImageLabel
+	local badge = Instance.new("ImageLabel")
+	badge.Name = "Aviso"
+	badge.BackgroundTransparency = 1
+	badge.Image = UiStyle.Icons.Badge
+	badge.AnchorPoint = Vector2.new(0.5, 0.5)
+	badge.Position = UDim2.fromScale(0.92, 0.1)
+	badge.Size = UDim2.fromScale(0.38, 0.38)
+	badge.ZIndex = 3
+	return badge
 end
 
 -- Cambia el aspecto de un botón o imagen creados con UiStyle.
@@ -191,7 +259,7 @@ UiStyle.TitleColor = {
 	Leyenda = Color3.fromHex("C084FC"),
 } :: { [string]: Color3 }
 -- Botón del álbum (libro) y banner de hallazgo, hechos en Figma; vacío = respaldo de color y texto.
-UiStyle.CollectionIcon = "rbxassetid://107918474821266"
+UiStyle.CollectionIcon = UiStyle.Icons.SideCollection
 UiStyle.RelicBanner = "rbxassetid://113311413279876" -- 512×192 a 2x, esquinas de 32
 
 function UiStyle.titleStyle(titleId: string): string?

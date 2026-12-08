@@ -61,7 +61,7 @@ function MuseumWorkshop.start()
 	title.BackgroundTransparency = 1
 	title.Position = UDim2.fromScale(0.04, 0.02)
 	title.Size = UDim2.fromScale(0.8, 0.08)
-	title.Font = Enum.Font.GothamBlack
+	title.Font = UiStyle.Font
 	title.TextScaled = true
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = Color3.new(1, 1, 1)
@@ -124,7 +124,7 @@ function MuseumWorkshop.start()
 		name.BackgroundTransparency = 1
 		name.Position = UDim2.new(0, 124, 0, 4)
 		name.Size = UDim2.new(1, -330, 0, 26)
-		name.Font = Enum.Font.GothamBlack
+		name.Font = UiStyle.Font
 		name.TextScaled = true
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.TextColor3 = Color3.new(1, 1, 1)
@@ -150,7 +150,7 @@ function MuseumWorkshop.start()
 			local label = Instance.new("TextLabel")
 			label.BackgroundTransparency = 1
 			label.Size = UDim2.fromScale(1, 1)
-			label.Font = Enum.Font.GothamBold
+			label.Font = UiStyle.Font
 			label.TextScaled = true
 			label.TextColor3 = Color3.new(1, 1, 1)
 			label.TextStrokeTransparency = 0.3
@@ -170,7 +170,7 @@ function MuseumWorkshop.start()
 		status.AnchorPoint = Vector2.new(1, 0.5)
 		status.Position = button.Position
 		status.Size = button.Size
-		status.Font = Enum.Font.GothamBlack
+		status.Font = UiStyle.Font
 		status.TextScaled = true
 		status.TextColor3 = Color3.fromRGB(255, 205, 80)
 		status.Text = "¡Exhibido!"

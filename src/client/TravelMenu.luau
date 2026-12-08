@@ -69,7 +69,7 @@ function TravelMenu.start(openButton: ImageButton)
 	title.TextColor3 = Color3.new(1, 1, 1)
 	title.TextScaled = true
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Font = Enum.Font.GothamBlack
+	title.Font = UiStyle.Font
 	title.Parent = header
 
 	local close = UiStyle.button("Close", "Cerrar")
@@ -122,7 +122,7 @@ function TravelMenu.start(openButton: ImageButton)
 		dest.TextColor3 = Color3.fromRGB(255, 220, 90)
 		dest.TextScaled = true
 		dest.TextXAlignment = Enum.TextXAlignment.Right
-		dest.Font = Enum.Font.GothamBold
+		dest.Font = UiStyle.Font
 		local limit = Instance.new("UITextSizeConstraint")
 		limit.MaxTextSize = 18
 		limit.Parent = dest
@@ -238,7 +238,7 @@ function TravelMenu.start(openButton: ImageButton)
 		end
 		shown = seconds
 		UiStyle.setText(openButton, if seconds > 0 then string.format("%s (%d)", BUTTON_TEXT, seconds) else BUTTON_TEXT)
-		UiStyle.setKind(openButton, if seconds > 0 then "Cooldown" else "Primary")
+		UiStyle.setDimmed(openButton, seconds > 0)
 		refresh()
 	end)
 	refresh()
