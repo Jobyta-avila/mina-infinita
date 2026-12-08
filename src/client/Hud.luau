@@ -8,6 +8,7 @@ local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local CosmeticConfig = require(Shared.CosmeticConfig)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
 local Remotes = require(Shared.Remotes)
@@ -51,6 +52,8 @@ local NOTICES: { [string]: string } = {
 	NotAtSpawn = "Vuelve al spawn para prestigiar",
 	NeedBottom = "Llega al fondo del Pozo %d para prestigiar",
 	StartBought = "¡Ahora empiezas en el Pozo %d!",
+	CosmeticBought = "¡Compraste %s!",
+	CosmeticUnlocked = "¡Desbloqueaste %s! Póntela en el stand de skins",
 	NotReached = "Primero llega a ese pozo jugando",
 	NotEnoughCrystals = "No tienes suficientes Cristales",
 	UnknownPerk = "Esa mejora no existe",
@@ -272,6 +275,15 @@ function Hud.start()
 				showNotice(string.format("Necesitas el %s: búscalo en el cofre del fondo del Pozo %d", def.name, chestPit))
 				return
 			end
+		end
+		if code == "CosmeticBought" or code == "CosmeticUnlocked" then
+			-- El servidor manda el id de la pieza; el aviso lleva su nombre.
+			local id: any = amount
+			local item = if typeof(id) == "string" then CosmeticConfig.byId[id] else nil
+			if item then
+				showNotice(string.format(NOTICES[code], item.name))
+			end
+			return
 		end
 		local template = NOTICES[code]
 		if template then
