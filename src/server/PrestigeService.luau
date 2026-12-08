@@ -46,8 +46,8 @@ function PrestigeService.prestige(state: PlayerState.State): (number?, string?)
 	return gained, nil
 end
 
--- Compra el desbloqueo siguiente, "Empieza en el Pozo startPit + 1". No cambia la ronda en curso: vale desde
--- el próximo prestigio (o la próxima carga). Devuelve true, o false y el motivo.
+-- Compra el desbloqueo siguiente, "Empieza en el Pozo startPit + 1". No cambia la ronda en curso (que se guarda):
+-- vale desde el próximo prestigio. Devuelve true, o false y el motivo.
 function PrestigeService.buyStart(state: PlayerState.State): (boolean, string?)
 	if not (state.saveEnabled or state.loadFailed) then
 		return false, "Loading" -- con los Cristales todavía en cero, la compra se perdería al cargar

@@ -424,19 +424,21 @@ local function trackedSave(state: PlayerState.State): boolean
 	return ok and saved == true
 end
 
--- Menú de admin (modo prueba): el remote solo existe en Studio, así que no hay nada que usar en el juego publicado.
-if RunService:IsStudio() then
-	local function refreshKit(player: Player, state: PlayerState.State)
-		Kit.swap(player, state.tier)
-		local character = player.Character
-		if character then
-			if state.hasLamp and state.lampOn then
-				Kit.attachLamp(character)
-			else
-				Kit.removeLamp(character)
-			end
+-- Pone en el jugador el pico de su tier y la lámpara si la lleva en la mano.
+local function refreshKit(player: Player, state: PlayerState.State)
+	Kit.swap(player, state.tier)
+	local character = player.Character
+	if character then
+		if state.hasLamp and state.lampOn then
+			Kit.attachLamp(character)
+		else
+			Kit.removeLamp(character)
 		end
 	end
+end
+
+-- Menú de admin (modo prueba): el remote solo existe en Studio, así que no hay nada que usar en el juego publicado.
+if RunService:IsStudio() then
 
 	Remotes.get("Admin").OnServerEvent:Connect(function(player: Player, action: any, arg: any)
 		local state = PlayerState.get(player)
@@ -564,8 +566,9 @@ local function onPlayerAdded(player: Player)
 		end
 		if not loaded then
 			Notify:FireClient(player, "LoadFailed")
-		elseif state.startPit > 1 then
-			Kit.swap(player, state.tier) -- el pico del pozo de inicio, si el personaje salió antes de cargar
+		elseif state.tier > 1 or state.hasLamp then
+			-- El pico y la lámpara de la ronda guardada (o del pozo de inicio), si el personaje salió antes de cargar.
+			refreshKit(player, state)
 		end
 		PlayerState.publish(player, state)
 		TitleService.apply(player, state)
