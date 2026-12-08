@@ -11,6 +11,7 @@ local PROMPTS = {
 	SellPoint = "Vender",
 	UpgradeStand = "Mejoras", -- el menú se abre en el cliente
 	PrestigeAltar = "Prestigio", -- el panel se abre en el cliente
+	SkinStand = "Skins", -- el panel se abre en el cliente
 	MuseumWorkshop = "Taller del Museo", -- el taller se abre en el cliente
 	Portal = "Usar portal", -- el texto real viene del atributo ActionText
 	TreasureChest = "Abrir cofre", -- el texto real viene del atributo ActionText

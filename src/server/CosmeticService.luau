@@ -87,4 +87,72 @@ function CosmeticService.worn(state: PlayerState.State): Worn
 	}
 end
 
+local SLOT_ATTACHMENT = { Hat = "HatAttachment", Back = "BackAttachment" }
+
+-- Ranura de un accesorio según el Attachment de su Handle, o nil.
+local function slotOf(accessory: Accessory): string?
+	local handle = accessory:FindFirstChild("Handle")
+	if not handle then
+		return nil
+	end
+	for slot, attachmentName in SLOT_ATTACHMENT do
+		if handle:FindFirstChild(attachmentName) then
+			return slot
+		end
+	end
+	return nil
+end
+
+-- Oculta (o devuelve) un accesorio propio del avatar, recordando su transparencia de antes.
+local function setHidden(accessory: Accessory, hidden: boolean)
+	local handle = accessory:FindFirstChild("Handle")
+	if not handle or not handle:IsA("BasePart") then
+		return
+	end
+	if hidden and accessory:GetAttribute("HiddenBySkin") ~= true then
+		accessory:SetAttribute("HiddenBySkin", true)
+		accessory:SetAttribute("SkinPrevTransparency", handle.Transparency)
+		handle.Transparency = 1
+	elseif not hidden and accessory:GetAttribute("HiddenBySkin") == true then
+		handle.Transparency = accessory:GetAttribute("SkinPrevTransparency") or 0
+		accessory:SetAttribute("HiddenBySkin", nil)
+		accessory:SetAttribute("SkinPrevTransparency", nil)
+	end
+end
+
+-- Pone en el personaje lo que lleva puesto: quita las piezas nuestras de antes, agrega las de `worn` desde
+-- `source` (ReplicatedStorage.Cosmetics) y oculta los accesorios propios del avatar en las ranuras ocupadas.
+-- Se puede llamar las veces que haga falta (al aparecer, al cargar la apariencia, al equipar).
+function CosmeticService.apply(character: Model, worn: Worn, source: Instance?)
+	local folder = source or ReplicatedStorage:FindFirstChild("Cosmetics")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	for _, child in character:GetChildren() do
+		if child:IsA("Accessory") and child:GetAttribute("Cosmetic") == true then
+			child:Destroy()
+		end
+	end
+	local used = { Hat = false, Back = false }
+	for _, slot in CosmeticConfig.Slots do
+		local id = worn[slot]
+		local template = if id ~= "" and folder then folder:FindFirstChild(id) else nil
+		if template and template:IsA("Accessory") then
+			local clone = template:Clone()
+			clone:SetAttribute("Cosmetic", true)
+			humanoid:AddAccessory(clone)
+			used[slot] = true
+		end
+	end
+	for _, child in character:GetChildren() do
+		if child:IsA("Accessory") and child:GetAttribute("Cosmetic") ~= true then
+			local slot = slotOf(child)
+			if slot then
+				setHidden(child, used[slot] == true)
+			end
+		end
+	end
+end
+
 return CosmeticService

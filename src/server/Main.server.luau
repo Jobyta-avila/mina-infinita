@@ -36,8 +36,12 @@ local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local RelicConfig = require(ReplicatedStorage.Shared.RelicConfig)
 local MuseumConfig = require(ReplicatedStorage.Shared.MuseumConfig)
 local MuseumService = require(script.Parent.MuseumService)
+local CosmeticService = require(script.Parent.CosmeticService)
+local CosmeticConfig = require(ReplicatedStorage.Shared.CosmeticConfig)
+local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local MarketplaceService = game:GetService("MarketplaceService")
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic" } do
 	Remotes.get(name)
 end
 
@@ -158,14 +162,30 @@ Remotes.get("ToggleLamp").OnServerEvent:Connect(function(player: Player, on: any
 	end
 end)
 
+-- Stand de skins: pone en el personaje lo que lleva puesto (si lo tiene).
+local function applyCosmetics(player: Player, state: PlayerState.State)
+	if player.Character then
+		CosmeticService.apply(player.Character, CosmeticService.worn(state))
+	end
+end
+
+-- Avisa por cada pieza que el jugador tiene ahora y no tenía en `before`.
+local function notifyNewCosmetics(player: Player, before: { [string]: boolean }, state: PlayerState.State)
+	for _, id in Cosmetics.newlyOwned(before, CosmeticService.owned(state)) do
+		Notify:FireClient(player, "CosmeticUnlocked", id)
+	end
+end
+
 -- Prestigio pedido desde el panel del altar: el servidor decide si se puede y cuántos Cristales da.
 Remotes.get("Prestige").OnServerEvent:Connect(function(player: Player)
 	local state = PlayerState.get(player)
 	if not state then
 		return
 	end
+	local ownedBefore = CosmeticService.owned(state)
 	local gained, reason = PrestigeService.prestige(state)
 	if gained then
+		notifyNewCosmetics(player, ownedBefore, state) -- la mochila de explorador, al primer prestigio
 		Kit.swap(player, state.tier)
 		if player.Character then
 			Kit.removeLamp(player.Character) -- la lámpara es de la ronda
@@ -240,9 +260,41 @@ Remotes.get("DepositMuseum").OnServerEvent:Connect(function(player: Player, monI
 		Notify:FireClient(player, "MonumentDone", MuseumConfig.byId[monId].pit)
 	end
 end)
+
+-- Equipar o quitar ("") una pieza del stand. Una vez cada 0.5 s por jugador.
+local lastCosmetic: { [Player]: number } = {}
+Remotes.get("EquipCosmetic").OnServerEvent:Connect(function(player: Player, slot: any, id: any)
+	local state = PlayerState.get(player)
+	local now = os.clock()
+	if not state or now - (lastCosmetic[player] or -math.huge) < 0.5 then
+		return
+	end
+	lastCosmetic[player] = now
+	if CosmeticService.equip(state, slot, id) then
+		applyCosmetics(player, state)
+		PlayerState.publish(player, state)
+	end
+end)
+
+-- Compra de un pase del stand: se anota, se equipa y se avisa.
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, purchased: boolean)
+	local state = PlayerState.get(player)
+	if not purchased or not state then
+		return
+	end
+	local id = CosmeticService.grantPass(state, passId)
+	if id then
+		CosmeticService.equip(state, CosmeticConfig.byId[id].slot, id)
+		applyCosmetics(player, state)
+		PlayerState.publish(player, state)
+		Notify:FireClient(player, "CosmeticBought", id)
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player: Player)
 	lastEquip[player] = nil
 	lastDeposit[player] = nil
+	lastCosmetic[player] = nil
 end)
 
 -- Teletransporte del HUD: "Spawn" o un número de pozo, con espera entre usos.
@@ -296,7 +348,11 @@ Prompts.setup({
 		if state.travelling then
 			return
 		end
+		local ownedBefore = CosmeticService.owned(state)
 		local result = PortalService.use(state, portal)
+		if result == "Unlocked" then
+			notifyNewCosmetics(player, ownedBefore, state) -- la corona, al abrir el Pozo 10
+		end
 		if result == "NotEnoughMoney" then
 			Notify:FireClient(player, "NotEnoughMoney")
 			return
@@ -338,6 +394,7 @@ Prompts.setup({
 		end
 	end,
 	PrestigeAltar = function() end, -- el panel se abre en el cliente
+	SkinStand = function() end, -- el panel se abre en el cliente
 	MuseumWorkshop = function() end, -- el taller se abre en el cliente
 	SellPoint = function(player: Player)
 		local state = PlayerState.get(player)
@@ -397,6 +454,7 @@ if RunService:IsStudio() then
 				end
 			end
 			local ok, reason
+			local ownedBefore = CosmeticService.owned(state)
 			if turningOn then
 				ok, reason = AdminService.enable(state)
 			else
@@ -413,8 +471,12 @@ if RunService:IsStudio() then
 			end
 			refreshKit(player, state)
 			TitleService.apply(player, state) -- al apagar vuelven las reliquias y el título de antes
+			applyCosmetics(player, state) -- al apagar vuelve lo puesto de antes
 			PlayerState.publish(player, state)
 			Notify:FireClient(player, if turningOn then "TestModeOn" else "TestModeOff")
+			if turningOn then
+				notifyNewCosmetics(player, ownedBefore, state)
+			end
 		elseif action == "Money" then
 			local ok, reason = AdminService.addMoney(state)
 			if ok then
@@ -462,6 +524,7 @@ local function onCharacterAdded(player: Player, character: Model)
 			character:WaitForChild("Head", 10)
 			if character.Parent and PlayerState.get(player) == state then
 				TitleService.apply(player, state)
+				applyCosmetics(player, state)
 			end
 		end)
 	end
@@ -507,10 +570,43 @@ local function onPlayerAdded(player: Player)
 		PlayerState.publish(player, state)
 		TitleService.apply(player, state)
 		MuseumService.apply(player, state)
+
+		-- Pases del stand: la primera consulta no avisa (ya los tenía). Si Roblox no responde, se reintenta
+		-- cada 30 s hasta 3 veces; lo que aparezca entonces sí se avisa.
+		local function query(passId: number): boolean
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
+		end
+		local passesOk = CosmeticService.checkPasses(state, query)
+		if PlayerState.get(player) ~= state then
+			return
+		end
+		applyCosmetics(player, state)
+		PlayerState.publish(player, state)
+		for _ = 1, 3 do
+			if passesOk then
+				break
+			end
+			task.wait(30)
+			if PlayerState.get(player) ~= state then
+				return
+			end
+			local before = CosmeticService.owned(state)
+			passesOk = CosmeticService.checkPasses(state, query)
+			notifyNewCosmetics(player, before, state)
+			applyCosmetics(player, state)
+			PlayerState.publish(player, state)
+		end
 	end)
 
 	player.CharacterAdded:Connect(function(character)
 		onCharacterAdded(player, character)
+	end)
+	-- La ropa y los accesorios del avatar llegan después: se vuelve a ocultar lo que tapa una pieza.
+	player.CharacterAppearanceLoaded:Connect(function()
+		local current = PlayerState.get(player)
+		if current then
+			applyCosmetics(player, current)
+		end
 	end)
 	if player.Character then
 		onCharacterAdded(player, player.Character)

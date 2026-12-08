@@ -17,7 +17,73 @@ local function withPass(passId: number, fn: () -> ())
 	end
 end
 
+-- Accesorio con su Handle y un Attachment de ranura (HatAttachment o BackAttachment).
+local function accessory(name: string, attachmentName: string): Accessory
+	local acc = Instance.new("Accessory")
+	acc.Name = name
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Transparency = 0.2
+	handle.Parent = acc
+	local att = Instance.new("Attachment")
+	att.Name = attachmentName
+	att.Parent = handle
+	return acc
+end
+
+-- Personaje falso con Humanoid y cabeza, y una carpeta con dos piezas del stand.
+local function scene(): (Model, Folder)
+	local character = Instance.new("Model")
+	local head = Instance.new("Part")
+	head.Name = "Head"
+	head.Parent = character
+	Instance.new("Humanoid").Parent = character
+	local source = Instance.new("Folder")
+	accessory("Acc_Hat_ClassicMiner", "HatAttachment").Parent = source
+	accessory("Acc_Backpack_Explorer", "BackAttachment").Parent = source
+	return character, source
+end
+
+local function named(character: Model, name: string): number
+	local n = 0
+	for _, child in character:GetChildren() do
+		if child:IsA("Accessory") and child.Name == name then
+			n += 1
+		end
+	end
+	return n
+end
+
 return {
+	["poner las piezas en el personaje sin duplicarlas"] = function(t)
+		local character, source = scene()
+		CosmeticService.apply(character, { Hat = "Acc_Hat_ClassicMiner", Back = "" }, source)
+		CosmeticService.apply(character, { Hat = "Acc_Hat_ClassicMiner", Back = "" }, source)
+		t.eq(named(character, "Acc_Hat_ClassicMiner"), 1)
+		CosmeticService.apply(character, { Hat = "", Back = "Acc_Backpack_Explorer" }, source)
+		t.eq(named(character, "Acc_Hat_ClassicMiner"), 0)
+		t.eq(named(character, "Acc_Backpack_Explorer"), 1)
+		character:Destroy()
+	end,
+	["la gorra propia se oculta con el casco y vuelve al quitarlo"] = function(t)
+		local character, source = scene()
+		local cap = accessory("GorraPropia", "HatAttachment")
+		cap.Parent = character
+		local bag = accessory("MochilaPropia", "BackAttachment")
+		bag.Parent = character
+		CosmeticService.apply(character, { Hat = "Acc_Hat_ClassicMiner", Back = "" }, source)
+		t.eq((cap :: any).Handle.Transparency, 1)
+		t.near((bag :: any).Handle.Transparency, 0.2, 1e-6, "la mochila propia no se toca")
+		CosmeticService.apply(character, { Hat = "", Back = "" }, source)
+		t.near((cap :: any).Handle.Transparency, 0.2, 1e-6)
+		character:Destroy()
+	end,
+	["una pieza que falta en la carpeta no rompe nada"] = function(t)
+		local character, source = scene()
+		CosmeticService.apply(character, { Hat = "Acc_Hat_CrystalCrown", Back = "Acc_Backpack_Explorer" }, source)
+		t.eq(named(character, "Acc_Backpack_Explorer"), 1)
+		character:Destroy()
+	end,
 	["equipar el casco clásico y quitarlo"] = function(t)
 		local s = PlayerState.new(1)
 		t.eq(CosmeticService.equip(s, "Hat", "Acc_Hat_ClassicMiner"), true)
