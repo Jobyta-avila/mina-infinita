@@ -23,7 +23,7 @@ function PrestigeService.prestige(state: PlayerState.State): (number?, string?)
 		return nil, "NotAtSpawn"
 	end
 
-	local gained = Formulas.crystalsFor(state.roundEarned, state.unlockedPit)
+	local gained = Formulas.crystalsFor(state.unlockedPit)
 	local fresh = PlayerState.new(state.userId)
 	state.crystals += gained
 	state.money = Formulas.perkEffect("Capital", state.perks.Capital or 0)

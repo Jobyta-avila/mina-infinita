@@ -23,6 +23,9 @@ export type PitDef = {
 	chestTier: number?, -- tier que da el cofre de la sala; nil = sin cofre
 	portalColor: Color3?, -- color del portal que lleva a este pozo; nil = morado y modelo sin teñir
 	minPrestiges: number?, -- prestigios que pide el portal que lleva a este pozo; nil = ninguno
+	crystals: number?, -- Cristales por prestigio con este pozo como el más hondo abierto; nil = 0
+	unlockCrystals: number?, -- precio en Cristales de "Empieza en este pozo"; nil = no se puede
+	startMoney: number?, -- dinero de arranque al empezar la ronda en este pozo; nil = 0
 	article: string?, -- "el", "las"…; nil = "la" (Formulas.toPit junta "a" + "el" en "al")
 	wallColor: Color3,
 	wallMaterial: Enum.Material,
@@ -49,6 +52,7 @@ Config.Pits = {
 			{ id = "Hierro", name = "Hierro", hp = 300, reward = 80, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(165, 156, 148), model = "Block_Iron" },
 		},
 		minTier = 1,
+		crystals = 0, -- Cristales por prestigio con este pozo como el más hondo abierto (tools/curva-10-pozos.luau)
 		portalPrice = 0,
 		portalTo = 2,
 		chestTier = 2,
@@ -64,6 +68,9 @@ Config.Pits = {
 			{ id = "Esmeralda", name = "Esmeralda", hp = 5000, reward = 2500, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(40, 190, 110), material = Enum.Material.Glass, model = "Block_Emerald" },
 		},
 		minTier = 2,
+		crystals = 10,
+		unlockCrystals = 15,
+		startMoney = 10000,
 		portalPrice = 2500,
 		portalTo = 3,
 		chestTier = 3,
@@ -79,6 +86,9 @@ Config.Pits = {
 			{ id = "Platino", name = "Platino", hp = 100000, reward = 80000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(225, 230, 240), material = Enum.Material.Metal, model = "Block_Platinum" },
 		},
 		minTier = 3,
+		crystals = 20,
+		unlockCrystals = 30,
+		startMoney = 1000000,
 		portalPrice = 10000000, -- tools/pacing-sim-pozo3.luau: al fondo del Pozo 2 un viaje ya vale millones
 		portalTo = 4,
 		chestTier = 4,
@@ -96,6 +106,9 @@ Config.Pits = {
 			{ id = "Magma", name = "Magma", hp = 2000000, reward = 2800000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(255, 90, 20), material = Enum.Material.Neon, model = "Block_Magma" },
 		},
 		minTier = 4,
+		crystals = 35,
+		unlockCrystals = 50,
+		startMoney = 100000000,
 		portalPrice = 1000000000, -- tools/pacing-sim-pozo4.luau
 		-- Las mejoras permanentes se llenan con el primer prestigio en el Pozo 3 (tools/pacing-sim-pozo4.luau):
 		-- sin este requisito el Pozo 4 se abriría en la segunda ronda.
@@ -116,6 +129,9 @@ Config.Pits = {
 			{ id = "Criocristal", name = "Criocristal", hp = 40000000, reward = 100000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(0, 245, 212), material = Enum.Material.Neon, model = "Block_Cryocrystal" },
 		},
 		minTier = 5,
+		crystals = 55,
+		unlockCrystals = 80,
+		startMoney = 10000000000,
 		portalPrice = 75000000000, -- tools/pacing-sim-pozo5.luau
 		-- Igual que el Pozo 4: desde el tercer prestigio las rondas son iguales, así que el freno es un requisito.
 		minPrestiges = 8,
@@ -135,6 +151,9 @@ Config.Pits = {
 			{ id = "Reliquia", name = "Reliquia Antigua", hp = 800000000, reward = 3500000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(212, 175, 55), material = Enum.Material.Metal, model = "Block_AncientRelic" },
 		},
 		minTier = 6,
+		crystals = 80,
+		unlockCrystals = 120,
+		startMoney = 100000000000,
 		portalPrice = 400000000000, -- tools/pacing-sim-pozo6.luau
 		minPrestiges = 11,
 		portalTo = 7,
@@ -152,6 +171,9 @@ Config.Pits = {
 			{ id = "Plutonio", name = "Plutonio", hp = 16000000000, reward = 120000000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(132, 226, 48), material = Enum.Material.Neon, model = "Block_Plutonium" },
 		},
 		minTier = 7,
+		crystals = 110,
+		unlockCrystals = 165,
+		startMoney = 10000000000000,
 		portalPrice = 15000000000000, -- tools/pacing-sim-pozo7.luau (límite subido a 160 min)
 		minPrestiges = 14,
 		portalTo = 8,
@@ -170,6 +192,9 @@ Config.Pits = {
 			{ id = "MateriaOscura", name = "Materia Oscura", hp = 320000000000, reward = 3400000000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(168, 85, 247), material = Enum.Material.Neon, model = "Block_DarkMatter" },
 		},
 		minTier = 8,
+		crystals = 150,
+		unlockCrystals = 225,
+		startMoney = 100000000000000,
 		portalPrice = 500000000000000, -- tools/pacing-sim-pozo8.luau (límite 210 min)
 		minPrestiges = 17,
 		portalTo = 9,
@@ -188,6 +213,9 @@ Config.Pits = {
 			{ id = "NucleoEstelar", name = "Núcleo Estelar", hp = 6400000000000, reward = 110000000000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(251, 191, 36), material = Enum.Material.Neon, model = "Block_StellarCore" },
 		},
 		minTier = 9,
+		crystals = 200,
+		unlockCrystals = 300,
+		startMoney = 10000000000000000,
 		portalPrice = 100000000000000000, -- tools/pacing-sim-pozo9.luau (límite 250 min)
 		minPrestiges = 20,
 		portalTo = 10,
@@ -206,6 +234,9 @@ Config.Pits = {
 			{ id = "Singularidad", name = "Singularidad", hp = 128000000000000, reward = 3520000000000000, firstLayer = 21, lastLayer = 30, color = Color3.fromRGB(0, 245, 212), material = Enum.Material.Neon, model = "Block_Singularity" },
 		},
 		minTier = 10,
+		crystals = 260,
+		unlockCrystals = 390,
+		startMoney = 100000000000000000,
 		portalPrice = 8000000000000000000, -- tools/pacing-sim-pozo10.luau (límite 300 min)
 		minPrestiges = 23,
 		portalColor = Color3.fromRGB(34, 211, 238),
@@ -292,8 +323,6 @@ Config.HitTolerance = 0.8
 
 Config.Prestige = {
 	MinPit = 2, -- hay que haber desbloqueado este pozo para prestigiar
-	EarnedDivisor = 1000, -- Cristales = floor(sqrt(roundEarned / EarnedDivisor)) + PerPit × (unlockedPit − 1)
-	PerPit = 3,
 	ConfirmSeconds = 3, -- el botón "Prestigiar" pide un segundo toque durante este tiempo
 	ConfirmMinSeconds = 0.4, -- el segundo toque se ignora si llega antes de esto (evita que un doble clic confirme)
 	Perks = {

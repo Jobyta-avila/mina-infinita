@@ -320,16 +320,9 @@ function PrestigePanel.start()
 		local can = player:GetAttribute("CanPrestige") == true
 		local onPrestige = player:GetAttribute("CrystalsOnPrestige") or 0
 		gain.Text = string.format("Recibirás %d Cristales", onPrestige)
-		-- Desglose (diseño §6.7): la parte del dinero ganado y la de los pozos, que juntas dan la ganancia.
-		local roundEarned = player:GetAttribute("RoundEarned") or 0
+		-- Los Cristales dependen solo del pozo más hondo abierto en la ronda (Config.Pits[n].crystals).
 		local unlockedPit = player:GetAttribute("UnlockedPit") or 1
-		breakdown.Text = string.format(
-			"%d por el dinero ganado (%s)\n+%d por los pozos (%d desbloqueados)",
-			Formulas.crystalsFor(roundEarned, 1),
-			Formulas.formatMoney(roundEarned),
-			Config.Prestige.PerPit * (unlockedPit - 1),
-			unlockedPit
-		)
+		breakdown.Text = string.format("por llegar al Pozo %d", unlockedPit)
 		warning.Visible = (player:GetAttribute("BackpackUsed") or 0) > 0
 		prestigeButton.Visible = can
 		notReady.Visible = not can

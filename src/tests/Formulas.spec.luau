@@ -1,4 +1,5 @@
 local F = require(game:GetService("ReplicatedStorage").Shared.Formulas)
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 return {
 	["max: niveles que alcanzan con el dinero"] = function(t)
@@ -112,12 +113,26 @@ return {
 	["intervalo mínimo entre golpes"] = function(t)
 		t.near(F.minHitInterval(2), 0.4, 1e-9)
 	end,
-	["cristales por ronda"] = function(t)
-		t.eq(F.crystalsFor(0, 1), 0)
-		t.eq(F.crystalsFor(999, 1), 0)
-		t.eq(F.crystalsFor(10000, 2), 6)
-		t.eq(F.crystalsFor(50000, 2), 10)
-		t.eq(F.crystalsFor(200000, 2), 17)
+	["cristales por prestigio según el pozo"] = function(t)
+		for p = 1, 10 do
+			t.eq(F.crystalsFor(p), Config.Pits[p].crystals or 0)
+		end
+		for p = 3, 10 do
+			t.truthy(F.crystalsFor(p) > F.crystalsFor(p - 1), "crecen con el pozo " .. p)
+		end
+	end,
+	["precio de los desbloqueos"] = function(t)
+		t.eq(F.unlockCost(1), nil)
+		t.eq(F.unlockCost(11), nil)
+		t.eq(F.unlockCost(2), Config.Pits[2].unlockCrystals)
+		t.truthy(F.unlockCost(10) ~= nil)
+	end,
+	["requisito para prestigiar"] = function(t)
+		t.eq(F.canPrestige(1, 1, 30), false)
+		t.eq(F.canPrestige(2, 1, 0), true)
+		t.eq(F.canPrestige(5, 5, 29), false)
+		t.eq(F.canPrestige(5, 5, 30), true)
+		t.eq(F.canPrestige(6, 5, 0), true)
 	end,
 	["costo de las mejoras permanentes"] = function(t)
 		t.eq(F.perkCost("Fuerza", 0), 3)

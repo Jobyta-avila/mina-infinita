@@ -165,10 +165,27 @@ function Formulas.minHitInterval(speed: number): number
 end
 
 
--- Cristales que da prestigiar: raíz de lo ganado en la ronda más un bono por cada pozo desbloqueado después del 1.
-function Formulas.crystalsFor(roundEarned: number, unlockedPit: number): number
-	local P = Config.Prestige
-	return math.floor(math.sqrt(math.max(roundEarned, 0) / P.EarnedDivisor)) + P.PerPit * (unlockedPit - 1)
+-- Cristales que da prestigiar: un valor fijo según el pozo más hondo abierto en la ronda (Config.Pits[n].crystals).
+function Formulas.crystalsFor(unlockedPit: number): number
+	local def = Config.Pits[unlockedPit]
+	return if def then def.crystals or 0 else 0
+end
+
+-- Se puede prestigiar con el Pozo MinPit abierto y, además, habiendo abierto un pozo nuevo en la ronda
+-- (unlockedPit > startPit) o llegado al fondo del pozo más hondo abierto (deepestLayer = capa más honda en él).
+function Formulas.canPrestige(unlockedPit: number, startPit: number, deepestLayer: number): boolean
+	if unlockedPit < Config.Prestige.MinPit then
+		return false
+	end
+	return unlockedPit > startPit or deepestLayer >= Config.Pit.Layers
+end
+
+-- Precio en Cristales de "Empieza en el Pozo pit"; nil si el pozo no existe o no se puede desbloquear.
+function Formulas.unlockCost(pit: number): number?
+	if not Formulas.pitAvailable(pit) then
+		return nil
+	end
+	return Config.Pits[pit].unlockCrystals
 end
 
 -- Costo en Cristales del nivel siguiente (level + 1) de una mejora permanente.

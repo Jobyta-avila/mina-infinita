@@ -150,7 +150,7 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("Crystals", state.crystals)
 	player:SetAttribute("Prestiges", state.prestiges)
 	player:SetAttribute("RoundEarned", state.roundEarned)
-	player:SetAttribute("CrystalsOnPrestige", Formulas.crystalsFor(state.roundEarned, state.unlockedPit))
+	player:SetAttribute("CrystalsOnPrestige", Formulas.crystalsFor(state.unlockedPit))
 	player:SetAttribute("CanPrestige", state.unlockedPit >= Config.Prestige.MinPit)
 	for id in Config.Prestige.Perks do
 		player:SetAttribute("Perk_" .. id, state.perks[id] or 0)

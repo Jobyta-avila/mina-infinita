@@ -4,6 +4,7 @@ local TravelService = require(Server.TravelService)
 local PitService = require(Server.PitService)
 local PlayerState = require(Server.PlayerState)
 local PitMemory = require(Server.PitMemory)
+local CRYSTALS_P2 = require(game:GetService("ReplicatedStorage").Shared.Config).Pits[2].crystals
 
 local function fakePlayer(): (any, Model)
 	local model = Instance.new("Model")
@@ -66,8 +67,8 @@ return {
 	["prestigiar reinicia la ronda"] = function(t)
 		local s = bigRound(8004)
 		local n = PrestigeService.prestige(s)
-		t.eq(n, 6)
-		t.eq(s.crystals, 6)
+		t.eq(n, CRYSTALS_P2)
+		t.eq(s.crystals, CRYSTALS_P2)
 		t.eq(s.money, 0)
 		t.eq(s.levels.Power, 0)
 		t.eq(s.tier, 1)
@@ -86,7 +87,7 @@ return {
 		s.perks.Capital = 2
 		s.prestiges = 2
 		PrestigeService.prestige(s)
-		t.eq(s.crystals, 10)
+		t.eq(s.crystals, 4 + CRYSTALS_P2)
 		t.eq(s.perks.Fuerza, 1)
 		t.eq(s.prestiges, 3)
 		t.eq(s.money, 1000)
@@ -172,59 +173,13 @@ return {
 		t.eq(Config.Prestige.ConfirmMinSeconds, 0.4)
 		t.truthy(Config.Prestige.ConfirmMinSeconds < Config.Prestige.ConfirmSeconds, "el mínimo cabe en la ventana")
 	end,
-	["con unlockedPit = 3 se suman PerPit × 2 Cristales"] = function(t)
-		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		local Config = require(ReplicatedStorage.Shared.Config)
-		local Formulas = require(ReplicatedStorage.Shared.Formulas)
-		t.eq(Formulas.crystalsFor(0, 3), Config.Prestige.PerPit * 2)
-	end,
-	["con unlockedPit = 4 se suman PerPit × 3 Cristales"] = function(t)
-		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		local Config = require(ReplicatedStorage.Shared.Config)
-		local Formulas = require(ReplicatedStorage.Shared.Formulas)
-		t.eq(Formulas.crystalsFor(0, 4), Config.Prestige.PerPit * 3)
-	end,
-	["con unlockedPit = 5 se suman PerPit × 4 Cristales"] = function(t)
-		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		local Config = require(ReplicatedStorage.Shared.Config)
-		local Formulas = require(ReplicatedStorage.Shared.Formulas)
-		t.eq(Formulas.crystalsFor(0, 5), Config.Prestige.PerPit * 4)
-	end,
-	["con unlockedPit = 6 se suman PerPit × 5 Cristales"] = function(t)
-		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		local Config = require(ReplicatedStorage.Shared.Config)
-		local Formulas = require(ReplicatedStorage.Shared.Formulas)
-		t.eq(Formulas.crystalsFor(0, 6), Config.Prestige.PerPit * 5)
-	end,
-	["con unlockedPit = 7 se suman PerPit × 6 Cristales"] = function(t)
-		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		local Config = require(ReplicatedStorage.Shared.Config)
-		local Formulas = require(ReplicatedStorage.Shared.Formulas)
-		t.eq(Formulas.crystalsFor(0, 7), Config.Prestige.PerPit * 6)
-		t.eq(Formulas.crystalsFor(0, 8), Config.Prestige.PerPit * 7)
-	end,
-	["con unlockedPit = 9 se suman PerPit × 8 Cristales"] = function(t)
-		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		local Config = require(ReplicatedStorage.Shared.Config)
-		local Formulas = require(ReplicatedStorage.Shared.Formulas)
-		t.eq(Formulas.crystalsFor(0, 9), Config.Prestige.PerPit * 8)
-	end,
-	["con unlockedPit = 10 se suman PerPit × 9 Cristales"] = function(t)
-		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		local Config = require(ReplicatedStorage.Shared.Config)
-		local Formulas = require(ReplicatedStorage.Shared.Formulas)
-		t.eq(Formulas.crystalsFor(0, 10), Config.Prestige.PerPit * 9)
-	end,
-	["el desglose del panel suma los Cristales del prestigio"] = function(t)
-		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		local Config = require(ReplicatedStorage.Shared.Config)
-		local Formulas = require(ReplicatedStorage.Shared.Formulas)
-		for _, case in { { 0, 1 }, { 4000, 2 }, { 250000, 4 } } do
-			local earned, pit = case[1], case[2]
-			local fromMoney = Formulas.crystalsFor(earned, 1)
-			local fromPits = Config.Prestige.PerPit * (pit - 1)
-			t.eq(fromMoney + fromPits, Formulas.crystalsFor(earned, pit))
-		end
+	["con el Pozo 4 abierto el prestigio da los Cristales del Pozo 4"] = function(t)
+		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+		local s = bigRound(8090)
+		s.unlockedPit = 4
+		local n = PrestigeService.prestige(s)
+		t.eq(n, Config.Pits[4].crystals)
+		t.eq(s.crystals, Config.Pits[4].crystals)
 	end,
 	["prestigiar cierra los cofres"] = function(t)
 		local s = PlayerState.new(8100)
