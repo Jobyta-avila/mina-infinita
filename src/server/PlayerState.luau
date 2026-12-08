@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Backpack = require(Shared.Backpack)
 local Config = require(Shared.Config)
+local Cosmetics = require(Shared.Cosmetics)
 local Formulas = require(Shared.Formulas)
 local PitMemory = require(script.Parent.PitMemory)
 
@@ -31,6 +32,9 @@ export type State = {
 	prestiges: number, -- permanente
 	startPit: number, -- permanente: desbloqueo "Empieza en el Pozo N" más alto comprado (1 = ninguno)
 	bestPit: number, -- permanente: pozo más hondo abierto jugando
+	equippedHat: string, -- permanente: casco del stand de skins ("" = ninguno)
+	equippedBack: string, -- permanente: mochila del stand de skins ("" = ninguna)
+	passes: { [string]: boolean }, -- de la sesión: piezas con su pase de juego confirmado
 	relics: { [string]: boolean }, -- permanente: reliquias halladas
 	titles: { [string]: boolean }, -- permanente: títulos ganados (se recalculan de las reliquias al cargar)
 	equippedTitle: string, -- permanente: "" si no lleva título
@@ -80,6 +84,9 @@ function PlayerState.new(userId: number): State
 		prestiges = 0,
 		startPit = 1,
 		bestPit = 1,
+		equippedHat = "",
+		equippedBack = "",
+		passes = {},
 		relics = {},
 		titles = {},
 		equippedTitle = "",
@@ -167,6 +174,14 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("CanPrestige", Formulas.canPrestige(state.unlockedPit, state.startPit, PlayerState.deepestIn(state, state.unlockedPit)))
 	player:SetAttribute("StartPit", state.startPit)
 	player:SetAttribute("BestPit", state.bestPit)
+	player:SetAttribute("EquippedHat", state.equippedHat)
+	player:SetAttribute("EquippedBack", state.equippedBack)
+	local owned = {}
+	for id in Cosmetics.owned(state.prestiges, state.bestPit, state.passes) do
+		table.insert(owned, id)
+	end
+	table.sort(owned)
+	player:SetAttribute("Cosmetics", game:GetService("HttpService"):JSONEncode(owned))
 	for id in Config.Prestige.Perks do
 		player:SetAttribute("Perk_" .. id, state.perks[id] or 0)
 	end

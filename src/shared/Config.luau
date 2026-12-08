@@ -339,7 +339,8 @@ Config.Admin = {
 
 Config.Save = {
 	StoreName = "Permanente_v1",
-	Version = 4, -- 2: reliquias, títulos y título equipado; 3: progreso del museo; 4: pozo de inicio y pozo más hondo
+	Version = 5, -- 2: reliquias, títulos y título equipado; 3: progreso del museo; 4: pozo de inicio y pozo más hondo;
+	-- 5: casco y mochila puestos del stand de skins
 	Retries = 3, -- intentos por carga o guardado
 	RetryBaseSeconds = 1, -- espera antes del intento n+1: RetryBaseSeconds × 2^(n−1)
 	AutosaveSeconds = 60,

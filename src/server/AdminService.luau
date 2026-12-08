@@ -14,7 +14,7 @@ local AdminService = {}
 -- Campos que se copian al prender y se restauran al apagar: la ronda, los bloques rotos y lo permanente.
 local SNAPSHOT_FIELDS = {
 	"money", "levels", "backpack", "unlockedPit", "tier", "deepest", "chestsClaimed", "hasLamp", "lampOn",
-	"roundEarned", "memory", "crystals", "perks", "prestiges", "startPit", "bestPit", "permDirty",
+	"roundEarned", "memory", "crystals", "perks", "prestiges", "startPit", "bestPit", "equippedHat", "equippedBack", "permDirty",
 	"relics", "titles", "equippedTitle", "museum",
 }
 

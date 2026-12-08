@@ -193,7 +193,7 @@ return {
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), true)
 		local saved = store.data["u_7"]
-		t.eq(saved.version, 4)
+		t.eq(saved.version, 5)
 		t.eq(saved.crystals, 7)
 		t.eq(saved.perks.Fuerza, 0)
 		t.eq(saved.perks.Tasador, 0)
@@ -330,5 +330,22 @@ return {
 		t.eq(s.unlockedPit, 1)
 		t.eq(s.startPit, 1)
 		t.eq(s.money, 30)
+	end,
+	["lo puesto del stand va y vuelve, y se limpia al leer"] = function(t)
+		local c = SaveService.clean({})
+		t.eq(c.equippedHat, "")
+		t.eq(c.equippedBack, "")
+		t.eq(SaveService.clean({ equippedHat = "Acc_Backpack_Explorer" }).equippedHat, "")
+		t.eq(SaveService.clean({ equippedHat = 5, equippedBack = "Acc_Inventada" }).equippedBack, "")
+		local s = PlayerState.new(1)
+		s.equippedHat, s.equippedBack = "Acc_Hat_ClassicMiner", "Acc_Backpack_CosmicCore"
+		local snap = SaveService.snapshot(s)
+		t.eq(snap.equippedHat, "Acc_Hat_ClassicMiner")
+		t.eq(snap.equippedBack, "Acc_Backpack_CosmicCore", "una de pase se guarda aunque no esté confirmada")
+		local store = fakeStore(0, { u_1 = { version = 4, crystals = 2, perks = {}, prestiges = 0 } })
+		local loaded = PlayerState.new(1)
+		t.eq(SaveService.loadInto(store, loaded, noWait), true)
+		t.eq(loaded.equippedHat, "")
+		t.eq(loaded.equippedBack, "")
 	end,
 }

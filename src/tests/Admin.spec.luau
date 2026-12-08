@@ -172,4 +172,13 @@ return {
 		t.eq(s.startPit, 2)
 		t.eq(s.bestPit, 3)
 	end,
+	["apagar el modo prueba restaura lo puesto del stand"] = function(t)
+		local s = midRound()
+		s.equippedHat = "Acc_Hat_ClassicMiner"
+		AdminService.enable(s)
+		s.equippedHat, s.equippedBack = "Acc_Hat_CrystalCrown", "Acc_Backpack_Explorer"
+		AdminService.disable(s)
+		t.eq(s.equippedHat, "Acc_Hat_ClassicMiner")
+		t.eq(s.equippedBack, "")
+	end,
 }

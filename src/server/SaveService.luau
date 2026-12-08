@@ -10,6 +10,7 @@ local Formulas = require(Shared.Formulas)
 local RelicConfig = require(Shared.RelicConfig)
 local Relics = require(Shared.Relics)
 local Museum = require(Shared.Museum)
+local Cosmetics = require(Shared.Cosmetics)
 local PlayerState = require(script.Parent.PlayerState)
 
 export type Store = {
@@ -24,6 +25,8 @@ export type PermData = {
 	prestiges: number,
 	startPit: number,
 	bestPit: number,
+	equippedHat: string,
+	equippedBack: string,
 	relics: { [string]: boolean },
 	titles: { [string]: boolean },
 	equippedTitle: string,
@@ -86,6 +89,14 @@ function SaveService.clean(raw: any): PermData
 		prestiges = count(source.prestiges),
 		startPit = pit(source.startPit, bestPit),
 		bestPit = bestPit,
+		-- Lo puesto del stand: solo un id de esa ranura. No se comprueba si lo tiene (un pase puede no estar
+		-- confirmado todavía): eso lo decide CosmeticService.worn al ponerlo.
+		equippedHat = if source.equippedHat ~= "" and Cosmetics.validEquip("Hat", source.equippedHat)
+			then source.equippedHat
+			else "",
+		equippedBack = if source.equippedBack ~= "" and Cosmetics.validEquip("Back", source.equippedBack)
+			then source.equippedBack
+			else "",
 		relics = relics,
 		titles = titles,
 		equippedTitle = if typeof(equipped) == "string" and titles[equipped] then equipped else "",
@@ -100,6 +111,8 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		prestiges = state.prestiges,
 		startPit = state.startPit,
 		bestPit = state.bestPit,
+		equippedHat = state.equippedHat,
+		equippedBack = state.equippedBack,
 		relics = state.relics,
 		equippedTitle = state.equippedTitle,
 		museum = state.museum,
@@ -140,6 +153,8 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	state.museum = data.museum
 	state.startPit = data.startPit
 	state.bestPit = data.bestPit
+	state.equippedHat = data.equippedHat
+	state.equippedBack = data.equippedBack
 	state.money += Formulas.perkEffect("Capital", data.perks.Capital or 0)
 	PlayerState.applyStart(state)
 	state.saveEnabled = true
