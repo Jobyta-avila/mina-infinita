@@ -14,6 +14,7 @@ local UiStyle = require(Shared.UiStyle)
 local player = Players.LocalPlayer
 local TOTAL = #RelicConfig.Relics
 local LEGEND = 11 -- pestaña de la Leyenda
+local PER_PAGE = 5 -- pestañas de pozo por página
 
 local RelicAlbum = {}
 
@@ -136,19 +137,29 @@ function RelicAlbum.start()
 	closeRatio.Parent = close
 	close.Parent = panel
 
-	-- Pestañas (scroll horizontal si no caben).
-	local tabs = Instance.new("ScrollingFrame")
+	-- Pestañas por páginas de PER_PAGE, con flechas a los lados (caben más pozos en el futuro).
+	local arrows: { [number]: ImageButton } = {}
+	for side, label in { "<", ">" } do
+		local a = UiStyle.button("Tab", label)
+		a.Name = if side == 1 then "Anterior" else "Siguiente"
+		a.AnchorPoint = Vector2.new(if side == 1 then 0 else 1, 0)
+		a.Position = UDim2.fromScale(if side == 1 then 0 else 1, 0.11)
+		a.Size = UDim2.fromScale(0.08, 0.09)
+		local mark = UiStyle.badge()
+		mark.Size = UDim2.fromScale(0.5, 0.5)
+		mark.Visible = false
+		mark.Parent = a
+		a.Parent = panel
+		arrows[side] = a
+	end
+	local tabs = Instance.new("Frame")
 	tabs.Name = "Pestanas"
-	tabs.Position = UDim2.fromScale(0, 0.11)
-	tabs.Size = UDim2.fromScale(1, 0.09)
+	tabs.Position = UDim2.fromScale(0.09, 0.11)
+	tabs.Size = UDim2.fromScale(0.82, 0.09)
 	tabs.BackgroundTransparency = 1
-	tabs.BorderSizePixel = 0
-	tabs.ScrollBarThickness = 4
-	tabs.ScrollingDirection = Enum.ScrollingDirection.X
-	tabs.AutomaticCanvasSize = Enum.AutomaticSize.X
-	tabs.CanvasSize = UDim2.new()
 	local tabList = Instance.new("UIListLayout")
 	tabList.FillDirection = Enum.FillDirection.Horizontal
+	tabList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	tabList.SortOrder = Enum.SortOrder.LayoutOrder
 	tabList.Padding = UDim.new(0, 6)
 	tabList.Parent = tabs
@@ -159,7 +170,7 @@ function RelicAlbum.start()
 		local b = UiStyle.button("Tab", if i == LEGEND then "Leyenda" else "Pozo " .. i)
 		b.Name = "Tab" .. i
 		b.LayoutOrder = i
-		b.Size = UDim2.new(0, if i == LEGEND then 110 else 84, 1, -6)
+		b.Size = UDim2.new(1 / PER_PAGE, -6, 1, -6)
 		local mark = text(b, "Aviso", "!", 16)
 		mark.TextColor3 = Color3.fromRGB(248, 113, 113)
 		mark.AnchorPoint = Vector2.new(1, 0)
@@ -210,6 +221,19 @@ function RelicAlbum.start()
 	equip.Parent = footer
 
 	local current = 1
+	local page = 1
+	local follow = true -- al elegir pestaña, la página salta a la suya; las flechas lo apagan
+
+	-- Pestañas visibles en orden (la Leyenda solo con las 40).
+	local function visibleTabs(n: number): { number }
+		local list = {}
+		for i = 1, LEGEND do
+			if i ~= LEGEND or n >= TOTAL then
+				table.insert(list, i)
+			end
+		end
+		return list
+	end
 
 	local function titleIdFor(tab: number): string
 		return if tab == LEGEND then "Title_Legend" else string.format("Title_P%02d", tab)
@@ -220,15 +244,39 @@ function RelicAlbum.start()
 		local count = player:GetAttribute("RelicCount")
 		local n = if typeof(count) == "number" then count else 0
 		counter.Text = n .. " / " .. TOTAL
-		tabButtons[LEGEND].Visible = n >= TOTAL
 		if current == LEGEND and n < TOTAL then
 			current = 1
 		end
+		local shown = visibleTabs(n)
+		local pages = math.max(1, math.ceil(#shown / PER_PAGE))
+		if follow then
+			page = math.ceil((table.find(shown, current) or 1) / PER_PAGE)
+		end
+		page = math.clamp(page, 1, pages)
+		local onPage: { [number]: number } = {}
+		for pos, i in shown do
+			onPage[i] = math.ceil(pos / PER_PAGE)
+		end
+		local unseenBefore, unseenAfter = false, false
 		for i, b in tabButtons do
+			b.Visible = onPage[i] == page
 			UiStyle.setKind(b, if i == current then "TabActive" else "Tab")
 			local mark = b:FindFirstChild("Aviso")
 			if mark and mark:IsA("GuiObject") then
 				mark.Visible = unseen[i] == true
+			end
+			if unseen[i] and onPage[i] then
+				unseenBefore = unseenBefore or onPage[i] < page
+				unseenAfter = unseenAfter or onPage[i] > page
+			end
+		end
+		for side, a in arrows do
+			local can = if side == 1 then page > 1 else page < pages
+			a.Visible = pages > 1
+			UiStyle.setKind(a, if can then "TabActive" else "Disabled")
+			local mark = a:FindFirstChild("Aviso")
+			if mark and mark:IsA("GuiObject") then
+				mark.Visible = if side == 1 then unseenBefore else unseenAfter
 			end
 		end
 
@@ -294,6 +342,7 @@ function RelicAlbum.start()
 
 	local function select(tab: number)
 		current = tab
+		follow = true
 		unseen[tab] = nil
 		refreshButton()
 		render()
@@ -302,6 +351,13 @@ function RelicAlbum.start()
 	for i, b in tabButtons do
 		b.Activated:Connect(function()
 			select(i)
+		end)
+	end
+	for side, a in arrows do
+		a.Activated:Connect(function()
+			follow = false
+			page += if side == 1 then -1 else 1
+			render()
 		end)
 	end
 	equip.Activated:Connect(function()
