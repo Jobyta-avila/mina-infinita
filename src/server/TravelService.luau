@@ -46,22 +46,23 @@ function TravelService.finish(state: PlayerState.State)
 	state.travelling = false
 end
 
-local function moveTo(player: Player, position: Vector3)
+local function moveTo(player: Player, target: CFrame)
 	pcall(function()
-		player:RequestStreamAroundAsync(position)
+		player:RequestStreamAroundAsync(target.Position)
 	end)
 	local character = player.Character
 	if character then
-		character:PivotTo(CFrame.new(position))
+		character:PivotTo(target)
 	end
 end
 
-local function spawnPosition(): Vector3
+-- Llega al spawn mirando hacia donde mira el SpawnLocation (la fuente y el Museo), como al aparecer.
+local function spawnTarget(): CFrame
 	local spawnLocation = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 	if spawnLocation then
-		return spawnLocation.Position + Vector3.new(0, 4, 0)
+		return CFrame.new(spawnLocation.Position + Vector3.new(0, 4, 0)) * spawnLocation.CFrame.Rotation
 	end
-	return Vector3.new(0, 10, 0)
+	return CFrame.new(0, 10, 0)
 end
 
 -- ¿Puede entrar a ese pozo? Acepta cualquier valor (el cliente puede mandar basura).
@@ -95,7 +96,7 @@ local function travel(player: Player, state: PlayerState.State, destination: () 
 	end
 	local ok, err = pcall(function()
 		local position = destination()
-		moveTo(player, position)
+		moveTo(player, CFrame.new(position))
 		PlayerState.publish(player, state)
 	end)
 	TravelService.finish(state) -- siempre, aunque falle, para no bloquear los viajes
@@ -192,7 +193,7 @@ function TravelService.toSpawn(player: Player, state: PlayerState.State): Travel
 	end
 	local ok, err = pcall(function()
 		TravelService.leavePit(player, state)
-		moveTo(player, spawnPosition())
+		moveTo(player, spawnTarget())
 	end)
 	TravelService.finish(state)
 	if not ok then
