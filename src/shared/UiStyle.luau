@@ -299,4 +299,9 @@ function UiStyle.crystalIcon(): GuiObject
 	return label
 end
 
+-- Pulso suave para brillos: 0 al empezar, 1 a medio periodo, y vuelve a 0 (coseno).
+function UiStyle.pulse(t: number, period: number): number
+	return (1 - math.cos((t / period) * 2 * math.pi)) / 2
+end
+
 return UiStyle

@@ -118,4 +118,13 @@ return {
 		t.eq(next(UiStyle.parseRelics(nil)), nil)
 		t.eq(next(UiStyle.parseRelics("Falsa,,Relic_P99_1")), nil)
 	end,
+	["el pulso va de 0 a 1 y se repite cada periodo"] = function(t)
+		for i = 0, 40 do
+			local v = UiStyle.pulse(i / 10, 2)
+			t.truthy(v >= -1e-6 and v <= 1 + 1e-6, "pulso fuera de rango: " .. v)
+		end
+		t.near(UiStyle.pulse(0, 2), 0, 1e-6, "no arranca en 0")
+		t.near(UiStyle.pulse(1, 2), 1, 1e-6, "a medio ciclo no está arriba")
+		t.near(UiStyle.pulse(2.7, 2), UiStyle.pulse(0.7, 2), 1e-6, "no se repite")
+	end,
 }
