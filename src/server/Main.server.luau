@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Las pruebas corren antes de conectar los eventos de jugadores.
@@ -37,6 +38,7 @@ local RelicConfig = require(ReplicatedStorage.Shared.RelicConfig)
 local MuseumConfig = require(ReplicatedStorage.Shared.MuseumConfig)
 local MuseumService = require(script.Parent.MuseumService)
 local CosmeticService = require(script.Parent.CosmeticService)
+local LeaderboardService = require(script.Parent.LeaderboardService)
 local CosmeticConfig = require(ReplicatedStorage.Shared.CosmeticConfig)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -616,10 +618,35 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
+-- Leaderboards globales: una OrderedDataStore por métrica. En Studio sin acceso a la API no hay tablas.
+local lbStores: { [string]: any } = {}
+for _, metric in Config.Leaderboard.Metrics do
+	local ok, ordered = pcall(DataStoreService.GetOrderedDataStore, DataStoreService, "LB_" .. metric)
+	if ok then
+		lbStores[metric] = ordered
+	end
+end
+local lbLast: { [Player]: { [string]: number } } = {} -- lo último subido de cada jugador
+
+-- Cuenta en savesInFlight: al cerrar el servidor, BindToClose espera también estas subidas.
+local function pushLeaderboard(player: Player, state: PlayerState.State)
+	local last = lbLast[player] or {}
+	lbLast[player] = last
+	savesInFlight += 1
+	pcall(LeaderboardService.push, lbStores, state, last)
+	savesInFlight -= 1
+end
+
 local function onPlayerRemoving(player: Player)
 	local state = PlayerState.get(player)
 	if state and state.slot then
 		PitService.freeSlot(state.slot)
+	end
+	if state then
+		task.spawn(function()
+			pushLeaderboard(player, state)
+			lbLast[player] = nil
+		end)
 	end
 	-- Solo si hay cambios: sin bloqueo de sesión, guardar sin cambios podría pisar datos más nuevos de otro servidor.
 	if state and store and SaveService.pending(state) then
@@ -659,9 +686,75 @@ game:BindToClose(function()
 		if state and SaveService.pending(state) then
 			task.spawn(trackedSave, state)
 		end
+		if state then
+			task.spawn(pushLeaderboard, player, state)
+		end
 	end
 	local deadline = os.clock() + 25 -- BindToClose da unos 30 s
 	while savesInFlight > 0 and os.clock() < deadline do
 		task.wait()
+	end
+end)
+
+-- Leaderboards: sube las métricas de cada jugador cada PushSeconds (y al salir, arriba).
+task.spawn(function()
+	while true do
+		task.wait(Config.Leaderboard.PushSeconds)
+		for _, player in Players:GetPlayers() do
+			local state = PlayerState.get(player)
+			if state then
+				task.spawn(pushLeaderboard, player, state)
+			end
+		end
+	end
+end)
+
+-- Leaderboards: lee el top de cada pestaña al arrancar y cada FetchSeconds, y lo publica en el marco del spawn
+-- como JSON [{ name, value }] en Top_<métrica> ("error" si no se pudo leer).
+local lbNames: { [number]: string } = {}
+local function nameOf(userId: number): string
+	local cached = lbNames[userId]
+	if cached then
+		return cached
+	end
+	local online = Players:GetPlayerByUserId(userId)
+	local ok, name = pcall(function()
+		return if online then online.Name else Players:GetNameFromUserIdAsync(userId)
+	end)
+	if ok and typeof(name) == "string" then
+		lbNames[userId] = name
+		return name
+	end
+	return "Jugador"
+end
+
+task.spawn(function()
+	local spawnFolder = workspace:WaitForChild("Spawn", 30)
+	local board = spawnFolder and spawnFolder:WaitForChild("Leaderboards", 30)
+	if not board then
+		warn("No está el marco Spawn.Leaderboards: no se publica el top")
+		return
+	end
+	-- El cartel de arriba ya no dice "Próximamente".
+	local sign = board:FindFirstChildWhichIsA("BillboardGui")
+	local signText = sign and sign:FindFirstChildWhichIsA("TextLabel")
+	if signText then
+		signText.Text = "Leaderboards"
+	end
+	while true do
+		for _, tab in Config.Leaderboard.Tabs do
+			local ordered = lbStores[tab.metric]
+			local top = if ordered then LeaderboardService.fetchTop(ordered, Config.Leaderboard.Top) else nil
+			if top then
+				local rows = {}
+				for _, entry in top do
+					table.insert(rows, { name = nameOf(entry.userId), value = entry.value })
+				end
+				board:SetAttribute("Top_" .. tab.metric, HttpService:JSONEncode(rows))
+			else
+				board:SetAttribute("Top_" .. tab.metric, "error")
+			end
+		end
+		task.wait(Config.Leaderboard.FetchSeconds)
 	end
 end)
