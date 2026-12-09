@@ -424,12 +424,31 @@ local store: any = if okStore then permStore else nil
 -- Si llega un guardado para un jugador que ya está guardando, SaveService lo junta con el que corre;
 -- ese guardado en curso sigue contado aquí, así que el cierre también espera a la repetición.
 local savesInFlight = 0
-local function trackedSave(state: PlayerState.State): boolean
+
+-- Otro servidor tomó el perfil (bloqueo de sesión): aquí ya no se guarda, así que el jugador sale.
+local function kickIfLost(state: PlayerState.State)
+	if state.sessionLost then
+		local player = Players:GetPlayerByUserId(state.userId)
+		if player then
+			player:Kick("Tu partida se abrió en otro servidor. Vuelve a entrar.")
+		end
+	end
+end
+
+-- Guarda si hay cambios; si no, solo renueva la marca de sesión. Con release la suelta (el jugador
+-- se va). En modo prueba nunca se escriben datos: solo se renueva o se suelta la marca.
+local function trackedSave(state: PlayerState.State, release: boolean?): boolean
 	savesInFlight += 1
-	local ok, saved = pcall(SaveService.save, store, state)
+	local ok, saved
+	if state.testMode or not (release or SaveService.pending(state)) then
+		ok, saved = pcall(SaveService.touch, store, state, release)
+	else
+		ok, saved = pcall(SaveService.save, store, state, nil, release)
+	end
 	-- Se resta justo después del pcall, antes de mirar el resultado: aunque save lance un error,
 	-- el contador siempre baja y BindToClose no se queda esperando hasta el límite.
 	savesInFlight -= 1
+	kickIfLost(state)
 	return ok and saved == true
 end
 
@@ -571,7 +590,11 @@ local function onPlayerAdded(player: Player)
 			state.saveEnabled = false
 		end
 		if PlayerState.get(player) ~= state then
-			return -- se fue mientras cargaba
+			-- Se fue mientras cargaba: la carga tomó la marca de sesión y nadie más la soltaría.
+			if loaded then
+				trackedSave(state, true)
+			end
+			return
 		end
 		if not loaded then
 			Notify:FireClient(player, "LoadFailed")
@@ -655,9 +678,9 @@ local function onPlayerRemoving(player: Player)
 			lbLast[player] = nil
 		end)
 	end
-	-- Solo si hay cambios: sin bloqueo de sesión, guardar sin cambios podría pisar datos más nuevos de otro servidor.
-	if state and store and SaveService.pending(state) then
-		trackedSave(state)
+	-- Siempre: guarda lo que falte y suelta la marca de sesión para que otro servidor lo cargue enseguida.
+	if state and store then
+		trackedSave(state, true)
 	end
 	PlayerState.remove(player)
 end
@@ -668,14 +691,15 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 
--- Autoguardado: guarda a quien tenga cambios sin guardar (de lo permanente o de la ronda).
+-- Autoguardado: guarda a quien tenga cambios sin guardar (de lo permanente o de la ronda) y, a los
+-- demás, les renueva la marca de sesión para que no se dé por abandonada.
 task.spawn(function()
 	while true do
 		task.wait(Config.Save.AutosaveSeconds)
 		if store then
 			for _, player in Players:GetPlayers() do
 				local state = PlayerState.get(player)
-				if state and SaveService.pending(state) then
+				if state then
 					task.spawn(trackedSave, state)
 				end
 			end
@@ -683,17 +707,15 @@ task.spawn(function()
 	end
 end)
 
--- Al cerrar el servidor: guarda a quien tenga cambios, en paralelo, y espera también los guardados ya en curso.
+-- Al cerrar el servidor: guarda a todos y suelta sus marcas, en paralelo, y espera también los guardados ya en curso.
 game:BindToClose(function()
 	if not store then
 		return
 	end
 	for _, player in Players:GetPlayers() do
 		local state = PlayerState.get(player)
-		if state and SaveService.pending(state) then
-			task.spawn(trackedSave, state)
-		end
 		if state then
+			task.spawn(trackedSave, state, true) -- guarda y suelta la marca de sesión
 			task.spawn(pushLeaderboard, player, state)
 		end
 	end
