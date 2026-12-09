@@ -171,6 +171,23 @@ function Formulas.crystalsFor(unlockedPit: number): number
 	return if def then def.crystals or 0 else 0
 end
 
+-- Contadores para la interfaz (leaderboards): como formatMoney pero sin "$" y desde mil: "999", "1.23K", "4.5M".
+function Formulas.formatCount(n: number): string
+	if n >= 1e6 then
+		return (string.sub(Formulas.formatMoney(n), 2))
+	end
+	if n >= 1e3 then
+		local hundredths = math.floor(n / 10)
+		local text = tostring(hundredths // 100)
+		local rest = hundredths % 100
+		if rest > 0 then
+			text ..= (string.format(".%02d", rest):gsub("0$", ""))
+		end
+		return text .. "K"
+	end
+	return tostring(math.floor(n))
+end
+
 -- Puntuación de profundidad para el leaderboard: (pozo − 1) × capas por pozo + capa (1 a 300).
 function Formulas.depthScore(pit: number, layer: number): number
 	return (pit - 1) * Config.Pit.Layers + layer

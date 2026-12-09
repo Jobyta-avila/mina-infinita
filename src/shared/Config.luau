@@ -337,6 +337,21 @@ Config.Admin = {
 	MoneyStep = 100000, -- lo que suma el botón "Dinero +"
 }
 
+-- Leaderboards globales: una OrderedDataStore "LB_<métrica>" por métrica; el tablero del spawn muestra las pestañas.
+Config.Leaderboard = {
+	Metrics = { "Prestiges", "MaxDepthScore", "BlocksMinedTotal", "RelicsFound", "MonumentsBuilt" },
+	Tabs = {
+		{ metric = "Prestiges", title = "Prestigios" },
+		{ metric = "MaxDepthScore", title = "Profundidad" },
+		{ metric = "BlocksMinedTotal", title = "Bloques" },
+		{ metric = "RelicsFound", title = "Reliquias" },
+	},
+	Top = 10,
+	PushSeconds = 300, -- subida de las métricas de cada jugador (y al salir)
+	FetchSeconds = 120, -- lectura del top de cada pestaña
+	RotateSeconds = 10, -- el tablero pasa solo a la siguiente pestaña
+}
+
 Config.Save = {
 	StoreName = "Permanente_v1",
 	Version = 7, -- 2: reliquias, títulos y título equipado; 3: progreso del museo; 4: pozo de inicio y pozo más hondo;

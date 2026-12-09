@@ -2,6 +2,14 @@ local F = require(game:GetService("ReplicatedStorage").Shared.Formulas)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 return {
+	["los contadores se abrevian sin $"] = function(t)
+		t.eq(F.formatCount(0), "0")
+		t.eq(F.formatCount(999), "999")
+		t.eq(F.formatCount(1234), "1.23K")
+		t.eq(F.formatCount(4.5e6), "4.5M")
+		t.eq(F.formatCount(12.8e9), "12.8B")
+		t.eq(F.formatCount(1.5e15), "1.5Qa")
+	end,
 	["la profundidad es (pozo − 1) × 30 + capa"] = function(t)
 		t.eq(F.depthScore(1, 1), 1)
 		t.eq(F.depthScore(2, 1), 31)
