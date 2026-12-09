@@ -225,7 +225,7 @@ for _, k in { 1, 3, 5, 7 } do
 end
 
 -- Macizos de flores: rincones entre senderos, entrada del Museo, junto a la plaza y al Leaderboard.
-local flowers = { { 8.5, 58 }, { -8.5, 58 }, { 10, -17 }, { -9, -15 } }
+local flowers = { { 12, 50 }, { -12, 50 }, { 10, -17 }, { -9, -15 } }
 for _, k in { 1, 3, 5, 7 } do
 	local a = math.rad(45 * k)
 	table.insert(flowers, { math.cos(a) * (PLAZA_R + 8), CENTER.Z + math.sin(a) * (PLAZA_R + 8) })
