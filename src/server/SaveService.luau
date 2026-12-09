@@ -398,12 +398,30 @@ function SaveService.pending(state: PlayerState.State): boolean
 	return state.permDirty or HttpService:JSONEncode(SaveService.snapshot(state)) ~= state.lastSaved
 end
 
+-- Este servidor sigue siendo el dueño del perfil guardado.
+local function ownedHere(raw: any): boolean
+	local lock = lockOf(raw)
+	return lock ~= nil and lock.id == SaveService.session.id
+end
+
+-- Otro servidor tomó el perfil: desde aquí no se vuelve a escribir.
+local function loseSession(state: PlayerState.State)
+	state.sessionLost = true
+	state.saveEnabled = false
+	state.lockHeld = false
+end
+
 -- Un solo guardado a la vez por jugador. Si llega otro mientras uno corre, no lanza un UpdateAsync en
 -- paralelo: lo marca con saveAgain y devuelve true; el guardado en curso vuelve a guardar al terminar
--- si quedaron cambios. Así quien espera (BindToClose) solo tiene que esperar al guardado en curso.
-function SaveService.save(store: Store, state: PlayerState.State, wait: ((seconds: number) -> ())?): boolean
-	if not state.saveEnabled or state.testMode then
+-- si quedaron cambios (o si se pidió soltar la marca). Así quien espera (BindToClose) solo tiene que
+-- esperar al guardado en curso. Solo escribe si la marca guardada es de este servidor; con release
+-- la suelta (el jugador se va).
+function SaveService.save(store: Store, state: PlayerState.State, wait: ((seconds: number) -> ())?, release: boolean?): boolean
+	if not state.saveEnabled or state.testMode or not state.lockHeld then
 		return false -- en modo prueba nada llega al DataStore; al apagarlo se restaura lo de antes
+	end
+	if release then
+		state.releaseLock = true
 	end
 	if state.saving then
 		state.saveAgain = true
@@ -414,6 +432,7 @@ function SaveService.save(store: Store, state: PlayerState.State, wait: ((second
 	local ok = false
 	repeat
 		state.saveAgain = false
+		local lost = false
 		ok = attempt(function()
 			-- El modo prueba pudo prenderse mientras este guardado esperaba: entonces ya no se escribe nada.
 			if state.testMode then
@@ -422,25 +441,69 @@ function SaveService.save(store: Store, state: PlayerState.State, wait: ((second
 			-- Se limpia antes de cada intento: un cambio que llegue mientras el guardado espera vuelve a marcarla.
 			state.permDirty = false
 			local written: string? = nil
-			store:UpdateAsync(key, function(): any
+			local released = false
+			store:UpdateAsync(key, function(old: any): any
 				if state.testMode then
 					return nil -- nil cancela la escritura
+				end
+				if not ownedHere(old) then
+					lost = true
+					return nil
 				end
 				-- La foto se toma al escribir, en cada intento: un reintento tardío nunca escribe datos viejos.
 				local snap = SaveService.snapshot(state)
 				written = HttpService:JSONEncode(snap)
-				return snap
+				released = state.releaseLock
+				local profile = snap :: any
+				profile.lock = if released then nil else { id = SaveService.session.id, at = SaveService.session.now() }
+				return profile
 			end)
 			if written then
 				state.lastSaved = written
+				if released then
+					state.lockHeld = false
+				end
 			end
 		end, wait)
-		if not ok then
+		if lost then
+			loseSession(state)
+			ok = false
+		elseif not ok then
 			state.permDirty = true
 		end
-	until state.testMode or not (state.saveAgain and SaveService.pending(state))
+	until state.testMode
+		or not state.lockHeld
+		or not (state.saveAgain and (SaveService.pending(state) or state.releaseLock))
 	state.saveAgain = false
 	state.saving = false
+	return ok
+end
+
+-- Renueva la hora de la marca sin tocar los datos (el autoguardado sin cambios), o la suelta con
+-- release (al salir en modo prueba: los datos de prueba nunca se escriben).
+function SaveService.touch(store: Store, state: PlayerState.State, release: boolean?, wait: ((seconds: number) -> ())?): boolean
+	if not state.lockHeld then
+		return false
+	end
+	local lost = false
+	local ok = attempt(function()
+		lost = false
+		store:UpdateAsync(SaveService.key(state.userId), function(old: any): any
+			if not ownedHere(old) then
+				lost = true
+				return nil
+			end
+			old.lock = if release then nil else { id = SaveService.session.id, at = SaveService.session.now() }
+			return old
+		end)
+	end, wait)
+	if lost then
+		loseSession(state)
+		return false
+	end
+	if ok and release then
+		state.lockHeld = false
+	end
 	return ok
 end
 

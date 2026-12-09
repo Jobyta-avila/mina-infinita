@@ -611,4 +611,111 @@ return {
 		t.eq(s.crystals, 4)
 		t.eq(store.data.u_1.lock.id, SaveService.session.id)
 	end,
+	["guardar con la marca propia escribe y renueva la hora"] = function(t)
+		local clock = SaveService.session.now
+		local now = 1000
+		SaveService.session.now = function()
+			return now
+		end
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		now = 1050
+		s.crystals = 3
+		s.permDirty = true
+		local ok = SaveService.save(store, s, noWait)
+		SaveService.session.now = clock
+		t.eq(ok, true)
+		t.eq(store.data.u_1.crystals, 3)
+		t.eq(store.data.u_1.lock.at, 1050)
+		t.eq(store.data.u_1.lock.id, SaveService.session.id)
+	end,
+	["con la marca de otro servidor no se escribe y se pierde la sesión"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		store.data.u_1.lock = { id = "otro", at = SaveService.session.now() }
+		s.crystals = 9
+		s.permDirty = true
+		t.eq(SaveService.save(store, s, noWait), false)
+		t.eq(store.data.u_1.crystals, nil)
+		t.eq(s.sessionLost, true)
+		t.eq(s.saveEnabled, false)
+	end,
+	["guardar soltando quita la marca"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		s.crystals = 2
+		s.permDirty = true
+		t.eq(SaveService.save(store, s, noWait, true), true)
+		t.eq(store.data.u_1.crystals, 2)
+		t.eq(store.data.u_1.lock, nil)
+		t.eq(s.lockHeld, false)
+		-- Ya soltada, este servidor no vuelve a escribir.
+		s.crystals = 5
+		s.permDirty = true
+		t.eq(SaveService.save(store, s, noWait), false)
+		t.eq(store.data.u_1.crystals, 2)
+	end,
+	["renovar cambia solo la hora de la marca"] = function(t)
+		local clock = SaveService.session.now
+		local now = 1000
+		SaveService.session.now = function()
+			return now
+		end
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		s.crystals = 9 -- sin guardar
+		now = 1060
+		local ok = SaveService.touch(store, s, false, noWait)
+		SaveService.session.now = clock
+		t.eq(ok, true)
+		t.eq(store.data.u_1.lock.at, 1060)
+		t.eq(store.data.u_1.crystals, nil)
+	end,
+	["en modo prueba, soltar la marca no escribe los datos de prueba"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		s.testMode = true
+		s.crystals = 99
+		t.eq(SaveService.touch(store, s, true, noWait), true)
+		t.eq(store.data.u_1.lock, nil)
+		t.eq(store.data.u_1.crystals, nil)
+		t.eq(s.lockHeld, false)
+	end,
+	["renovar con la marca de otro pierde la sesión"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		store.data.u_1.lock = { id = "otro", at = SaveService.session.now() }
+		t.eq(SaveService.touch(store, s, false, noWait), false)
+		t.eq(s.sessionLost, true)
+		t.eq(store.data.u_1.lock.id, "otro")
+	end,
+	["soltar durante un guardado en curso se hace al terminar"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		local base = store.UpdateAsync
+		local hold = true
+		function store:UpdateAsync(key: string, fn: (any) -> any)
+			if hold then
+				hold = false
+				coroutine.yield()
+			end
+			return base(self, key, fn)
+		end
+		s.crystals = 1
+		s.permDirty = true
+		local first = coroutine.create(SaveService.save)
+		coroutine.resume(first, store, s, noWait)
+		t.eq(SaveService.save(store, s, noWait, true), true)
+		coroutine.resume(first)
+		t.eq(coroutine.status(first), "dead")
+		t.eq(store.data.u_1.lock, nil)
+		t.eq(s.lockHeld, false)
+	end,
 }
