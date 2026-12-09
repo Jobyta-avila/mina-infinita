@@ -39,6 +39,8 @@ export type State = {
 	titles: { [string]: boolean }, -- permanente: títulos ganados (se recalculan de las reliquias al cargar)
 	equippedTitle: string, -- permanente: "" si no lleva título
 	museum: { [string]: { [string]: number } }, -- permanente: minerales depositados por monumento
+	maxDepth: number, -- permanente: récord de Formulas.depthScore (leaderboard)
+	blocksMined: number, -- permanente: bloques destruidos en toda la historia (leaderboard)
 	roundEarned: number, -- dinero cobrado en esta ronda (se reinicia al prestigiar)
 	permDirty: boolean, -- hay cambios permanentes sin guardar
 	saveEnabled: boolean, -- true solo si la carga salió bien
@@ -92,6 +94,8 @@ function PlayerState.new(userId: number): State
 		titles = {},
 		equippedTitle = "",
 		museum = {},
+		maxDepth = 0,
+		blocksMined = 0,
 		roundEarned = 0,
 		permDirty = false,
 		saveEnabled = false,

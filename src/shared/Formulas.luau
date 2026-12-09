@@ -171,6 +171,11 @@ function Formulas.crystalsFor(unlockedPit: number): number
 	return if def then def.crystals or 0 else 0
 end
 
+-- Puntuación de profundidad para el leaderboard: (pozo − 1) × capas por pozo + capa (1 a 300).
+function Formulas.depthScore(pit: number, layer: number): number
+	return (pit - 1) * Config.Pit.Layers + layer
+end
+
 -- Se puede prestigiar con el Pozo MinPit abierto y, además, habiendo abierto un pozo nuevo en la ronda
 -- (unlockedPit > startPit) o llegado al fondo del pozo más hondo abierto (deepestLayer = capa más honda en él).
 function Formulas.canPrestige(unlockedPit: number, startPit: number, deepestLayer: number): boolean

@@ -99,7 +99,17 @@ return {
 		t.eq(block.Parent, nil)
 		t.eq(state.backpack.counts.Roca, 1)
 		t.eq(PlayerState.deepestIn(state, 1), 1)
+		t.eq(state.blocksMined, 1)
+		t.eq(state.maxDepth, 1)
 		PitService.clear(SLOT)
+	end,
+	["romper en una capa menos honda no baja el récord de profundidad"] = function(t)
+		local state = setup()
+		state.maxDepth = 95
+		breakBlock(state, blockAt(1), 100)
+		PitService.clear(SLOT)
+		t.eq(state.maxDepth, 95)
+		t.eq(state.blocksMined, 1)
 	end,
 	["bloque de otro jugador o algo que no es bloque se rechaza"] = function(t)
 		local state = setup()
@@ -157,6 +167,7 @@ return {
 		local result = MiningService.applyHit(state, block, 100)
 		PitService.clear(SLOT)
 		t.eq(result, "Broken"); t.eq(PlayerState.deepestIn(state, 2), 1); t.eq(PlayerState.deepestIn(state, 1), 0)
+		t.eq(state.maxDepth, 31)
 	end,
 	["un bloque de otro pozo se rechaza"] = function(t)
 		local state = setup(1); blockAt(1):SetAttribute("Pit", 2)

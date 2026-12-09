@@ -134,6 +134,17 @@ return {
 		t.eq(s.titles.Title_P02, nil)
 		t.eq(s.equippedTitle, "")
 	end,
+	["apagar el modo prueba restaura profundidad y bloques"] = function(t)
+		local s = midRound()
+		s.maxDepth = 12
+		s.blocksMined = 30
+		AdminService.enable(s)
+		s.maxDepth = 300
+		s.blocksMined = 9999
+		AdminService.disable(s)
+		t.eq(s.maxDepth, 12)
+		t.eq(s.blocksMined, 30)
+	end,
 	["la copia no cambia al jugar en modo prueba"] = function(t)
 		local s = midRound()
 		AdminService.enable(s)

@@ -2,6 +2,11 @@ local F = require(game:GetService("ReplicatedStorage").Shared.Formulas)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 return {
+	["la profundidad es (pozo − 1) × 30 + capa"] = function(t)
+		t.eq(F.depthScore(1, 1), 1)
+		t.eq(F.depthScore(2, 1), 31)
+		t.eq(F.depthScore(10, 30), 300)
+	end,
 	["max: niveles que alcanzan con el dinero"] = function(t)
 		-- costos desde 0: 10, 11, 13, 15, 17
 		local n, cost = F.maxAffordable("Power", 0, 49)

@@ -63,6 +63,47 @@ local function midRound(): PlayerState.State
 end
 
 return {
+	["profundidad y bloques van y vuelven"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		s.saveEnabled = true
+		s.bestPit = 5
+		s.maxDepth = 123
+		s.blocksMined = 4567
+		s.permDirty = true
+		SaveService.save(store, s, noWait)
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(store, s2, noWait)
+		t.eq(s2.maxDepth, 123)
+		t.eq(s2.blocksMined, 4567)
+	end,
+	["un perfil viejo calcula su profundidad"] = function(t)
+		local store = fakeStore(0, { u_1 = { version = 6, bestPit = 4, round = { unlockedPit = 4, deepest = { ["4"] = 7 } } } })
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		t.eq(s.maxDepth, 97)
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(fakeStore(0), s2, noWait)
+		t.eq(s2.maxDepth, 0)
+	end,
+	["la profundidad rara se limpia"] = function(t)
+		t.eq(SaveService.clean({ bestPit = 10, maxDepth = -3 }).maxDepth, 0)
+		t.eq(SaveService.clean({ bestPit = 10, maxDepth = 999 }).maxDepth, 300)
+		t.eq(SaveService.clean({ blocksMined = "x" }).blocksMined, 0)
+	end,
+	["el prestigio conserva las métricas"] = function(t)
+		local PrestigeService = require(Server.PrestigeService)
+		local s = midRound()
+		s.deepest[2] = Config.Pit.Layers
+		s.maxDepth = 95
+		s.blocksMined = 500
+		s.relics = { Falsa = true }
+		t.truthy(PrestigeService.prestige(s), "no se pudo prestigiar")
+		t.eq(s.maxDepth, 95)
+		t.eq(s.blocksMined, 500)
+		t.eq(s.relics.Falsa, true)
+		t.eq(s.prestiges, 1)
+	end,
 	["recién cargado no hay nada pendiente"] = function(t)
 		local store = fakeStore(0, { u_1 = { version = 5, perks = { Capital = 1 } } })
 		local s = PlayerState.new(1)
@@ -357,7 +398,7 @@ return {
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), true)
 		local saved = store.data["u_7"]
-		t.eq(saved.version, 6)
+		t.eq(saved.version, 7)
 		t.eq(saved.crystals, 7)
 		t.eq(saved.perks.Fuerza, 0)
 		t.eq(saved.perks.Tasador, 0)

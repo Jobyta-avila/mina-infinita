@@ -15,7 +15,7 @@ local AdminService = {}
 local SNAPSHOT_FIELDS = {
 	"money", "levels", "backpack", "unlockedPit", "tier", "deepest", "chestsClaimed", "hasLamp", "lampOn",
 	"roundEarned", "memory", "crystals", "perks", "prestiges", "startPit", "bestPit", "equippedHat", "equippedBack", "permDirty",
-	"relics", "titles", "equippedTitle", "museum",
+	"relics", "titles", "equippedTitle", "museum", "maxDepth", "blocksMined",
 }
 
 local function deepCopy(value: any): any

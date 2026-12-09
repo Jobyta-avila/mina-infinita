@@ -69,6 +69,9 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	if layer > PlayerState.deepestIn(state, pit) then
 		state.deepest[pit] = layer
 	end
+	-- Métricas históricas del leaderboard (permanentes: el prestigio no las toca).
+	state.blocksMined += 1
+	state.maxDepth = math.max(state.maxDepth, Formulas.depthScore(pit, layer))
 	-- Siempre, no solo al superar la profundidad: quien vuelve por la entrada también necesita capas nuevas.
 	if state.slot then
 		PitService.ensureLayers(state.slot, state.userId, layer)

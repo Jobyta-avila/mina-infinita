@@ -31,6 +31,8 @@ export type PermData = {
 	titles: { [string]: boolean },
 	equippedTitle: string,
 	museum: { [string]: { [string]: number } },
+	maxDepth: number,
+	blocksMined: number,
 	round: RoundData?, -- nil: partida sin ronda guardada (se empieza una nueva)
 }
 
@@ -266,6 +268,8 @@ function SaveService.clean(raw: any): PermData
 		titles = titles,
 		equippedTitle = if typeof(equipped) == "string" and titles[equipped] then equipped else "",
 		museum = Museum.sanitize(source.museum),
+		maxDepth = math.min(count(source.maxDepth), Formulas.depthScore(LAST_PIT, Config.Pit.Layers)),
+		blocksMined = count(source.blocksMined),
 		round = SaveService.cleanRound(source.round, startPit, bestPit),
 	}
 end
@@ -282,6 +286,8 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		relics = state.relics,
 		equippedTitle = state.equippedTitle,
 		museum = state.museum,
+		maxDepth = state.maxDepth,
+		blocksMined = state.blocksMined,
 		round = roundOf(state),
 	})
 end
@@ -328,6 +334,9 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 		state.money += Formulas.perkEffect("Capital", data.perks.Capital or 0)
 		PlayerState.applyStart(state)
 	end
+	state.blocksMined = data.blocksMined
+	-- Perfiles de antes del leaderboard: llegar al Pozo N es haber terminado el N−1, más lo bajado en él en esta ronda.
+	state.maxDepth = math.max(data.maxDepth, Formulas.depthScore(state.bestPit, PlayerState.deepestIn(state, state.bestPit)))
 	state.saveEnabled = true
 	state.permDirty = false
 	state.lastSaved = HttpService:JSONEncode(SaveService.snapshot(state))
