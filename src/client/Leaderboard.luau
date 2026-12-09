@@ -78,7 +78,7 @@ function Leaderboard.start()
 	local tabs = Instance.new("Frame")
 	tabs.Name = "Pestañas"
 	tabs.BackgroundTransparency = 1
-	tabs.Size = UDim2.fromScale(1, 0.12)
+	tabs.Size = UDim2.fromScale(1, 0.15)
 	tabs.Parent = screen
 	local tabLayout = Instance.new("UIListLayout")
 	tabLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -91,10 +91,10 @@ function Leaderboard.start()
 	local list = Instance.new("Frame")
 	list.Name = "Lista"
 	list.BackgroundTransparency = 1
-	list.Position = UDim2.fromScale(0, 0.15)
-	list.Size = UDim2.fromScale(1, 0.85)
+	list.Position = UDim2.fromScale(0, 0.18)
+	list.Size = UDim2.fromScale(1, 0.82)
 	list.Parent = screen
-	local message = label(list, "Mensaje", "Cargando…", Enum.TextXAlignment.Center, 22)
+	local message = label(list, "Mensaje", "Cargando…", Enum.TextXAlignment.Center, 30)
 	message.Size = UDim2.fromScale(1, 0.15)
 	message.Position = UDim2.fromScale(0, 0.4)
 
@@ -107,15 +107,15 @@ function Leaderboard.start()
 		row.Position = UDim2.fromScale(0, (i - 1) / LB.Top)
 		row.Size = UDim2.fromScale(1, 1 / LB.Top - 0.008)
 		row.Parent = list
-		local rank = label(row, "Puesto", "#" .. i, Enum.TextXAlignment.Left, 18)
-		rank.Position = UDim2.fromScale(0.02, 0.1)
-		rank.Size = UDim2.fromScale(0.1, 0.8)
-		local name = label(row, "Nombre", "", Enum.TextXAlignment.Left, 18)
-		name.Position = UDim2.fromScale(0.13, 0.1)
-		name.Size = UDim2.fromScale(0.5, 0.8)
-		local value = label(row, "Valor", "", Enum.TextXAlignment.Right, 18)
-		value.Position = UDim2.fromScale(0.64, 0.1)
-		value.Size = UDim2.fromScale(0.34, 0.8)
+		local rank = label(row, "Puesto", "#" .. i, Enum.TextXAlignment.Left, 30)
+		rank.Position = UDim2.fromScale(0.02, 0.05)
+		rank.Size = UDim2.fromScale(0.1, 0.9)
+		local name = label(row, "Nombre", "", Enum.TextXAlignment.Left, 30)
+		name.Position = UDim2.fromScale(0.13, 0.05)
+		name.Size = UDim2.fromScale(0.5, 0.9)
+		local value = label(row, "Valor", "", Enum.TextXAlignment.Right, 30)
+		value.Position = UDim2.fromScale(0.64, 0.05)
+		value.Size = UDim2.fromScale(0.34, 0.9)
 		rows[i] = { frame = row, name = name, value = value }
 	end
 
@@ -158,6 +158,19 @@ function Leaderboard.start()
 		button.Name = "Tab" .. tab.metric
 		button.LayoutOrder = i
 		button.Size = UDim2.fromScale(0.235, 1)
+		-- Texto más grande que el de los botones normales: el tablero se lee de lejos.
+		local text = button:FindFirstChild("Texto")
+		if text then
+			local limit = text:FindFirstChildOfClass("UITextSizeConstraint")
+			local pad = text:FindFirstChildOfClass("UIPadding")
+			if limit then
+				limit.MaxTextSize = 28
+			end
+			if pad then
+				pad.PaddingLeft = UDim.new(0.03, 0)
+				pad.PaddingRight = UDim.new(0.03, 0)
+			end
+		end
 		button.Parent = tabs
 		button.Activated:Connect(function()
 			current = i
