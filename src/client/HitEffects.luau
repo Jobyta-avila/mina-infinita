@@ -14,7 +14,11 @@ local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local SOUNDS = {
 	hit = { id = "rbxassetid://9118630399", volume = 0.6 }, -- Rock Impacts 5
 	broken = { id = "rbxassetid://9119037874", volume = 0.9 }, -- Shale Break 15
+	-- El campanazo del cofre, más agudo, para el mineral valioso del pozo.
+	shine = { id = "rbxassetid://8807960350", volume = 0.6, speed = 1.35 },
 }
+
+local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 
 -- Se cargan al empezar para que el primer golpe no salga mudo.
 task.spawn(function()
@@ -30,11 +34,11 @@ task.spawn(function()
 end)
 
 -- Sonido en 3D desde el punto del golpe, con un tono un poco distinto cada vez para que no canse.
-local function playAt(attachment: Attachment, sound: { id: string, volume: number })
+local function playAt(attachment: Attachment, sound: { id: string, volume: number, speed: number? })
 	local instance = Instance.new("Sound")
 	instance.SoundId = sound.id
 	instance.Volume = sound.volume
-	instance.PlaybackSpeed = 0.9 + math.random() * 0.2
+	instance.PlaybackSpeed = (sound.speed or 1) * (0.9 + math.random() * 0.2)
 	instance.RollOffMinDistance = 10
 	instance.RollOffMaxDistance = 80
 	instance.Parent = attachment
@@ -154,10 +158,43 @@ function HitEffects.hit(block: BasePart, position: Vector3, normal: Vector3)
 	shake(block)
 end
 
+-- Destellos del color del mineral que salen en todas direcciones.
+local function sparkles(attachment: Attachment, color: Color3, amount: number, size: number)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = SPARKLE
+	emitter.Color = ColorSequence.new(lighter(color, 0.5), color)
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Lifetime = NumberRange.new(0.5, 0.9)
+	emitter.Speed = NumberRange.new(6, 12)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Drag = 4
+	emitter.Rate = 0
+	emitter.Parent = attachment
+	emitter:Emit(amount)
+end
+
 -- Al romperse: una nube más grande y más trozos, desde donde estaba el bloque.
-function HitEffects.broken(color: Color3, material: Enum.Material, center: Vector3, blockSize: number)
-	playAt(dust(center, Vector3.yAxis, color, 22, blockSize * 0.6), SOUNDS.broken)
+-- rank es el puesto del mineral en su pozo: el 2.º suma destellos; el 3.º, además, un flash y un campanazo.
+function HitEffects.broken(color: Color3, material: Enum.Material, center: Vector3, blockSize: number, rank: number?)
+	local attachment = dust(center, Vector3.yAxis, color, 22, blockSize * 0.6)
+	playAt(attachment, SOUNDS.broken)
 	chips(center, Vector3.yAxis, color, material, 7, blockSize * 0.22)
+	if rank == 2 then
+		sparkles(attachment, color, 12, blockSize * 0.25)
+	elseif rank == 3 then
+		sparkles(attachment, color, 28, blockSize * 0.35)
+		playAt(attachment, SOUNDS.shine)
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = blockSize * 4
+		light.Brightness = 4
+		light.Parent = attachment
+		TweenService:Create(light, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
+	end
 end
 
 return HitEffects

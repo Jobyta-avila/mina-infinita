@@ -13,6 +13,7 @@ local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
 local Remotes = require(Shared.Remotes)
 local ChestEffects = require(script.Parent.ChestEffects)
+local FloatingText = require(script.Parent.FloatingText)
 local TravelMenu = require(script.Parent.TravelMenu)
 local UiStyle = require(Shared.UiStyle)
 
@@ -255,6 +256,7 @@ function Hud.start()
 		end
 		if code == "Sold" and typeof(amount) == "number" and amount > 0 then
 			sellSound:Play()
+			FloatingText.screen(moneyPanel, "+" .. Formulas.formatMoney(amount), Color3.fromRGB(255, 220, 90))
 		elseif code == "Teleported" then
 			teleportSound:Play()
 		end

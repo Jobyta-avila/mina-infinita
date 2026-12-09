@@ -12,6 +12,7 @@ local Formulas = require(Shared.Formulas)
 local MiningInput = require(Shared.MiningInput)
 local Remotes = require(Shared.Remotes)
 
+local FloatingText = require(script.Parent.FloatingText)
 local HitEffects = require(script.Parent.HitEffects)
 
 local player = Players.LocalPlayer
@@ -115,6 +116,8 @@ local function watchForBreak(block: BasePart)
 	end
 	local color, material, center = block.Color, block.Material, block.Position
 	local size = block.Size.X
+	local oreId = block:GetAttribute("Ore")
+	local rank = if typeof(oreId) == "string" then Formulas.oreRank(oreId) else nil
 	local connection
 	connection = block.AncestryChanged:Connect(function(child, parent)
 		if child ~= block or parent ~= nil then
@@ -124,7 +127,7 @@ local function watchForBreak(block: BasePart)
 		local last = watched[block]
 		watched[block] = nil
 		if last and os.clock() - last <= BREAK_WINDOW then
-			HitEffects.broken(color, material, center, size)
+			HitEffects.broken(color, material, center, size, rank)
 		end
 	end)
 end
@@ -152,6 +155,14 @@ local function strike(block: BasePart)
 end
 
 function MiningController.start()
+	-- El servidor avisa solo cuando el mineral entró en la mochila.
+	Remotes.get("OreMined").OnClientEvent:Connect(function(oreId: any, position: any)
+		local ore = if typeof(oreId) == "string" then Formulas.oreById(oreId) else nil
+		if not ore or typeof(position) ~= "Vector3" then
+			return
+		end
+		FloatingText.world(position, "+1 " .. ore.name, ore.color, Formulas.oreRank(ore.id) == 3)
+	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		MiningInput.began(press, input, processed)
 	end)
