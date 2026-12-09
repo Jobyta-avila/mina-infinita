@@ -409,7 +409,7 @@ return {
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), true)
 		local saved = store.data["u_7"]
-		t.eq(saved.version, 7)
+		t.eq(saved.version, 8)
 		t.eq(saved.crystals, 7)
 		t.eq(saved.perks.Fuerza, 0)
 		t.eq(saved.perks.Tasador, 0)
@@ -717,5 +717,23 @@ return {
 		t.eq(coroutine.status(first), "dead")
 		t.eq(store.data.u_1.lock, nil)
 		t.eq(s.lockHeld, false)
+	end,
+	["el silencio de la música va y vuelve"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		claim(store, s)
+		s.musicMuted = true
+		s.permDirty = true
+		SaveService.save(store, s, noWait)
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(store, s2, noWait)
+		t.eq(s2.musicMuted, true)
+	end,
+	["un perfil viejo carga con música"] = function(t)
+		local store = fakeStore(0, { u_1 = { version = 7, crystals = 1 } })
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		t.eq(s.musicMuted, false)
+		t.eq(SaveService.clean({ musicMuted = "sí" }).musicMuted, false)
 	end,
 }

@@ -354,9 +354,9 @@ Config.Leaderboard = {
 
 Config.Save = {
 	StoreName = "Permanente_v1",
-	Version = 7, -- 2: reliquias, títulos y título equipado; 3: progreso del museo; 4: pozo de inicio y pozo más hondo;
+	Version = 8, -- 2: reliquias, títulos y título equipado; 3: progreso del museo; 4: pozo de inicio y pozo más hondo;
 	-- 5: casco y mochila puestos del stand de skins; 6: la ronda en curso;
-	-- 7: profundidad máxima y bloques minados (leaderboards)
+	-- 7: profundidad máxima y bloques minados (leaderboards); 8: música silenciada
 	Retries = 3, -- intentos por carga o guardado
 	RetryBaseSeconds = 1, -- espera antes del intento n+1: RetryBaseSeconds × 2^(n−1)
 	AutosaveSeconds = 60,

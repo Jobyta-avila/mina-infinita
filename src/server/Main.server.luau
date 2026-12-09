@@ -43,7 +43,7 @@ local CosmeticConfig = require(ReplicatedStorage.Shared.CosmeticConfig)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local MarketplaceService = game:GetService("MarketplaceService")
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined", "ToggleMusic" } do
 	Remotes.get(name)
 end
 
@@ -300,8 +300,23 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Playe
 	end
 end)
 
+-- Botón "Música": apaga o prende música y ambiente; se recuerda entre partidas.
+local lastMusic: { [Player]: number } = {}
+Remotes.get("ToggleMusic").OnServerEvent:Connect(function(player: Player)
+	local state = PlayerState.get(player)
+	local now = os.clock()
+	if not state or now - (lastMusic[player] or -math.huge) < 0.5 then
+		return
+	end
+	lastMusic[player] = now
+	state.musicMuted = not state.musicMuted
+	state.permDirty = true
+	PlayerState.publish(player, state)
+end)
+
 Players.PlayerRemoving:Connect(function(player: Player)
 	lastEquip[player] = nil
+	lastMusic[player] = nil
 	lastDeposit[player] = nil
 	lastCosmetic[player] = nil
 end)

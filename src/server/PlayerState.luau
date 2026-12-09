@@ -41,6 +41,7 @@ export type State = {
 	museum: { [string]: { [string]: number } }, -- permanente: minerales depositados por monumento
 	maxDepth: number, -- permanente: récord de Formulas.depthScore (leaderboard)
 	blocksMined: number, -- permanente: bloques destruidos en toda la historia (leaderboard)
+	musicMuted: boolean, -- permanente: el jugador apagó música y ambiente
 	roundEarned: number, -- dinero cobrado en esta ronda (se reinicia al prestigiar)
 	permDirty: boolean, -- hay cambios permanentes sin guardar
 	saveEnabled: boolean, -- true solo si la carga salió bien
@@ -99,6 +100,7 @@ function PlayerState.new(userId: number): State
 		museum = {},
 		maxDepth = 0,
 		blocksMined = 0,
+		musicMuted = false,
 		roundEarned = 0,
 		permDirty = false,
 		saveEnabled = false,
@@ -188,6 +190,7 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("BestPit", state.bestPit)
 	player:SetAttribute("EquippedHat", state.equippedHat)
 	player:SetAttribute("EquippedBack", state.equippedBack)
+	player:SetAttribute("MusicMuted", state.musicMuted)
 	local owned = {}
 	for id in Cosmetics.owned(state.prestiges, state.bestPit, state.passes) do
 		table.insert(owned, id)
