@@ -5,6 +5,7 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -14,6 +15,7 @@ local MuseumConfig = require(Shared.MuseumConfig)
 local player = Players.LocalPlayer
 local HOLO = Color3.fromRGB(120, 210, 255)
 local GOLD = Color3.fromRGB(255, 205, 80)
+local ANIMATE_DISTANCE = 120 -- studs entre la cámara y el centro del Museo
 
 local MuseumHall = {}
 
@@ -183,6 +185,26 @@ function MuseumHall.start()
 	end
 	player:GetAttributeChangedSignal("Museum"):Connect(refresh)
 	refresh()
+
+	-- Los objetos giran y flotan sobre su pedestal; solo se animan con la cámara cerca del Museo.
+	local spinning: { { model: MeshPart, base: CFrame, index: number } } = {}
+	local center = Vector3.zero
+	for i, slot in slots do
+		center += slot.pedestal.Position / #slots
+		local model = slot.model
+		if model then
+			table.insert(spinning, { model = model, base = model.CFrame, index = i })
+		end
+	end
+	RunService.RenderStepped:Connect(function()
+		if (workspace.CurrentCamera.CFrame.Position - center).Magnitude > ANIMATE_DISTANCE then
+			return
+		end
+		local t = os.clock()
+		for _, s in spinning do
+			s.model.CFrame = s.base * Museum.displayOffset(t, s.index)
+		end
+	end)
 end
 
 return MuseumHall

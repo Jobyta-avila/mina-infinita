@@ -116,4 +116,22 @@ return {
 		t.eq(s.Nope, nil)
 		t.eq(next(Museum.sanitize("basura")), nil)
 	end,
+	["el objeto del museo da una vuelta cada 8 s"] = function(t)
+		local a = Museum.displayOffset(1.3, 4).LookVector
+		local b = Museum.displayOffset(9.3, 4).LookVector
+		local c = Museum.displayOffset(5.3, 4).LookVector
+		t.near((a - b).Magnitude, 0, 1e-4, "no volvió al mismo giro")
+		t.truthy((a - c).Magnitude > 1, "a media vuelta mira igual")
+	end,
+	["el flotado queda entre 0 y 0.3 studs"] = function(t)
+		for i = 0, 100 do
+			local y = Museum.displayOffset(i / 10, 3).Position.Y
+			t.truthy(y >= -1e-6 and y <= 0.3 + 1e-6, "flotado fuera de rango: " .. y)
+		end
+	end,
+	["cada pedestal arranca desfasado"] = function(t)
+		local a = Museum.displayOffset(0, 1).LookVector
+		local b = Museum.displayOffset(0, 2).LookVector
+		t.truthy((a - b).Magnitude > 0.1, "dos pedestales giran igual")
+	end,
 }

@@ -70,4 +70,17 @@ function Museum.sanitize(raw: any): { [string]: Progress }
 	return out
 end
 
+local SPIN_PERIOD = 8 -- segundos por vuelta
+local BOB_PERIOD = 3 -- segundos por subida y bajada
+local BOB_HEIGHT = 0.3 -- studs sobre la posición de siempre (nunca se hunde en el pedestal)
+
+-- Movimiento del objeto de un pedestal en el instante t: gira sobre su eje vertical y flota un poco.
+-- Cada pedestal (index) arranca desfasado para que no giren todos a la vez.
+function Museum.displayOffset(t: number, index: number): CFrame
+	local phase = index * 0.7
+	local angle = (t / SPIN_PERIOD) * 2 * math.pi + phase
+	local bob = BOB_HEIGHT * (1 + math.sin((t / BOB_PERIOD) * 2 * math.pi + phase)) / 2
+	return CFrame.new(0, bob, 0) * CFrame.Angles(0, angle, 0)
+end
+
 return Museum
