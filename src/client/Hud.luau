@@ -9,10 +9,12 @@ local SoundService = game:GetService("SoundService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local CosmeticConfig = require(Shared.CosmeticConfig)
+local Celebrations = require(Shared.Celebrations)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
 local Remotes = require(Shared.Remotes)
 local ChestEffects = require(script.Parent.ChestEffects)
+local CelebrationEffects = require(script.Parent.CelebrationEffects)
 local FloatingText = require(script.Parent.FloatingText)
 local TravelMenu = require(script.Parent.TravelMenu)
 local UiStyle = require(Shared.UiStyle)
@@ -253,6 +255,11 @@ function Hud.start()
 		if code == "LoadFailed" then
 			showLoadFailed()
 			return
+		end
+		-- Los momentos grandes (prestigio, pozo, portal, monumento) se celebran además del aviso.
+		local style = Celebrations.styleFor(code, amount)
+		if style then
+			task.spawn(CelebrationEffects.play, style)
 		end
 		if code == "Sold" and typeof(amount) == "number" and amount > 0 then
 			sellSound:Play()
