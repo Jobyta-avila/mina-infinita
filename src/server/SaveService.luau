@@ -306,16 +306,64 @@ local function attempt(fn: () -> (), wait: ((number) -> ())?): boolean
 	return false
 end
 
+-- Bloqueo de sesión: el perfil lleva lock = { id, at } del servidor que lo usa. id identifica a este
+-- servidor; now da la hora en segundos. Las pruebas pueden reemplazar now.
+SaveService.session = {
+	id = HttpService:GenerateGUID(false),
+	now = function(): number
+		return os.time()
+	end,
+}
+
+local function lockOf(raw: any): { id: string, at: number }?
+	if typeof(raw) == "table" and typeof(raw.lock) == "table" and typeof(raw.lock.id) == "string" and typeof(raw.lock.at) == "number" then
+		return raw.lock
+	end
+	return nil
+end
+
+-- Otro servidor tiene el perfil y su marca sigue viva.
+local function heldByOther(raw: any, now: number): boolean
+	local lock = lockOf(raw)
+	return lock ~= nil and lock.id ~= SaveService.session.id and now - lock.at < Config.Save.LockStaleSeconds
+end
+
+-- Lee el perfil y lo marca como de este servidor, en una sola escritura. Si otro servidor lo tiene
+-- (por ejemplo, el que el jugador acaba de dejar y aún guarda), espera a que lo suelte; pasado
+-- LockWaitSeconds lo toma igual: desde ahí el otro ya no puede escribir.
 function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((seconds: number) -> ())?): boolean
+	local pause = wait or task.wait
+	local key = SaveService.key(state.userId)
+	local polls = math.ceil(Config.Save.LockWaitSeconds / Config.Save.LockPollSeconds)
 	local raw: any = nil
-	local ok = attempt(function()
-		raw = store:GetAsync(SaveService.key(state.userId))
-	end, wait)
+	local ok = false
+	for n = 0, polls do
+		local blocked = false
+		ok = attempt(function()
+			blocked = false
+			store:UpdateAsync(key, function(old: any): any
+				raw = old
+				local now = SaveService.session.now()
+				if n < polls and heldByOther(old, now) then
+					blocked = true
+					return nil -- nil cancela: se vuelve a mirar después
+				end
+				local profile = if typeof(old) == "table" then old else {}
+				profile.lock = { id = SaveService.session.id, at = now }
+				return profile
+			end)
+		end, wait)
+		if not ok or not blocked then
+			break
+		end
+		pause(Config.Save.LockPollSeconds)
+	end
 	if not ok then
 		state.loadFailed = true
 		state.saveEnabled = false
 		return false
 	end
+	state.lockHeld = true
 	local data = SaveService.clean(raw)
 	state.crystals = data.crystals
 	state.perks = data.perks

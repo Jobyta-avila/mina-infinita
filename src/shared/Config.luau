@@ -360,6 +360,10 @@ Config.Save = {
 	Retries = 3, -- intentos por carga o guardado
 	RetryBaseSeconds = 1, -- espera antes del intento n+1: RetryBaseSeconds × 2^(n−1)
 	AutosaveSeconds = 60,
+	-- Bloqueo de sesión: el servidor que usa el perfil lo marca y lo renueva en cada autoguardado.
+	LockStaleSeconds = 180, -- una marca sin renovar en este tiempo es de un servidor caído
+	LockWaitSeconds = 30, -- cuánto se espera a que otro servidor suelte el perfil antes de tomarlo
+	LockPollSeconds = 5, -- cada cuánto se vuelve a mirar mientras se espera
 }
 
 -- Reliquias: probabilidad por bloque roto en el Pozo 1 (common es por cada una de las dos comunes).

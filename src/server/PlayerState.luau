@@ -47,6 +47,9 @@ export type State = {
 	loadFailed: boolean,
 	saving: boolean, -- hay un guardado en curso (no se lanzan dos a la vez)
 	saveAgain: boolean, -- llegó otro pedido de guardado mientras corría uno
+	lockHeld: boolean, -- este servidor tiene la marca de sesión del perfil
+	releaseLock: boolean, -- al guardar, soltar la marca (el jugador se va)
+	sessionLost: boolean, -- otro servidor tomó el perfil: aquí ya no se guarda
 	testMode: boolean, -- modo prueba del menú de admin (solo Studio): no se guarda nada
 	testSnapshot: any?, -- copia del estado tomada al prender el modo prueba
 	lastSaved: string?, -- JSON de lo último guardado o cargado (para saber si hay cambios)
@@ -102,6 +105,9 @@ function PlayerState.new(userId: number): State
 		loadFailed = false,
 		saving = false,
 		saveAgain = false,
+		lockHeld = false,
+		releaseLock = false,
+		sessionLost = false,
 		testMode = false,
 		testSnapshot = nil,
 		lastSaved = nil,

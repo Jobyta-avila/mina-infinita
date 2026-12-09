@@ -23,10 +23,21 @@ local function fakeStore(failFirst: number, initial: { [string]: any }?)
 			self.failsLeft -= 1
 			error("falla")
 		end
-		self.data[key] = fn(self.data[key])
+		-- Como el real: devolver nil cancela la escritura.
+		local result = fn(self.data[key])
+		if result ~= nil then
+			self.data[key] = result
+		end
 		return self.data[key]
 	end
 	return store
+end
+
+-- Da a s la marca de sesión en el almacén sin cargar (para probar el guardado con un estado armado a mano).
+local function claim(store: any, s: PlayerState.State)
+	store.data[SaveService.key(s.userId)] = { lock = { id = SaveService.session.id, at = SaveService.session.now() } }
+	s.saveEnabled = true
+	s.lockHeld = true
 end
 
 local function size(tbl: { [any]: any }): number
@@ -66,7 +77,7 @@ return {
 	["profundidad y bloques van y vuelven"] = function(t)
 		local store = fakeStore(0)
 		local s = PlayerState.new(1)
-		s.saveEnabled = true
+		claim(store, s)
 		s.bestPit = 5
 		s.maxDepth = 123
 		s.blocksMined = 4567
@@ -127,7 +138,7 @@ return {
 		local s = midRound()
 		s.perks.Capital = 1
 		s.deepest[2] = Config.Pit.Layers
-		s.saveEnabled = true
+		claim(store, s)
 		local gained = PrestigeService.prestige(s)
 		t.truthy(gained, "no se pudo prestigiar")
 		t.eq(SaveService.save(store, s, noWait), true)
@@ -142,7 +153,7 @@ return {
 	["la ronda va y vuelve"] = function(t)
 		local store = fakeStore(0)
 		local s = midRound()
-		s.saveEnabled = true
+		claim(store, s)
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), true)
 		local s2 = PlayerState.new(1)
@@ -215,7 +226,7 @@ return {
 	["pozos sueltos van y vuelven"] = function(t)
 		local store = fakeStore(0)
 		local s = PlayerState.new(1)
-		s.saveEnabled = true
+		claim(store, s)
 		s.bestPit = 3
 		s.unlockedPit = 3
 		s.deepest = { [3] = 7 }
@@ -233,7 +244,7 @@ return {
 	["el dinero enorme va y vuelve"] = function(t)
 		local store = fakeStore(0)
 		local s = PlayerState.new(1)
-		s.saveEnabled = true
+		claim(store, s)
 		s.money = 2e19
 		s.permDirty = true
 		SaveService.save(store, s, noWait)
@@ -308,7 +319,7 @@ return {
 		s.crystals = 50
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), false)
-		t.eq(store.updates, 0)
+		t.eq(store.updates, 1) -- solo la carga (la marca)
 		t.eq(s.permDirty, true)
 	end,
 	["si el modo prueba se prende durante el guardado, no se escribe"] = function(t)
@@ -323,7 +334,7 @@ return {
 			return update(self, key, fn)
 		end
 		SaveService.save(store, s, noWait)
-		t.eq(store.data.u_1, nil)
+		t.eq(store.data.u_1.crystals, nil)
 	end,
 	["un reintento no escribe si se prendió el modo prueba en la espera"] = function(t)
 		local store = fakeStore(0)
@@ -335,8 +346,8 @@ return {
 		SaveService.save(store, s, function()
 			s.testMode = true
 		end)
-		t.eq(store.updates, 1)
-		t.eq(store.data.u_1, nil)
+		t.eq(store.updates, 2) -- la carga y un intento fallido
+		t.eq(store.data.u_1.crystals, nil)
 	end,
 	["cargar sin datos deja todo en cero y activa el guardado"] = function(t)
 		local s = PlayerState.new(1)
@@ -370,11 +381,11 @@ return {
 		local store = fakeStore(math.huge)
 		local s = PlayerState.new(1)
 		t.eq(SaveService.loadInto(store, s, noWait), false)
-		t.eq(store.gets, 3)
+		t.eq(store.updates, 3)
 		t.eq(s.loadFailed, true)
 		t.eq(s.saveEnabled, false)
 		t.eq(SaveService.save(store, s, noWait), false)
-		t.eq(store.updates, 0)
+		t.eq(store.updates, 3) -- ni uno más que los de la carga
 	end,
 	["la carga reintenta"] = function(t)
 		local store = fakeStore(2, { u_1 = { version = 1, crystals = 5, perks = {}, prestiges = 0 } })
@@ -419,7 +430,7 @@ return {
 		s2.permDirty = true
 		store2.failsLeft = math.huge
 		t.eq(SaveService.save(store2, s2, noWait), false)
-		t.eq(store2.updates, 3)
+		t.eq(store2.updates, 4) -- la carga y 3 intentos
 		t.eq(s2.permDirty, true)
 	end,
 	["un cambio durante el guardado queda pendiente"] = function(t)
@@ -552,5 +563,52 @@ return {
 		t.eq(SaveService.loadInto(store, loaded, noWait), true)
 		t.eq(loaded.equippedHat, "")
 		t.eq(loaded.equippedBack, "")
+	end,
+	["la carga marca el perfil con este servidor"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		t.eq(SaveService.loadInto(store, s, noWait), true)
+		t.eq(store.data.u_1.lock.id, SaveService.session.id)
+		t.eq(s.lockHeld, true)
+	end,
+	["la carga espera a que otro servidor suelte la marca"] = function(t)
+		local now = SaveService.session.now()
+		local store = fakeStore(0, { u_1 = { crystals = 4, lock = { id = "otro", at = now } } })
+		local s = PlayerState.new(1)
+		local waits = 0
+		t.eq(
+			SaveService.loadInto(store, s, function()
+				waits += 1
+				if waits == 2 then
+					store.data.u_1.lock = nil -- el otro servidor termina de guardar y la suelta
+				end
+			end),
+			true
+		)
+		t.eq(waits, 2)
+		t.eq(s.crystals, 4)
+		t.eq(store.data.u_1.lock.id, SaveService.session.id)
+	end,
+	["una marca vencida se toma enseguida"] = function(t)
+		local old = SaveService.session.now() - Config.Save.LockStaleSeconds - 1
+		local store = fakeStore(0, { u_1 = { crystals = 4, lock = { id = "otro", at = old } } })
+		local s = PlayerState.new(1)
+		local waits = 0
+		t.eq(SaveService.loadInto(store, s, function()
+			waits += 1
+		end), true)
+		t.eq(waits, 0)
+		t.eq(store.data.u_1.lock.id, SaveService.session.id)
+	end,
+	["si nunca sueltan la marca, se toma tras la espera"] = function(t)
+		local store = fakeStore(0, { u_1 = { crystals = 4, lock = { id = "otro", at = SaveService.session.now() } } })
+		local s = PlayerState.new(1)
+		local waits = 0
+		t.eq(SaveService.loadInto(store, s, function()
+			waits += 1
+		end), true)
+		t.eq(waits, math.ceil(Config.Save.LockWaitSeconds / Config.Save.LockPollSeconds))
+		t.eq(s.crystals, 4)
+		t.eq(store.data.u_1.lock.id, SaveService.session.id)
 	end,
 }
