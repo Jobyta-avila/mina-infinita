@@ -17,6 +17,7 @@ local ChestEffects = require(script.Parent.ChestEffects)
 local CelebrationEffects = require(script.Parent.CelebrationEffects)
 local FloatingText = require(script.Parent.FloatingText)
 local TravelMenu = require(script.Parent.TravelMenu)
+local MusicPlayer = require(script.Parent.MusicPlayer)
 local UiStyle = require(Shared.UiStyle)
 
 local player = Players.LocalPlayer
@@ -188,6 +189,7 @@ function Hud.start()
 	openTravel.Position = UDim2.new(1, -36, 0.5, 0)
 	openTravel.Parent = gui
 	TravelMenu.start(openTravel)
+	MusicPlayer.start(gui)
 
 	-- Aviso central.
 	local notice = UiStyle.image("BannerWarning")
