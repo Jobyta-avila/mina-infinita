@@ -43,13 +43,14 @@ local CosmeticConfig = require(ReplicatedStorage.Shared.CosmeticConfig)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local MarketplaceService = game:GetService("MarketplaceService")
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined" } do
 	Remotes.get(name)
 end
 
 local Notify = Remotes.get("Notify")
 local RelicFound = Remotes.get("RelicFound")
 local MythicAnnounce = Remotes.get("MythicAnnounce")
+local OreMined = Remotes.get("OreMined")
 local relicRng = Random.new()
 
 -- Golpe pedido por el cliente: el servidor valida distancia, dueño y ritmo.
@@ -67,11 +68,17 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 		return
 	end
 	local layer = block:GetAttribute("Layer")
+	-- Se leen antes: applyHit destruye el bloque al romperlo.
+	local oreId, position = block:GetAttribute("Ore"), block.Position
 	local result, portalOpened = MiningService.applyHit(state, block, os.clock())
 	if result == "Rejected" then
 		return
 	end
 	PlayerState.publish(player, state)
+	-- Solo si el mineral entró en la mochila: el cliente muestra "+1 <mineral>".
+	if result == "Broken" then
+		OreMined:FireClient(player, oreId, position)
+	end
 	-- Cualquier bloque roto tira reliquia en el pozo donde está el jugador (el azar es del servidor).
 	if (result == "Broken" or result == "BrokenNoOre") and state.pit then
 		local relicId, newTitles = RelicService.onBlockBroken(state, state.pit, relicRng:NextNumber())

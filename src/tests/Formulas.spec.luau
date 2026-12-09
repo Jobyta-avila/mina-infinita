@@ -2,6 +2,13 @@ local F = require(game:GetService("ReplicatedStorage").Shared.Formulas)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 return {
+	["el puesto del mineral es su lugar en el pozo"] = function(t)
+		t.eq(F.oreRank("Roca"), 1)
+		t.eq(F.oreRank("Cobre"), 2)
+		t.eq(F.oreRank("Hierro"), 3)
+		t.eq(F.oreRank("Esmeralda"), 3)
+		t.eq(F.oreRank("Nada"), nil)
+	end,
 	["los contadores se abrevian sin $"] = function(t)
 		t.eq(F.formatCount(0), "0")
 		t.eq(F.formatCount(999), "999")

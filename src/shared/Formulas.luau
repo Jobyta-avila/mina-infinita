@@ -53,6 +53,18 @@ function Formulas.oreForLayer(pit: number, layer: number): Config.Ore?
 	return nil
 end
 
+-- Puesto del mineral en su pozo: 1, 2 o 3 (el 3.º es el más valioso). Decide cuánto luce al romperse.
+function Formulas.oreRank(id: string): number?
+	for _, pit in Config.Pits do
+		for i, ore in pit.ores do
+			if ore.id == id then
+				return i
+			end
+		end
+	end
+	return nil
+end
+
 -- Mineral por id (los ids son únicos entre pozos).
 function Formulas.oreById(id: string): Config.Ore?
 	for _, pit in Config.Pits do
