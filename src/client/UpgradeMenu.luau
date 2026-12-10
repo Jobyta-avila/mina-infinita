@@ -39,6 +39,7 @@ local UpgradeMenu = {}
 function UpgradeMenu.start()
 	local BuyUpgrade = Remotes.get("BuyUpgrade")
 	local BuyLamp = Remotes.get("BuyLamp")
+	local RegenPit = Remotes.get("RegenPit")
 
 	-- Suena solo cuando el servidor confirma la compra.
 	local upgradeSound = Instance.new("Sound")
@@ -63,10 +64,10 @@ function UpgradeMenu.start()
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.5, 0.72)
+	panel.Size = UDim2.fromScale(0.5, 0.8)
 	local sizeLimit = Instance.new("UISizeConstraint")
 	sizeLimit.MinSize = Vector2.new(300, 220)
-	sizeLimit.MaxSize = Vector2.new(640, 440) -- más ancho por el botón Max
+	sizeLimit.MaxSize = Vector2.new(640, 500) -- más ancho por el botón Max
 	sizeLimit.Parent = panel
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0.04, 0)
@@ -76,14 +77,14 @@ function UpgradeMenu.start()
 	pad.Parent = panel
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0.02, 0)
+	list.Padding = UDim.new(0.015, 0)
 	list.Parent = panel
 	panel.Parent = gui
 
 	local header = Instance.new("Frame")
 	header.Name = "Cabecera"
 	header.LayoutOrder = 0
-	header.Size = UDim2.fromScale(1, 0.14)
+	header.Size = UDim2.fromScale(1, 0.12)
 	header.BackgroundTransparency = 1
 	header.Parent = panel
 
@@ -111,7 +112,7 @@ function UpgradeMenu.start()
 		local row = Instance.new("Frame")
 		row.Name = name
 		row.LayoutOrder = order
-		row.Size = UDim2.fromScale(1, 0.12) -- 6 filas + cabecera caben en el panel
+		row.Size = UDim2.fromScale(1, 0.105) -- 7 filas + cabecera caben en el panel
 		row.BackgroundColor3 = Color3.fromRGB(40, 44, 58)
 		corner(row, 8)
 		row.Parent = panel
@@ -167,6 +168,28 @@ function UpgradeMenu.start()
 			BuyLamp:FireServer()
 		end
 	end)
+	-- Regenerar un pozo ya picado (para volver a sacar sus minerales). "Pozo N" va pasando por los desbloqueados.
+	local regenPit = 1
+	local refreshRegen: () -> () = function() end
+	local regenRow = makeRow("Regenerar", #STATS + 3, function()
+		RegenPit:FireServer(regenPit)
+	end, function()
+		local unlocked = player:GetAttribute("UnlockedPit") or 1
+		regenPit = if regenPit >= unlocked then 1 else regenPit + 1
+		refreshRegen()
+	end)
+	refreshRegen = function()
+		local unlocked = player:GetAttribute("UnlockedPit") or 1
+		regenPit = math.clamp(regenPit, 1, unlocked)
+		local cost = Formulas.regenCost(regenPit) or 0
+		local money = player:GetAttribute("Money") or 0
+		regenRow.info.Text = "Regenerar pozo  ·  Vuelve a llenarlo de minerales"
+		UiStyle.setText(regenRow.buy, "Regenerar " .. Formulas.formatMoney(cost))
+		UiStyle.setKind(regenRow.buy, if money >= cost then "Primary" else "Disabled")
+		local selector = regenRow.max :: ImageButton
+		UiStyle.setText(selector, "Pozo " .. regenPit)
+		UiStyle.setKind(selector, "Tab")
+	end
 
 	local function refresh()
 		local money = player:GetAttribute("Money") or 0
@@ -237,6 +260,7 @@ function UpgradeMenu.start()
 			UiStyle.setText(lampRow.buy, "Comprar " .. Formulas.formatMoney(Config.Lamp.Price))
 			UiStyle.setKind(lampRow.buy, if money >= Config.Lamp.Price then "Primary" else "Disabled")
 		end
+		refreshRegen()
 	end
 	player.AttributeChanged:Connect(function()
 		if gui.Enabled then

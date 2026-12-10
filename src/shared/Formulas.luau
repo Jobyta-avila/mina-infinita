@@ -97,6 +97,19 @@ function Formulas.pitAvailable(pit: any): boolean
 	return def ~= nil and #def.ores > 0
 end
 
+-- Precio de regenerar un pozo: una fracción del valor base de todos sus bloques (sin las mejoras de valor).
+-- nil si el pozo no existe. Acepta cualquier valor.
+function Formulas.regenCost(pit: any): number?
+	if not Formulas.pitAvailable(pit) then
+		return nil
+	end
+	local total = 0
+	for _, ore in Config.Pits[pit].ores do
+		total += ore.reward * (ore.lastLayer - ore.firstLayer + 1)
+	end
+	return math.floor(Config.Regen.CostFraction * Config.Pit.Width ^ 2 * total + 1e-9)
+end
+
 -- ¿El tier del pico alcanza para extraer en ese pozo?
 -- Se puede picar la capa `layer` si está a menos de MaxShaft capas de la primera capa sin terminar (`topOpen`).
 function Formulas.canDigLayer(layer: number, topOpen: number): boolean

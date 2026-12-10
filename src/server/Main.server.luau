@@ -237,6 +237,30 @@ Remotes.get("BuyPerk").OnServerEvent:Connect(function(player: Player, perk: any)
 	end
 end)
 
+-- Regenerar un pozo desde el menú de Mejoras. Una vez cada 0.5 s por jugador. Quien está dentro vuelve a la capa 1.
+local lastRegen: { [Player]: number } = {}
+Remotes.get("RegenPit").OnServerEvent:Connect(function(player: Player, pit: any)
+	local state = PlayerState.get(player)
+	local now = os.clock()
+	if not state or now - (lastRegen[player] or -math.huge) < 0.5 then
+		return
+	end
+	lastRegen[player] = now
+	local ok, result = TravelService.regenerate(state, pit)
+	if not ok then
+		Notify:FireClient(player, result)
+		return
+	end
+	if state.pit == pit then
+		TravelService.toPit(player, state, pit, 1)
+	end
+	PlayerState.publish(player, state)
+	Notify:FireClient(player, "PitRegenerated", pit)
+end)
+Players.PlayerRemoving:Connect(function(player: Player)
+	lastRegen[player] = nil
+end)
+
 -- Recompensa diaria: el día lo decide el reloj del servidor. El cliente recibe el día de la racha reclamado.
 Remotes.get("ClaimDaily").OnServerEvent:Connect(function(player: Player)
 	local state = PlayerState.get(player)

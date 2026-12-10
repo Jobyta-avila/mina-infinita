@@ -300,6 +300,11 @@ Config.Room = {
 }
 
 -- Lámpara de minero: compra única por ronda en el stand de mejoras; va soldada a la mano izquierda.
+-- Regenerar un pozo desde el menú de Mejoras (ver "Diseño técnico - Regenerar pozo").
+Config.Regen = {
+	CostFraction = 0.1, -- del valor base del pozo completo (sin las mejoras de valor)
+}
+
 Config.Lamp = {
 	Price = 250, -- unas 3–4 capas de roca: se compra hacia la capa 8–10 del Pozo 1
 	LightRange = 30,

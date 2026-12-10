@@ -160,6 +160,31 @@ function TravelService.toRoom(player: Player, state: PlayerState.State, pit: num
 	end)
 end
 
+-- Deja un pozo como nuevo por dinero (menú de Mejoras). Olvida solo su memoria: el récord, el cofre abierto y lo
+-- desbloqueado quedan. Si está armado en su espacio, lo desarma para que la próxima entrada lo arme desde la capa 1.
+-- Devuelve (true, costo) o (false, motivo). Acepta cualquier valor en `pit`.
+function TravelService.regenerate(state: PlayerState.State, pit: any): (boolean, any)
+	if not (state.saveEnabled or state.loadFailed) then
+		return false, "Loading"
+	end
+	if not TravelService.canEnter(state, pit) then
+		return false, "Rejected"
+	end
+	if state.travelling then
+		return false, "Busy"
+	end
+	local cost = Formulas.regenCost(pit) :: number
+	if state.money < cost then
+		return false, "NotEnoughMoney"
+	end
+	state.money -= cost
+	state.memory[pit] = nil
+	if state.slot and PitService.currentPit(state.slot) == pit then
+		PitService.clear(state.slot)
+	end
+	return true, cost
+end
+
 -- Para el prestigio (Fase 2B): olvida los pozos y borra el armado, para que el próximo se arme nuevo desde la capa 1.
 function TravelService.resetPits(state: PlayerState.State)
 	PitMemory.reset(state.memory)

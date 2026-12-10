@@ -274,6 +274,10 @@ function Hud.start()
 		elseif code == "Teleported" then
 			teleportSound:Play()
 		end
+		if code == "PitRegenerated" and typeof(amount) == "number" then
+			showNotice(string.format("¡El Pozo %d está como nuevo!", amount))
+			return
+		end
 		if code == "DailyReward" and typeof(amount) == "number" then
 			showNotice(string.format("¡Día %d de la racha: +%d Cristales!", amount, DailyReward.reward(amount)))
 			return
