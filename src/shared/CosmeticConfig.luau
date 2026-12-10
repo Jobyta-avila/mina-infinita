@@ -4,7 +4,7 @@
 -- unlock: "Free" (siempre), "Prestige" (con 1 prestigio), "Pit10" (habiendo llegado al Pozo 10) o "Pass" (pase de
 -- juego; gamePassId = 0 mientras no exista y su botón dice "Próximamente").
 
-export type Slot = "Hat" | "Back"
+export type Slot = "Hat" | "Back" | "Pet"
 export type Unlock = "Free" | "Prestige" | "Pit10" | "Pass"
 export type Item = {
 	id: string,
@@ -25,6 +25,12 @@ CosmeticConfig.items = {
 	{ id = "Acc_Backpack_CrystalBasket", name = "Canasta de cristales", slot = "Back", unlock = "Pass", price = 99, gamePassId = 2118354329 },
 	{ id = "Acc_Backpack_MagmaTank", name = "Tanque de magma", slot = "Back", unlock = "Pass", price = 149, gamePassId = 2116536348 },
 	{ id = "Acc_Backpack_CosmicCore", name = "Mochila cósmica", slot = "Back", unlock = "Pass", price = 199, gamePassId = 2117532330 },
+	-- Mascotas: un Model (no Accessory) que cada cliente hace flotar junto al jugador. Solo estética.
+	{ id = "Pet_Mole", name = "Topo minero", slot = "Pet", unlock = "Free", gamePassId = 0 },
+	{ id = "Pet_QuartzBat", name = "Murciélago de cuarzo", slot = "Pet", unlock = "Prestige", gamePassId = 0 },
+	{ id = "Pet_LavaGolem", name = "Golem de lava", slot = "Pet", unlock = "Pass", price = 99, gamePassId = 0 },
+	{ id = "Pet_IceFox", name = "Zorro de hielo", slot = "Pet", unlock = "Pass", price = 149, gamePassId = 0 },
+	{ id = "Pet_CosmicSpirit", name = "Espíritu cósmico", slot = "Pet", unlock = "Pit10", gamePassId = 0 },
 } :: { Item }
 
 CosmeticConfig.byId = {} :: { [string]: Item }
@@ -32,6 +38,6 @@ for _, item in CosmeticConfig.items do
 	CosmeticConfig.byId[item.id] = item
 end
 
-CosmeticConfig.Slots = { "Hat", "Back" } :: { Slot }
+CosmeticConfig.Slots = { "Hat", "Back", "Pet" } :: { Slot }
 
 return CosmeticConfig

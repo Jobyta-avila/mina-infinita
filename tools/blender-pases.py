@@ -1,7 +1,9 @@
-"""Imagenes de los 4 pases de juego del stand de skins (512x512) en assets/ui/pases/.
+"""Imagenes de los pases de juego del stand de skins (512x512) en assets/ui/pases/.
 
 Se corre con Blender en segundo plano y Cycles (Eevee se cae en esta PC):
     blender.exe --background assets/models/modelos.blend --python tools/blender-pases.py -- CYCLES
+Un segundo argumento filtra por prefijo del id (p. ej. `-- CYCLES Pet_` hace solo los de mascotas). Si faltan las
+mascotas en el .blend, las arma con tools/blender-mascotas.py (sin exportar).
 No guarda modelos.blend.
 """
 import bpy, os, sys
@@ -14,8 +16,16 @@ ITEMS = {
     "Acc_Backpack_CrystalBasket": ("Pase_CanastaCristales", 1),
     "Acc_Backpack_MagmaTank": ("Pase_TanqueMagma", 1),
     "Acc_Backpack_CosmicCore": ("Pase_MochilaCosmica", 1),
+    "Pet_LavaGolem": ("Pase_GolemLava", -1),
+    "Pet_IceFox": ("Pase_ZorroHielo", -1),
 }
 engine = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "BLENDER_EEVEE"
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+only = args[1] if len(args) > 1 else ""
+if "Pet_LavaGolem" not in bpy.data.objects:
+    _g = {"EXPORT_MASCOTAS": False}
+    exec(open(os.path.join(os.path.dirname(OUT), "..", "..", "tools", "blender-mascotas.py"), encoding="utf-8").read(), _g)
+    bpy.context.view_layer.update()  # sin esto matrix_world sigue en el origen y la cámara no las encuentra
 
 sc = bpy.context.scene
 sc.render.engine = engine
@@ -51,11 +61,13 @@ for o in (sun, fill):
     sc.collection.objects.link(o)
 
 for oid, (fname, side) in ITEMS.items():
+    if not oid.startswith(only):
+        continue
     root = bpy.data.objects[oid]
     group = [root] + list(root.children_recursive)
     names = {x.name for x in group}
     for o in sc.objects:
-        if o.type in {'MESH', 'CURVE', 'FONT'}:
+        if o.type in {'MESH', 'CURVE', 'FONT', 'EMPTY'}:  # EMPTY: instancias de colección (Prop_Chest)
             o.hide_render = o.name not in names
     pts = [x.matrix_world @ Vector(c) for x in group if x.type == 'MESH' for c in x.bound_box]
     mn = Vector([min(p[k] for p in pts) for k in range(3)])

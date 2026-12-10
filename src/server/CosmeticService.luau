@@ -10,7 +10,7 @@ local CosmeticConfig = require(Shared.CosmeticConfig)
 local Cosmetics = require(Shared.Cosmetics)
 local PlayerState = require(script.Parent.PlayerState)
 
-export type Worn = { Hat: string, Back: string }
+export type Worn = { Hat: string, Back: string, Pet: string }
 
 local CosmeticService = {}
 
@@ -28,8 +28,10 @@ function CosmeticService.equip(state: PlayerState.State, slot: any, id: any): bo
 	end
 	if slot == "Hat" then
 		state.equippedHat = id
-	else
+	elseif slot == "Back" then
 		state.equippedBack = id
+	else
+		state.equippedPet = id
 	end
 	state.permDirty = true
 	return true
@@ -84,6 +86,7 @@ function CosmeticService.worn(state: PlayerState.State): Worn
 	return {
 		Hat = if owned[state.equippedHat] then state.equippedHat else "",
 		Back = if owned[state.equippedBack] then state.equippedBack else "",
+		Pet = if owned[state.equippedPet] then state.equippedPet else "",
 	}
 end
 
@@ -138,7 +141,7 @@ function CosmeticService.apply(character: Model, worn: Worn, source: Instance?)
 	end
 	local used = { Hat = false, Back = false }
 	for _, slot in CosmeticConfig.Slots do
-		local id = worn[slot]
+		local id = if slot == "Pet" then "" else worn[slot] -- la mascota la dibuja cada cliente
 		local template = if id ~= "" and folder then folder:FindFirstChild(id) else nil
 		if template and template:IsA("Accessory") then
 			local clone = template:Clone()

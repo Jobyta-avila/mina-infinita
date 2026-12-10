@@ -11,10 +11,11 @@ local function count(set: { [string]: boolean }): number
 end
 
 return {
-	["sin nada solo se tiene el casco clásico"] = function(t)
+	["sin nada solo se tienen el casco clásico y el topo"] = function(t)
 		local owned = Cosmetics.owned(0, 1, {})
 		t.eq(owned.Acc_Hat_ClassicMiner, true)
-		t.eq(count(owned), 1)
+		t.eq(owned.Pet_Mole, true)
+		t.eq(count(owned), 2)
 	end,
 	["el primer prestigio da la mochila de explorador y el Pozo 10 la corona"] = function(t)
 		t.eq(Cosmetics.owned(1, 1, {}).Acc_Backpack_Explorer, true)
@@ -39,21 +40,22 @@ return {
 		local before = Cosmetics.owned(0, 3, {})
 		local after = Cosmetics.owned(1, 3, {})
 		local new = Cosmetics.newlyOwned(before, after)
-		t.eq(#new, 1)
+		t.eq(#new, 2)
 		t.eq(new[1], "Acc_Backpack_Explorer")
+		t.eq(new[2], "Pet_QuartzBat")
 	end,
 	["texto de las piezas bloqueadas"] = function(t)
 		t.eq(Cosmetics.lockText("Acc_Backpack_Explorer"), "Haz tu primer prestigio")
 		t.eq(Cosmetics.lockText("Acc_Hat_CrystalCrown"), "Llega al Pozo 10")
 		t.eq(Cosmetics.lockText("Acc_Hat_Explorer"), nil)
 	end,
-	["las siete piezas tienen id único, ranura y precio si son de pase"] = function(t)
+	["las doce piezas tienen id único, ranura y precio si son de pase"] = function(t)
 		local seen = {}
-		t.eq(#CosmeticConfig.items, 7)
+		t.eq(#CosmeticConfig.items, 12)
 		for _, item in CosmeticConfig.items do
 			t.eq(seen[item.id], nil, item.id)
 			seen[item.id] = true
-			t.truthy(item.slot == "Hat" or item.slot == "Back", item.id)
+			t.truthy(item.slot == "Hat" or item.slot == "Back" or item.slot == "Pet", item.id)
 			t.eq(CosmeticConfig.byId[item.id], item)
 			if item.unlock == "Pass" then
 				t.truthy(typeof(item.price) == "number", item.id)

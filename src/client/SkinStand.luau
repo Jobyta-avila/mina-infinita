@@ -25,6 +25,7 @@ local TEXT_COLOR = Color3.new(1, 1, 1)
 local TABS = {
 	{ slot = "Hat", text = "Cascos" },
 	{ slot = "Back", text = "Mochilas" },
+	{ slot = "Pet", text = "Mascotas" },
 }
 
 type Row = {
@@ -239,7 +240,7 @@ function SkinStand.start()
 
 		button.Activated:Connect(function()
 			local owned = ownedSet()
-			local attr = if item.slot == "Hat" then "EquippedHat" else "EquippedBack"
+			local attr = "Equipped" .. item.slot
 			if owned[item.id] then
 				local worn = player:GetAttribute(attr) == item.id
 				EquipCosmetic:FireServer(item.slot, if worn then "" else item.id)
@@ -253,7 +254,7 @@ function SkinStand.start()
 		local owned = ownedSet()
 		for _, row in rows do
 			local item = row.item
-			local attr = if item.slot == "Hat" then "EquippedHat" else "EquippedBack"
+			local attr = "Equipped" .. item.slot
 			local has = owned[item.id] == true
 			local locked = not has and item.unlock ~= "Pass"
 			row.lock.Visible = locked
@@ -307,7 +308,7 @@ function SkinStand.start()
 	end)
 
 	player.AttributeChanged:Connect(function(attr)
-		if gui.Enabled and (attr == "Cosmetics" or attr == "EquippedHat" or attr == "EquippedBack") then
+		if gui.Enabled and (attr == "Cosmetics" or attr == "EquippedHat" or attr == "EquippedBack" or attr == "EquippedPet") then
 			refresh()
 		end
 	end)

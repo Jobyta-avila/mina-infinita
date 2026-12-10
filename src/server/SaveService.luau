@@ -27,6 +27,7 @@ export type PermData = {
 	bestPit: number,
 	equippedHat: string,
 	equippedBack: string,
+	equippedPet: string,
 	relics: { [string]: boolean },
 	titles: { [string]: boolean },
 	equippedTitle: string,
@@ -268,6 +269,9 @@ function SaveService.clean(raw: any): PermData
 		equippedBack = if source.equippedBack ~= "" and Cosmetics.validEquip("Back", source.equippedBack)
 			then source.equippedBack
 			else "",
+		equippedPet = if source.equippedPet ~= "" and Cosmetics.validEquip("Pet", source.equippedPet)
+			then source.equippedPet
+			else "",
 		relics = relics,
 		titles = titles,
 		equippedTitle = if typeof(equipped) == "string" and titles[equipped] then equipped else "",
@@ -290,6 +294,7 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		bestPit = state.bestPit,
 		equippedHat = state.equippedHat,
 		equippedBack = state.equippedBack,
+		equippedPet = state.equippedPet,
 		relics = state.relics,
 		equippedTitle = state.equippedTitle,
 		museum = state.museum,
@@ -386,6 +391,7 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	state.bestPit = data.bestPit
 	state.equippedHat = data.equippedHat
 	state.equippedBack = data.equippedBack
+	state.equippedPet = data.equippedPet
 	if data.round then
 		applyRound(state, data.round) -- se sigue la ronda guardada: sin dinero de arranque otra vez
 	else

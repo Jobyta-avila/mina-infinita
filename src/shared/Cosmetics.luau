@@ -23,7 +23,7 @@ end
 
 -- ¿`slot` es una ranura y `id` es "" (quitar) o una pieza de esa ranura? Acepta cualquier valor.
 function Cosmetics.validEquip(slot: any, id: any): boolean
-	if slot ~= "Hat" and slot ~= "Back" then
+	if slot ~= "Hat" and slot ~= "Back" and slot ~= "Pet" then
 		return false
 	end
 	if id == "" then

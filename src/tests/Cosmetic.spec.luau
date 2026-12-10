@@ -59,6 +59,9 @@ return {
 		local folder = game:GetService("ReplicatedStorage"):FindFirstChild("Cosmetics")
 		t.truthy(folder, "falta ReplicatedStorage.Cosmetics")
 		for _, item in CosmeticConfig.items do
+			if item.slot == "Pet" then
+				continue -- las mascotas son Model: las revisa Pets.spec
+			end
 			local acc = (folder :: Instance):FindFirstChild(item.id)
 			t.truthy(acc and acc:IsA("Accessory"), "falta " .. item.id)
 			local handle = (acc :: any).Handle
@@ -139,8 +142,9 @@ return {
 		local seen = {}
 		for _, item in CosmeticConfig.items do
 			if item.unlock == "Pass" then
-				t.truthy(item.gamePassId > 0, item.id .. " sin gamePassId")
-				t.truthy(not seen[item.gamePassId], item.id .. " repite id")
+				-- Los pases de mascotas los crea la usuaria; mientras tanto su botón dice "Próximamente".
+				t.truthy(item.gamePassId > 0 or item.slot == "Pet", item.id .. " sin gamePassId")
+				t.truthy(item.gamePassId == 0 or not seen[item.gamePassId], item.id .. " repite id")
 				seen[item.gamePassId] = true
 			else
 				t.eq(item.gamePassId, 0, item.id .. " no es de pase")

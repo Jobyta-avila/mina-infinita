@@ -353,4 +353,6 @@ def run():
     return report
 
 
-result = run()
+# El script de mascotas carga este archivo solo por sus funciones: ahí no se rehacen los accesorios.
+if not globals().get("ACCESORIOS_SOLO_FUNCIONES"):
+    result = run()

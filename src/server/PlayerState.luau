@@ -34,6 +34,7 @@ export type State = {
 	bestPit: number, -- permanente: pozo más hondo abierto jugando
 	equippedHat: string, -- permanente: casco del stand de skins ("" = ninguno)
 	equippedBack: string, -- permanente: mochila del stand de skins ("" = ninguna)
+	equippedPet: string, -- permanente: mascota del stand de skins ("" = ninguna); la dibuja cada cliente
 	passes: { [string]: boolean }, -- de la sesión: piezas con su pase de juego confirmado
 	relics: { [string]: boolean }, -- permanente: reliquias halladas
 	titles: { [string]: boolean }, -- permanente: títulos ganados (se recalculan de las reliquias al cargar)
@@ -95,6 +96,7 @@ function PlayerState.new(userId: number): State
 		bestPit = 1,
 		equippedHat = "",
 		equippedBack = "",
+		equippedPet = "",
 		passes = {},
 		relics = {},
 		titles = {},
@@ -199,6 +201,7 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("BestPit", state.bestPit)
 	player:SetAttribute("EquippedHat", state.equippedHat)
 	player:SetAttribute("EquippedBack", state.equippedBack)
+	player:SetAttribute("EquippedPet", state.equippedPet)
 	player:SetAttribute("MusicMuted", state.musicMuted)
 	player:SetAttribute("DailyLast", state.dailyLast)
 	player:SetAttribute("DailyStreak", state.dailyStreak)
