@@ -218,7 +218,7 @@ function MiningController.mountAutoButton(gui: ScreenGui)
 	local button = UiStyle.sideButton("", "Auto", 56)
 	button.Name = "Auto"
 	button.AnchorPoint = Vector2.new(1, 0.5)
-	button.Position = UDim2.new(1, -124, 0.3, 92)
+	button.Position = UDim2.new(1, -224, 0.3, 0) -- a la izquierda de Música; su texto no toca el de Música
 	button.BackgroundTransparency = 0
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.22, 0)

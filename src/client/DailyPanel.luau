@@ -49,11 +49,12 @@ function DailyPanel.start()
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Botón lateral bajo "Auto" (icono provisional de texto hasta que exista el de Figma).
+	-- Botón lateral a la izquierda de Teletransportar (icono provisional de texto hasta que exista el de Figma).
 	local open = UiStyle.sideButton("", "Diario", 56)
 	open.Name = "Btn_Diario"
 	open.AnchorPoint = Vector2.new(1, 0.5)
-	open.Position = UDim2.new(1, -124, 0.3, 184)
+	-- En la fila de Teletransportar (como Música en la del Álbum), 12 px más arriba para que los textos no choquen.
+	open.Position = UDim2.new(1, -124, 0.5, -12)
 	open.BackgroundTransparency = 0
 	open.BackgroundColor3 = Color3.fromRGB(255, 196, 70)
 	local corner = Instance.new("UICorner")
