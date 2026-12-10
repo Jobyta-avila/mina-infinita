@@ -34,6 +34,8 @@ export type PermData = {
 	maxDepth: number,
 	blocksMined: number,
 	musicMuted: boolean,
+	dailyLast: number,
+	dailyStreak: number,
 	round: RoundData?, -- nil: partida sin ronda guardada (se empieza una nueva)
 }
 
@@ -54,6 +56,7 @@ export type RoundData = {
 
 local HttpService = game:GetService("HttpService")
 local Backpack = require(Shared.Backpack)
+local DailyReward = require(Shared.DailyReward)
 
 local SaveService = {}
 
@@ -272,6 +275,8 @@ function SaveService.clean(raw: any): PermData
 		maxDepth = math.min(count(source.maxDepth), Formulas.depthScore(LAST_PIT, Config.Pit.Layers)),
 		blocksMined = count(source.blocksMined),
 		musicMuted = source.musicMuted == true,
+		dailyLast = count(source.dailyLast),
+		dailyStreak = math.min(count(source.dailyStreak), #DailyReward.Rewards),
 		round = SaveService.cleanRound(source.round, startPit, bestPit),
 	}
 end
@@ -291,6 +296,8 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		maxDepth = state.maxDepth,
 		blocksMined = state.blocksMined,
 		musicMuted = state.musicMuted,
+		dailyLast = state.dailyLast,
+		dailyStreak = state.dailyStreak,
 		round = roundOf(state),
 	})
 end
@@ -388,6 +395,8 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	PlayerState.refreshCapacity(state) -- la Mochila de cristal recién cargada
 	state.blocksMined = data.blocksMined
 	state.musicMuted = data.musicMuted
+	state.dailyLast = data.dailyLast
+	state.dailyStreak = data.dailyStreak
 	-- Perfiles de antes del leaderboard: llegar al Pozo N es haber terminado el N−1, más lo bajado en él en esta ronda.
 	state.maxDepth = math.max(data.maxDepth, Formulas.depthScore(state.bestPit, PlayerState.deepestIn(state, state.bestPit)))
 	state.saveEnabled = true

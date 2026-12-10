@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local CosmeticConfig = require(Shared.CosmeticConfig)
 local Celebrations = require(Shared.Celebrations)
 local Formulas = require(Shared.Formulas)
+local DailyReward = require(Shared.DailyReward)
 local PitLayout = require(Shared.PitLayout)
 local Remotes = require(Shared.Remotes)
 local ChestEffects = require(script.Parent.ChestEffects)
@@ -53,6 +54,7 @@ local NOTICES: { [string]: string } = {
 	NotOn = "El modo prueba está apagado",
 	AlreadyOn = "El modo prueba ya está activado",
 	Loading = "Espera a que cargue tu progreso",
+	DailyClaimed = "Ya reclamaste el premio de hoy. ¡Vuelve mañana!",
 	SaveFirstFailed = "No se pudo guardar tu progreso; el modo prueba sigue apagado",
 	NotReady = "Llega a la Caverna Cristalina para prestigiar",
 	NotAtSpawn = "Vuelve al spawn para prestigiar",
@@ -271,6 +273,10 @@ function Hud.start()
 			FloatingText.screen(moneyPanel, "+" .. Formulas.formatMoney(amount), Color3.fromRGB(255, 220, 90))
 		elseif code == "Teleported" then
 			teleportSound:Play()
+		end
+		if code == "DailyReward" and typeof(amount) == "number" then
+			showNotice(string.format("¡Día %d de la racha: +%d Cristales!", amount, DailyReward.reward(amount)))
+			return
 		end
 		if code == "ChestOpened" then
 			local def = if typeof(amount) == "number" then Config.Tiers[amount] else nil

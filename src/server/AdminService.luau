@@ -15,7 +15,7 @@ local AdminService = {}
 local SNAPSHOT_FIELDS = {
 	"money", "levels", "backpack", "unlockedPit", "tier", "deepest", "chestsClaimed", "hasLamp", "lampOn",
 	"roundEarned", "memory", "crystals", "perks", "prestiges", "startPit", "bestPit", "equippedHat", "equippedBack", "permDirty",
-	"relics", "titles", "equippedTitle", "museum", "maxDepth", "blocksMined",
+	"relics", "titles", "equippedTitle", "museum", "maxDepth", "blocksMined", "dailyLast", "dailyStreak",
 }
 
 local function deepCopy(value: any): any
@@ -103,6 +103,17 @@ function AdminService.addCrystals(state: PlayerState.State): (boolean, string?)
 		return false, "NotOn"
 	end
 	state.crystals += Config.Admin.CrystalStep
+	return true, nil
+end
+
+-- "Día +1": simula que el último reclamo diario fue un día antes, para probar la racha sin esperar.
+function AdminService.nextDay(state: PlayerState.State): (boolean, string?)
+	if not state.testMode then
+		return false, "NotOn"
+	end
+	if state.dailyLast > 0 then
+		state.dailyLast -= 1
+	end
 	return true, nil
 end
 

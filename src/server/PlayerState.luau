@@ -42,6 +42,8 @@ export type State = {
 	maxDepth: number, -- permanente: récord de Formulas.depthScore (leaderboard)
 	blocksMined: number, -- permanente: bloques destruidos en toda la historia (leaderboard)
 	musicMuted: boolean, -- permanente: el jugador apagó música y ambiente
+	dailyLast: number, -- permanente: día (desde 1970, UTC) del último reclamo de la recompensa diaria; 0 = nunca
+	dailyStreak: number, -- permanente: día de la racha reclamado ese día (0 a 7)
 	roundEarned: number, -- dinero cobrado en esta ronda (se reinicia al prestigiar)
 	permDirty: boolean, -- hay cambios permanentes sin guardar
 	saveEnabled: boolean, -- true solo si la carga salió bien
@@ -101,6 +103,8 @@ function PlayerState.new(userId: number): State
 		maxDepth = 0,
 		blocksMined = 0,
 		musicMuted = false,
+		dailyLast = 0,
+		dailyStreak = 0,
 		roundEarned = 0,
 		permDirty = false,
 		saveEnabled = false,
@@ -196,6 +200,8 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("EquippedHat", state.equippedHat)
 	player:SetAttribute("EquippedBack", state.equippedBack)
 	player:SetAttribute("MusicMuted", state.musicMuted)
+	player:SetAttribute("DailyLast", state.dailyLast)
+	player:SetAttribute("DailyStreak", state.dailyStreak)
 	local owned = {}
 	for id in Cosmetics.owned(state.prestiges, state.bestPit, state.passes) do
 		table.insert(owned, id)

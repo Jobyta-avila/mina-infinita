@@ -28,6 +28,7 @@ local TravelService = require(script.Parent.TravelService)
 local PortalService = require(script.Parent.PortalService)
 local ChestService = require(script.Parent.ChestService)
 local PrestigeService = require(script.Parent.PrestigeService)
+local DailyService = require(script.Parent.DailyService)
 local SaveService = require(script.Parent.SaveService)
 local AdminService = require(script.Parent.AdminService)
 local RelicService = require(script.Parent.RelicService)
@@ -233,6 +234,21 @@ Remotes.get("BuyPerk").OnServerEvent:Connect(function(player: Player, perk: any)
 		Notify:FireClient(player, "PerkBought", perk)
 	else
 		Notify:FireClient(player, reason)
+	end
+end)
+
+-- Recompensa diaria: el día lo decide el reloj del servidor. El cliente recibe el día de la racha reclamado.
+Remotes.get("ClaimDaily").OnServerEvent:Connect(function(player: Player)
+	local state = PlayerState.get(player)
+	if not state then
+		return
+	end
+	local ok, result = DailyService.claim(state, os.time())
+	if ok then
+		PlayerState.publish(player, state)
+		Notify:FireClient(player, "DailyReward", result)
+	else
+		Notify:FireClient(player, result)
 	end
 end)
 
@@ -525,8 +541,8 @@ if RunService:IsStudio() then
 			if turningOn then
 				notifyNewCosmetics(player, ownedBefore, state)
 			end
-		elseif action == "Crystals" then
-			local ok, reason = AdminService.addCrystals(state)
+		elseif action == "NextDay" or action == "Crystals" then
+			local ok, reason = if action == "NextDay" then AdminService.nextDay(state) else AdminService.addCrystals(state)
 			if ok then
 				PlayerState.publish(player, state)
 			else
