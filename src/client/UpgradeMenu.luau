@@ -28,24 +28,6 @@ local CLOSE_DISTANCE = 16
 -- Sonido de forja al comprar una mejora ("Metal Impact Sledge Hammer Hits On 5 Ft I-Beam 14", Pro Sound Effects).
 local UPGRADE_SOUND_ID = "rbxassetid://9125672731"
 
--- Hasta 2 decimales, sin ceros sobrantes (los multiplicadores de cristal dan 3.75, 1.32...).
-local function trimNumber(value: number): string
-	local rounded = math.round(value * 100) / 100
-	if rounded == math.floor(rounded) then
-		return string.format("%d", rounded)
-	end
-	return (string.format("%.2f", rounded):gsub("0+$", ""))
-end
-
-local function formatStat(stat: string, value: number): string
-	if stat == "Speed" then
-		return string.format("%.1f/s", value)
-	elseif stat == "Value" then
-		return "x" .. trimNumber(value)
-	end
-	return trimNumber(value)
-end
-
 local function corner(parent: Instance, radius: number)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, radius)
@@ -206,7 +188,7 @@ function UpgradeMenu.start()
 				nextValue *= mult
 			end
 			if nextValue == current then
-				row.info.Text = string.format("%s  Nv %d  ·  %s", stat.name, level, formatStat(stat.id, current))
+				row.info.Text = string.format("%s  Nv %d  ·  %s", stat.name, level, Formulas.formatStat(stat.id, current))
 				UiStyle.setText(row.buy, "Máximo")
 				UiStyle.setKind(row.buy, "Disabled")
 				if row.max then
@@ -218,8 +200,8 @@ function UpgradeMenu.start()
 					"%s  Nv %d  ·  %s → %s",
 					stat.name,
 					level,
-					formatStat(stat.id, current),
-					formatStat(stat.id, nextValue)
+					Formulas.formatStat(stat.id, current),
+					Formulas.formatStat(stat.id, nextValue)
 				)
 				UiStyle.setText(row.buy, "Comprar " .. Formulas.formatMoney(cost))
 				UiStyle.setKind(row.buy, if money >= cost then "Primary" else "Disabled")
@@ -235,7 +217,7 @@ function UpgradeMenu.start()
 		-- Fila informativa: el pico se gana en el cofre del fondo, ya no se compra.
 		local tier = player:GetAttribute("Tier") or 1
 		local tierDef = Config.Tiers[tier]
-		local text = string.format("%s  ·  Poder ×%d", tierDef.name, tierDef.powerMult)
+		local text = string.format("%s  ·  Poder %s", tierDef.name, Formulas.formatMult(tierDef.powerMult))
 		local chestPit = Formulas.chestPitFor(tier + 1)
 		if chestPit then
 			text ..= string.format("  ·  Siguiente pico: cofre del fondo del Pozo %d", chestPit)

@@ -205,6 +205,33 @@ function Formulas.formatCount(n: number): string
 	return tostring(math.floor(n))
 end
 
+-- Número de estadística: hasta 2 decimales sin ceros sobrantes ("3", "3.75") y, desde mil, abreviado ("1.92B").
+local function statNumber(value: number): string
+	if value >= 1e3 then
+		return Formulas.formatCount(value)
+	end
+	local rounded = math.round(value * 100) / 100
+	if rounded == math.floor(rounded) then
+		return string.format("%d", rounded)
+	end
+	return (string.format("%.2f", rounded):gsub("0+$", ""))
+end
+
+-- Estadísticas del menú de mejoras: "2.4/s" (Velocidad), "x1.1" (Valor), "1.92B" (Poder, Capacidad).
+function Formulas.formatStat(stat: string, value: number): string
+	if stat == "Speed" then
+		return string.format("%.1f/s", value)
+	elseif stat == "Value" then
+		return "x" .. statNumber(value)
+	end
+	return statNumber(value)
+end
+
+-- Multiplicador de pico para la interfaz: "×8", "×640M".
+function Formulas.formatMult(value: number): string
+	return "×" .. statNumber(value)
+end
+
 -- Puntuación de profundidad para el leaderboard: (pozo − 1) × capas por pozo + capa (1 a 300).
 function Formulas.depthScore(pit: number, layer: number): number
 	return (pit - 1) * Config.Pit.Layers + layer

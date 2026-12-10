@@ -30,7 +30,7 @@ local NOTICES: { [string]: string } = {
 	NotEnoughMoney = "No tienes suficiente dinero",
 	NeedPrestiges = "Necesitas %d prestigios para abrir este portal",
 	MaxLevel = "Nivel máximo",
-	ChestOpened = "¡%s! Daño ×%d",
+	ChestOpened = "¡%s! Daño %s",
 	AlreadyClaimed = "Ya abriste este cofre en esta ronda",
 	AlreadyHaveTier = "Ya tienes este pico",
 	TooFar = "Acércate al cofre",
@@ -273,7 +273,7 @@ function Hud.start()
 		if code == "ChestOpened" then
 			local def = if typeof(amount) == "number" then Config.Tiers[amount] else nil
 			if def then
-				showNotice(string.format(NOTICES.ChestOpened, def.name, def.powerMult))
+				showNotice(string.format(NOTICES.ChestOpened, def.name, Formulas.formatMult(def.powerMult)))
 			end
 			if typeof(extra) == "Instance" and extra:IsA("BasePart") then
 				ChestEffects.play(extra)
