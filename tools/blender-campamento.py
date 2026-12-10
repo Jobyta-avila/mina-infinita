@@ -1,5 +1,6 @@
 """Piezas del campamento del spawn en modelos.blend: Env_Fountain, Env_LampPost, Env_Bench, Env_FlowerBed,
-Env_RailCurve, Env_GrassTuft, Env_GrassTuftDark y Env_Wildflowers (pasto y flores sueltas del césped).
+Env_RailCurve, Env_GrassTuft, Env_GrassTuftDark, Env_Wildflowers (pasto y flores sueltas del césped),
+Env_OakTree y Env_CrystalTree (roble y árbol de cristales).
 
 Correr dentro de Blender (Scripting o el MCP de Blender):
     exec(open(r"<ruta>/tools/blender-campamento.py", encoding="utf-8").read())
@@ -15,6 +16,7 @@ Mismas reglas: 1 unidad = 1 stud, Z arriba, frente a -Y, origen en el centro de 
   termina en (-12 + 12 cos 45°, 12 sin 45°) = (-3.515, 8.485) mirando 45° hacia -X.
 """
 import bpy, math, os, random
+from mathutils import Vector
 
 _TOOLS = os.path.normpath(os.path.join(os.path.dirname(bpy.data.filepath), "..", "..", "tools"))
 _src = open(os.path.join(_TOOLS, "blender-entorno.py"), encoding="utf-8").read().replace("RESULT = main()", "")
@@ -149,9 +151,74 @@ def wildflowers():
     return k
 
 
+def _lean(a, deg):
+    """Giro que inclina el eje Z `deg` grados hacia la dirección `a` (radianes, en el plano XY)."""
+    return (-math.sin(a) * deg, math.cos(a) * deg, 0)
+
+
+def _tip(base, rot, h):
+    return tuple(Vector(base) + rot_matrix(rot).to_3x3() @ Vector((0, 0, h)))
+
+
+def _roots(k, rng, r):
+    for i in range(3):
+        a = 2 * math.pi * i / 3 + rng.uniform(-0.3, 0.3)
+        k.cyl((math.cos(a) * r * 0.5, math.sin(a) * r * 0.5, 0), r * 0.5, r * 1.6, 'bark', r2=0.05, segs=4,
+              rot=_lean(a, 62))
+
+
+def _blob(k, center, r, h, color, spin):
+    """Bulto facetado de copa: dos troncos de cono unidos por su parte más ancha."""
+    x, y, z = center
+    k.cyl((x, y, z - h / 2), r * 0.55, h * 0.45, color, r2=r, segs=7, spin=spin)
+    k.cyl((x, y, z - h / 2 + h * 0.45), r, h * 0.55, color, r2=r * 0.4, segs=7, spin=spin)
+
+
+def oak_tree():
+    k = Kit()
+    rng = random.Random(101)
+    k.cyl((0, 0, 0), 0.8, 4.4, 'bark', r2=0.5, segs=6)                              # tronco
+    _roots(k, rng, 0.75)
+    for i in range(3):                                                              # ramas
+        a = 2 * math.pi * i / 3 + 0.5
+        k.cyl((0, 0, 3.4), 0.3, 2.0, 'bark', r2=0.16, segs=5, rot=_lean(a, 45))
+    for c, r, h, col in (((0, 0, 6.3), 2.9, 3.5, 'pine'), ((1.7, 0.7, 5.5), 2.1, 2.7, 'pine_l'),
+                         ((-1.6, -0.6, 5.6), 2.2, 2.7, 'pine_d'), ((0.3, -1.5, 7.0), 1.8, 2.4, 'pine_l'),
+                         ((-0.5, 1.3, 7.3), 1.7, 2.1, 'pine')):
+        _blob(k, c, r, h, col, rng.uniform(0, 51))
+    return k
+
+
+def crystal_tree():
+    k = Kit()
+    rng = random.Random(103)
+    k.cyl((0, 0, 0), 0.65, 3.4, 'bark', r2=0.4, segs=6)                             # tronco
+    top_rot = (6, -8, 0)
+    k.cyl((0, 0, 3.3), 0.4, 1.8, 'bark', r2=0.22, segs=6, rot=top_rot)
+    _roots(k, rng, 0.6)
+    tips = [(_tip((0, 0, 3.3), top_rot, 1.8), top_rot)]
+    for i in range(4):                                                              # ramas secas
+        a = 2 * math.pi * i / 4 + rng.uniform(-0.35, 0.35)
+        z = rng.uniform(2.2, 3.4)
+        lean = rng.uniform(48, 62)
+        ln = rng.uniform(2.2, 2.9)
+        rot = _lean(a, lean)
+        k.cyl((0, 0, z), 0.24, ln, 'bark', r2=0.1, segs=5, rot=rot)
+        tips.append((_tip((0, 0, z), rot, ln - 0.1), _lean(a, lean * 0.45)))
+    for (x, y, z), rot in tips:                                                     # racimos de cristales
+        crystal(k, (x, y, z), 0.34, rng.uniform(1.5, 2.0), 'purple', rot=rot, segs=6, spin=rng.uniform(0, 60))
+        for j in range(2):
+            b = rng.uniform(0, 2 * math.pi)
+            crystal(k, (x + math.cos(b) * 0.22, y + math.sin(b) * 0.22, z - 0.05), 0.2, rng.uniform(0.8, 1.2),
+                    rng.choice(['purple', 'purple_d']), rot=(rot[0] - math.sin(b) * 22, rot[1] + math.cos(b) * 22, 0),
+                    segs=5, spin=rng.uniform(0, 60))
+    return k
+
+
 CAMP = [("Env_Fountain", fountain), ("Env_LampPost", lamp_post), ("Env_Bench", bench),
         ("Env_FlowerBed", flower_bed), ("Env_RailCurve", rail_curve),
-        ("Env_GrassTuft", grass_tuft), ("Env_GrassTuftDark", grass_tuft_dark), ("Env_Wildflowers", wildflowers)]
+        ("Env_GrassTuft", grass_tuft), ("Env_GrassTuftDark", grass_tuft_dark), ("Env_Wildflowers", wildflowers),
+        ("Env_OakTree", oak_tree), ("Env_CrystalTree", crystal_tree)]
 # Para construir solo algunas: ONLY_CAMPAMENTO = {"Env_GrassTuft", ...} antes de correr.
 ONLY = globals().get("ONLY_CAMPAMENTO")
 

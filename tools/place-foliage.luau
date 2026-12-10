@@ -117,6 +117,7 @@ local anchors: { { pos: Vector3, reach: number } } = {}
 local ANCHOR_NAMES = {
 	Env_FencePost = 2.5, Env_PineTree = 4, Env_Barrel = 2.5, Env_SupplyCrate = 3,
 	Env_LampPost = 2, Env_FlowerBed = 3.5, Env_Bench = 0, -- las bancas están en la plaza
+	Env_OakTree = 3.5, Env_CrystalTree = 3,
 }
 for _, inst in spawnFolder:GetDescendants() do
 	local reach = inst:IsA("BasePart") and ANCHOR_NAMES[inst.Name]
