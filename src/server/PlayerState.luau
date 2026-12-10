@@ -135,9 +135,14 @@ function PlayerState.valueMult(state: State): number
 	return PlayerState.stat(state, "Value") * Formulas.perkEffect("Tasador", state.perks.Tasador or 0)
 end
 
+-- Espacio de la mochila: el de las mejoras de la tienda por la Mochila de cristal, redondeado hacia abajo.
+function PlayerState.capacity(state: State): number
+	return math.floor(PlayerState.stat(state, "Capacity") * Formulas.perkEffect("Mochila", state.perks.Mochila or 0) + 1e-9)
+end
+
 -- Ajusta la capacidad de la mochila a su nivel actual, sin tocar lo que lleva.
 function PlayerState.refreshCapacity(state: State)
-	state.backpack.capacity = PlayerState.stat(state, "Capacity")
+	state.backpack.capacity = PlayerState.capacity(state)
 end
 
 -- Deja la ronda lista en el pozo de inicio: lo abre, da el pico que pide y suma su dinero de arranque.

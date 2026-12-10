@@ -29,7 +29,7 @@ local FIRST_TRIP_BLOCKS = Config.Upgrades.Capacity.base -- una mochila sin mejor
 local STATS = { "Power", "Speed", "Value", "Capacity" }
 local BOTTOM = Config.Pit.Layers
 local LAST = 10
-local PERKS = { "Fuerza", "Tasador", "Capital" }
+local PERKS = { "Fuerza", "Tasador", "Capital", "Mochila", "Reliquias", "Auto" }
 
 local M = {}
 M.VARIANTS = { 1, 4, 8 }
@@ -58,6 +58,7 @@ local function newRound(bpl, perks, startPit)
 		levels = { Power = 0, Speed = 0, Value = 0, Capacity = 0 },
 		powerPerk = Formulas.perkEffect("Fuerza", perks.Fuerza),
 		sellPerk = Formulas.perkEffect("Tasador", perks.Tasador),
+		capPerk = Formulas.perkEffect("Mochila", perks.Mochila or 0),
 		tier = def.minTier,
 		money = Formulas.perkEffect("Capital", perks.Capital) + (def.startMoney or 0),
 		t = 0, used = 0, haul = 0,
@@ -92,7 +93,7 @@ end
 
 local function mine(st, pit, layer)
 	local ore = Formulas.oreForLayer(pit, layer)
-	if st.used >= Formulas.statValue("Capacity", st.levels.Capacity) then sell(st) end
+	if st.used >= math.floor(Formulas.statValue("Capacity", st.levels.Capacity) * st.capPerk + 1e-9) then sell(st) end
 	st.t += math.ceil(ore.hp / power(st)) / Formulas.statValue("Speed", st.levels.Speed) / UPTIME
 	st.used += 1
 	st.haul += ore.reward
@@ -101,7 +102,7 @@ end
 -- Segundos para romper FIRST_TRIP_BLOCKS bloques de la capa 1 de `pit` (una mochila base), empezando con `money`
 -- más Capital y con las mejoras permanentes `perks` (las que tiene el jugador al comprar ese desbloqueo).
 function M.firstTrip(pit, money, bpl, perks)
-	perks = perks or { Fuerza = 0, Tasador = 0, Capital = 0 }
+	perks = perks or { Fuerza = 0, Tasador = 0, Capital = 0, Mochila = 0, Reliquias = 0, Auto = 0 }
 	local st = newRound(bpl, perks, pit)
 	st.money = Formulas.perkEffect("Capital", perks.Capital) + money
 	spend(st)
@@ -166,7 +167,7 @@ end
 
 -- Un jugador nuevo hasta abrir el Pozo 10.
 function M.career(bpl)
-	local perks = { Fuerza = 0, Tasador = 0, Capital = 0 }
+	local perks = { Fuerza = 0, Tasador = 0, Capital = 0, Mochila = 0, Reliquias = 0, Auto = 0 }
 	local startPit, bestPit, prestiges, crystals = 1, 1, 0, 0
 	local minutes = 0
 	local rows = {}
@@ -229,8 +230,8 @@ function M.report()
 		local c = M.career(bpl)
 		local ref = bpl == M.REFERENCE
 		local flag = if not ref then "  (solo referencia)" elseif c.hours < 9 or c.hours > 11 then "  FALLA (meta 9–11 h)" else ""
-		line(string.format("== %d bloques/capa: Pozo 10 en %.1f h, %d prestigios, mejoras F%d T%d C%d%s", bpl, c.hours,
-			c.prestiges, c.perks.Fuerza, c.perks.Tasador, c.perks.Capital, flag))
+		line(string.format("== %d bloques/capa: Pozo 10 en %.1f h, %d prestigios, mejoras F%d T%d C%d M%d R%d A%d%s", bpl, c.hours,
+			c.prestiges, c.perks.Fuerza, c.perks.Tasador, c.perks.Capital, c.perks.Mochila, c.perks.Reliquias, c.perks.Auto, flag))
 		local byStart = {}
 		for _, r in c.rows do
 			local b = byStart[r.start] or { n = 0, lo = math.huge, hi = 0 }

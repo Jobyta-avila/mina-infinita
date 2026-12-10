@@ -122,7 +122,7 @@ function AdminPanel.start()
 	local moneyRow = row(3, panel)
 	local money = UiStyle.button("Disabled", "Dinero +$" .. thousands(Config.Admin.MoneyStep))
 	money.Name = "Dinero"
-	money.Size = UDim2.fromScale(1, 1)
+	money.Size = UDim2.fromScale(0.58, 1)
 	money.Parent = moneyRow
 	money.Activated:Connect(function()
 		if player:GetAttribute("TestMode") then
@@ -130,6 +130,17 @@ function AdminPanel.start()
 		end
 	end)
 	table.insert(actions, money)
+	local crystals = UiStyle.button("Disabled", "Cristales +" .. Config.Admin.CrystalStep)
+	crystals.Name = "Cristales"
+	crystals.Position = UDim2.fromScale(0.6, 0)
+	crystals.Size = UDim2.fromScale(0.4, 1)
+	crystals.Parent = moneyRow
+	crystals.Activated:Connect(function()
+		if player:GetAttribute("TestMode") then
+			Admin:FireServer("Crystals")
+		end
+	end)
+	table.insert(actions, crystals)
 
 	-- Aviso fijo junto al botón mientras el modo prueba está prendido, para no olvidarlo.
 	local banner = Instance.new("TextLabel")

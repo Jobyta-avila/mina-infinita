@@ -330,12 +330,17 @@ Config.Prestige = {
 		Fuerza = { name = "Fuerza de cristal", costPerLevel = 3, perLevel = 0.4, max = 10, order = 1 },
 		Tasador = { name = "Ojo de tasador", costPerLevel = 3, perLevel = 0.2, max = 10, order = 2 },
 		Capital = { name = "Capital inicial", costPerLevel = 2, perLevel = 500, max = 10, order = 3 },
+		-- Mejoras para el final (ver "Diseño técnico - Mejoras de cristal nuevas").
+		Auto = { name = "Minado automático", costPerLevel = 150, perLevel = 1, max = 1, order = 4 },
+		Mochila = { name = "Mochila de cristal", costPerLevel = 25, perLevel = 0.2, max = 10, order = 5 },
+		Reliquias = { name = "Buscador de reliquias", costPerLevel = 60, perLevel = 0.15, max = 5, order = 6 },
 	} :: { [string]: PerkDef },
 }
 
 -- Modo prueba del menú de admin (solo en Studio).
 Config.Admin = {
 	MoneyStep = 100000, -- lo que suma el botón "Dinero +"
+	CrystalStep = 500, -- lo que suma el botón "Cristales +"
 }
 
 -- Leaderboards globales: una OrderedDataStore "LB_<métrica>" por métrica; el tablero del spawn muestra las pestañas.

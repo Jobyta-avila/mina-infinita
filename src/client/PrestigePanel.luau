@@ -59,6 +59,12 @@ local function effectText(perk: string, level: number): string
 		return "Poder ×" .. trim(effect)
 	elseif perk == "Tasador" then
 		return "Venta ×" .. trim(effect)
+	elseif perk == "Mochila" then
+		return "Mochila ×" .. trim(effect)
+	elseif perk == "Reliquias" then
+		return "Reliquias ×" .. trim(effect)
+	elseif perk == "Auto" then
+		return if effect > 0 then "Botón Auto activo" else "Pica solo con el botón Auto"
 	end
 	return "+" .. Formulas.formatMoney(effect) .. " al empezar"
 end

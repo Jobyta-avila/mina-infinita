@@ -525,6 +525,13 @@ if RunService:IsStudio() then
 			if turningOn then
 				notifyNewCosmetics(player, ownedBefore, state)
 			end
+		elseif action == "Crystals" then
+			local ok, reason = AdminService.addCrystals(state)
+			if ok then
+				PlayerState.publish(player, state)
+			else
+				Notify:FireClient(player, reason)
+			end
 		elseif action == "Money" then
 			local ok, reason = AdminService.addMoney(state)
 			if ok then

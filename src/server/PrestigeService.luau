@@ -41,6 +41,7 @@ function PrestigeService.prestige(state: PlayerState.State): (number?, string?)
 	state.roundEarned = fresh.roundEarned
 	TravelService.resetPits(state)
 	PlayerState.applyStart(state)
+	PlayerState.refreshCapacity(state) -- la mochila nueva con la Mochila de cristal
 	state.prestiges += 1
 	state.permDirty = true
 	return gained, nil
@@ -84,6 +85,9 @@ function PrestigeService.buyPerk(state: PlayerState.State, perk: any): (boolean,
 	end
 	state.crystals -= cost
 	state.perks[perk] = level + 1
+	if perk == "Mochila" then
+		PlayerState.refreshCapacity(state)
+	end
 	state.permDirty = true
 	return true, nil
 end

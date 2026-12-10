@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local MiningInput = require(Shared.MiningInput)
 local Remotes = require(Shared.Remotes)
+local UiStyle = require(Shared.UiStyle)
 
 local FloatingText = require(script.Parent.FloatingText)
 local HitEffects = require(script.Parent.HitEffects)
@@ -28,6 +29,11 @@ local function maxHpOf(oreId: string): number?
 end
 
 local press = MiningInput.new()
+local autoOn = false -- botón "Auto" (mejora permanente Minado automático): golpea sin mantener el clic
+-- Bloques que el servidor rechazó en automático ("Termina las capas de arriba"): Auto no los golpea, para no repetir
+-- el aviso en cada golpe. Se olvidan al romper otro bloque, porque eso puede desbloquear la capa.
+local refused: { [BasePart]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local lastAutoBlock: BasePart? = nil
 local lastSent = 0
 local target: BasePart? = nil
 local aimPoint = Vector3.zero
@@ -162,6 +168,12 @@ function MiningController.start()
 			return
 		end
 		FloatingText.world(position, "+1 " .. ore.name, ore.color, Formulas.oreRank(ore.id) == 3)
+		table.clear(refused)
+	end)
+	Remotes.get("Notify").OnClientEvent:Connect(function(code: any)
+		if code == "FinishUpper" and lastAutoBlock then
+			refused[lastAutoBlock] = true
+		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		MiningInput.began(press, input, processed)
@@ -181,7 +193,9 @@ function MiningController.start()
 		end
 		target = aimTarget()
 		updateVisuals()
-		if press.holding and target and inReach(target) then
+		-- En automático no se golpea con la mochila llena: el aviso saldría en cada golpe.
+		local auto = autoOn and not press.holding and not backpackFull() and not (target and refused[target])
+		if (press.holding or auto) and target and inReach(target) then
 			local speed = player:GetAttribute("Stat_Speed")
 			local tier, pit = player:GetAttribute("Tier"), player:GetAttribute("Pit")
 			local slowdown = if typeof(tier) == "number" and typeof(pit) == "number" and pit > 0
@@ -191,10 +205,61 @@ function MiningController.start()
 			local now = os.clock()
 			if now - lastSent >= interval then
 				lastSent = now
+				lastAutoBlock = if auto then target else nil
 				strike(target)
 			end
 		end
 	end)
+end
+
+-- Botón lateral "Auto", bajo "Música". Solo se ve con el Minado automático comprado; empieza apagado.
+-- Icono provisional (dos picos de texto) hasta que exista el de Figma en UiStyle.Icons.SideAuto.
+function MiningController.mountAutoButton(gui: ScreenGui)
+	local button = UiStyle.sideButton("", "Auto", 56)
+	button.Name = "Auto"
+	button.AnchorPoint = Vector2.new(1, 0.5)
+	button.Position = UDim2.new(1, -124, 0.3, 92)
+	button.BackgroundTransparency = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.22, 0)
+	corner.Parent = button
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = UiStyle.Ink
+	stroke.Thickness = 3
+	stroke.Parent = button
+	local glyph = Instance.new("TextLabel")
+	glyph.Name = "Picos"
+	glyph.BackgroundTransparency = 1
+	glyph.Size = UDim2.fromScale(1, 0.85)
+	glyph.TextScaled = true
+	glyph.TextColor3 = Color3.new(1, 1, 1)
+	glyph.Text = "⚒"
+	UiStyle.outline(glyph, 2)
+	glyph.Parent = button
+
+	local function paint()
+		button.BackgroundColor3 = if autoOn then Color3.fromRGB(90, 200, 110) else Color3.fromRGB(120, 130, 145)
+		UiStyle.setDimmed(button, not autoOn)
+		local text = button:FindFirstChild("Texto")
+		if text and text:IsA("TextLabel") then
+			text.Text = if autoOn then "Auto: sí" else "Auto: no"
+		end
+	end
+	local function refresh()
+		local owned = Formulas.perkEffect("Auto", player:GetAttribute("Perk_Auto") or 0) > 0
+		button.Visible = owned
+		if not owned then
+			autoOn = false
+		end
+		paint()
+	end
+	button.Activated:Connect(function()
+		autoOn = not autoOn
+		paint()
+	end)
+	player:GetAttributeChangedSignal("Perk_Auto"):Connect(refresh)
+	refresh()
+	button.Parent = gui
 end
 
 return MiningController

@@ -186,6 +186,11 @@ function UpgradeMenu.start()
 				local mult = Formulas.perkEffect("Tasador", player:GetAttribute("Perk_Tasador") or 0)
 				current *= mult
 				nextValue *= mult
+			elseif stat.id == "Capacity" then
+				-- La Capacidad se muestra con la Mochila de cristal (redondeada como en el servidor).
+				local mult = Formulas.perkEffect("Mochila", player:GetAttribute("Perk_Mochila") or 0)
+				current = math.floor(current * mult + 1e-9)
+				nextValue = math.floor(nextValue * mult + 1e-9)
 			end
 			if nextValue == current then
 				row.info.Text = string.format("%s  Nv %d  ·  %s", stat.name, level, Formulas.formatStat(stat.id, current))

@@ -167,6 +167,15 @@ return {
 		t.eq(s.money, Config.Admin.MoneyStep)
 		t.eq(s.roundEarned, Config.Admin.MoneyStep)
 	end,
+	["cristales de prueba: solo en modo prueba y al apagar vuelven los de antes"] = function(t)
+		local s = loaded()
+		t.eq(AdminService.addCrystals(s), false)
+		AdminService.enable(s)
+		t.eq(AdminService.addCrystals(s), true)
+		t.eq(s.crystals, Config.Admin.CrystalStep)
+		AdminService.disable(s)
+		t.eq(s.crystals, 0)
+	end,
 	["apagar sin prender se rechaza"] = function(t)
 		local s = loaded()
 		local ok, reason = AdminService.disable(s)

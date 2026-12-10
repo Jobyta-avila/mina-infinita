@@ -3,6 +3,7 @@
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Relics = require(Shared.Relics)
+local Formulas = require(Shared.Formulas)
 local PlayerState = require(script.Parent.PlayerState)
 
 local RelicService = {}
@@ -13,7 +14,9 @@ function RelicService.onBlockBroken(state: PlayerState.State, pit: number, r: nu
 	if not (state.saveEnabled or state.loadFailed) then
 		return nil, {}
 	end
-	local id = Relics.roll(state.relics, pit, r, state.prestiges)
+	-- El Buscador de reliquias agranda las tres franjas por igual.
+	local luck = Formulas.perkEffect("Reliquias", state.perks.Reliquias or 0)
+	local id = Relics.roll(state.relics, pit, r / luck, state.prestiges)
 	if not id then
 		return nil, {}
 	end

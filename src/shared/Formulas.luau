@@ -261,11 +261,11 @@ function Formulas.perkCost(perk: string, level: number): number
 	return def.costPerLevel * (level + 1)
 end
 
--- Efecto de una mejora permanente: Fuerza y Tasador son multiplicadores; Capital son dólares.
+-- Efecto de una mejora permanente: Capital son dólares; Auto es 1 si está comprada (0 si no); las demás son multiplicadores.
 function Formulas.perkEffect(perk: string, level: number): number
 	local def = Config.Prestige.Perks[perk]
 	assert(def, "mejora permanente desconocida: " .. tostring(perk))
-	if perk == "Capital" then
+	if perk == "Capital" or perk == "Auto" then
 		return def.perLevel * level
 	end
 	return 1 + def.perLevel * level

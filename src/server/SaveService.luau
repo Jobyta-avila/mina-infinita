@@ -219,7 +219,7 @@ local function applyRound(state: PlayerState.State, round: RoundData)
 	end
 	state.hasLamp = round.hasLamp
 	state.lampOn = round.lampOn
-	local bp = Backpack.new(PlayerState.stat(state, "Capacity"))
+	local bp = Backpack.new(PlayerState.capacity(state))
 	for id, n in round.bag do
 		bp.counts[id] = n
 		bp.used += n
@@ -385,6 +385,7 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 		state.money += Formulas.perkEffect("Capital", data.perks.Capital or 0)
 		PlayerState.applyStart(state)
 	end
+	PlayerState.refreshCapacity(state) -- la Mochila de cristal recién cargada
 	state.blocksMined = data.blocksMined
 	state.musicMuted = data.musicMuted
 	-- Perfiles de antes del leaderboard: llegar al Pozo N es haber terminado el N−1, más lo bajado en él en esta ronda.

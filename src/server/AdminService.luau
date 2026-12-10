@@ -97,4 +97,13 @@ function AdminService.addMoney(state: PlayerState.State): (boolean, string?)
 	return true, nil
 end
 
+-- Suma Cristales de prueba (para probar las mejoras permanentes). Al apagar vuelven los de antes.
+function AdminService.addCrystals(state: PlayerState.State): (boolean, string?)
+	if not state.testMode then
+		return false, "NotOn"
+	end
+	state.crystals += Config.Admin.CrystalStep
+	return true, nil
+end
+
 return AdminService

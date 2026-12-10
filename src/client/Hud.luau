@@ -18,6 +18,7 @@ local CelebrationEffects = require(script.Parent.CelebrationEffects)
 local FloatingText = require(script.Parent.FloatingText)
 local TravelMenu = require(script.Parent.TravelMenu)
 local MusicPlayer = require(script.Parent.MusicPlayer)
+local MiningController = require(script.Parent.MiningController)
 local UiStyle = require(Shared.UiStyle)
 
 local player = Players.LocalPlayer
@@ -191,6 +192,7 @@ function Hud.start()
 	openTravel.Parent = gui
 	TravelMenu.start(openTravel)
 	MusicPlayer.start(gui)
+	MiningController.mountAutoButton(gui)
 
 	-- Aviso central.
 	local notice = UiStyle.image("BannerWarning")

@@ -149,6 +149,25 @@ return {
 		t.eq(s.perks.Fuerza, 0)
 		t.eq(s.permDirty, false)
 	end,
+	["la Mochila de cristal agranda la mochila al comprarla y tras prestigiar"] = function(t)
+		local s = PlayerState.new(8012)
+		s.crystals = 25
+		t.eq(PrestigeService.buyPerk(s, "Mochila"), true)
+		t.eq(s.backpack.capacity, 24)
+		local b = bigRound(8013)
+		b.perks.Mochila = 5
+		PrestigeService.prestige(b)
+		t.eq(b.backpack.capacity, 40)
+	end,
+	["el Minado automático se compra una sola vez"] = function(t)
+		local s = PlayerState.new(8014)
+		s.crystals = 400
+		t.eq(PrestigeService.buyPerk(s, "Auto"), true)
+		t.eq(s.crystals, 250)
+		local ok, reason = PrestigeService.buyPerk(s, "Auto")
+		t.eq(ok, false)
+		t.eq(reason, "MaxLevel")
+	end,
 	["mejora permanente al máximo"] = function(t)
 		local s = PlayerState.new(8010)
 		s.perks.Capital = 10

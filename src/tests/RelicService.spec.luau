@@ -19,6 +19,17 @@ function PlayerState.new(id: number)
 end
 
 return {
+	["el Buscador de reliquias agranda las franjas"] = function(t)
+		local total = Config.Relics.mythic + Config.Relics.rare + 2 * Config.Relics.common
+		local r = total * 1.1 -- justo fuera de las franjas del Pozo 1
+		local plain = PlayerState.new(2)
+		plain.prestiges = 1
+		t.eq(RelicService.onBlockBroken(plain, 1, r), nil)
+		local lucky = PlayerState.new(3)
+		lucky.prestiges = 1
+		lucky.perks.Reliquias = 1
+		t.truthy(RelicService.onBlockBroken(lucky, 1, r) ~= nil, "con nivel 1 sale una reliquia")
+	end,
 	["mientras carga el guardado no sale nada (la carga lo pisaría)"] = function(t)
 		local s = realNew(1)
 		s.prestiges = 1
