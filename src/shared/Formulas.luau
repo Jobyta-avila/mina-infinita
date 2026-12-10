@@ -98,6 +98,11 @@ function Formulas.pitAvailable(pit: any): boolean
 end
 
 -- ¿El tier del pico alcanza para extraer en ese pozo?
+-- Se puede picar la capa `layer` si está a menos de MaxShaft capas de la primera capa sin terminar (`topOpen`).
+function Formulas.canDigLayer(layer: number, topOpen: number): boolean
+	return layer - topOpen < Config.Pit.MaxShaft
+end
+
 function Formulas.canExtract(tier: number, pit: number): boolean
 	local def = Config.Pits[pit]
 	return def ~= nil and tier >= def.minTier

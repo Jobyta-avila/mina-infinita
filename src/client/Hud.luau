@@ -24,6 +24,7 @@ local player = Players.LocalPlayer
 
 local NOTICES: { [string]: string } = {
 	BackpackFull = "Mochila llena",
+	FinishUpper = "Termina las capas de arriba primero",
 	BottomReached = "Fondo alcanzado",
 	Cooldown = "Espera unos segundos para teletransportarte",
 	NotEnoughMoney = "No tienes suficiente dinero",

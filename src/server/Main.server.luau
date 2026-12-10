@@ -73,6 +73,9 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	local result, portalOpened = MiningService.applyHit(state, block, os.clock())
 	if result == "Rejected" then
 		return
+	elseif result == "TooDeep" then
+		Notify:FireClient(player, "FinishUpper")
+		return
 	end
 	PlayerState.publish(player, state)
 	-- Solo si el mineral entró en la mochila: el cliente muestra "+1 <mineral>".

@@ -14,7 +14,8 @@ local PlayerState = require(script.Parent.PlayerState)
 
 -- "BrokenNoOre": se rompió sin dar mineral porque el tier es bajo.
 -- "BackpackFull": la mochila está llena, así que el golpe no hace nada.
-export type HitResult = "Rejected" | "Hit" | "Broken" | "BrokenNoOre" | "BackpackFull"
+-- "TooDeep": el bloque está más de MaxShaft capas debajo de la primera sin terminar.
+export type HitResult = "Rejected" | "Hit" | "Broken" | "BrokenNoOre" | "BackpackFull" | "TooDeep"
 
 local MiningService = {}
 
@@ -36,6 +37,11 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	local bx, bz = block:GetAttribute("X"), block:GetAttribute("Z")
 	if typeof(hp) ~= "number" or typeof(oreId) ~= "string" or typeof(layer) ~= "number" or typeof(bx) ~= "number" or typeof(bz) ~= "number" then
 		return "Rejected", false
+	end
+	-- No se baja más de MaxShaft capas por un solo hueco: antes hay que terminar las de arriba.
+	local topOpen = if state.slot then PitService.topOpenLayer(state.slot) else nil
+	if topOpen and not Formulas.canDigLayer(layer, topOpen) then
+		return "TooDeep", false
 	end
 	if now - state.lastHit < Formulas.minHitInterval(PlayerState.stat(state, "Speed")) * Formulas.slowdown(state.tier, pit) then
 		return "Rejected", false

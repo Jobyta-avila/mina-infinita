@@ -65,6 +65,16 @@ local function withStoneModel(prepare: (Folder) -> ()): { [string]: any }
 end
 
 -- Golpea con tiempos válidos hasta que el resultado deje de ser "Hit".
+-- Vacía las capas 1..upto, como si el jugador ya las hubiera terminado (regla de MaxShaft).
+local function clearLayers(upto: number)
+	for layer = 1, upto do
+		local folder = workspace.Pits["Slot_" .. SLOT].Blocks:FindFirstChild("Layer_" .. layer)
+		if folder then
+			folder:ClearAllChildren()
+		end
+	end
+end
+
 local function breakBlock(state, block, startTime: number): (string, number)
 	local now = startTime
 	local result = MiningService.applyHit(state, block, now)
@@ -146,6 +156,7 @@ return {
 	end,
 	["romper en la capa 6 precarga hasta la 11"] = function(t)
 		local state = setup()
+		clearLayers(3)
 		local block = blockAt(6)
 		breakBlock(state, block, 100)
 		t.eq(PlayerState.deepestIn(state, 1), 6)
@@ -155,6 +166,7 @@ return {
 	["volver por la entrada sigue creando capas al bajar"] = function(t)
 		local state = setup()
 		state.deepest[1] = 10
+		clearLayers(3)
 		breakBlock(state, blockAt(6), 100)
 		local created = workspace.Pits["Slot_" .. SLOT].Blocks:FindFirstChild("Layer_7") ~= nil
 		PitService.clear(SLOT)
@@ -369,5 +381,30 @@ return {
 		t.eq(seen.class, "Part")
 		t.eq(seen.size, Vector3.one * 4)
 		t.eq(seen.color, Color3.fromRGB(120, 120, 120))
+	end,
+	["la cuarta capa bajo una sin terminar se rechaza"] = function(t)
+		local state = setup()
+		local deep = blockAt(4)
+		local hp = deep:GetAttribute("HP")
+		t.eq(MiningService.applyHit(state, deep, 100), "TooDeep")
+		t.eq(deep:GetAttribute("HP"), hp)
+		t.eq(state.lastHit, 0) -- no gasta el golpe
+		t.eq(MiningService.applyHit(state, blockAt(3), 101), "Hit")
+		PitService.clear(SLOT)
+	end,
+	["con la capa de arriba terminada se puede bajar una más"] = function(t)
+		local state = setup()
+		for _, block in workspace.Pits["Slot_" .. SLOT].Blocks.Layer_1:GetChildren() do
+			block:Destroy()
+		end
+		t.eq(PitService.topOpenLayer(SLOT), 2)
+		t.eq(MiningService.applyHit(state, blockAt(4), 100), "Hit")
+		t.eq(MiningService.applyHit(state, blockAt(5), 101), "TooDeep")
+		PitService.clear(SLOT)
+	end,
+	["las capas recortadas arriba cuentan como terminadas"] = function(t)
+		PitService.build(SLOT, OWNER, 1, 10, 10)
+		t.eq(PitService.topOpenLayer(SLOT), 10)
+		PitService.clear(SLOT)
 	end,
 }

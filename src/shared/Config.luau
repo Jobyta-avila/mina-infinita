@@ -278,6 +278,7 @@ Config.Pit = {
 	Width = 6,
 	BlockSize = 4,
 	PreloadLayers = 5,
+	MaxShaft = 3, -- capas que se pueden picar desde la primera sin terminar (esa incluida); la siguiente se bloquea
 	MaxSlots = 12,
 	SlotSpacing = 200,
 	Origin = Vector3.new(2000, 0, 0),

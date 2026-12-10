@@ -390,4 +390,12 @@ return {
 		t.eq(Config.Pits[2].chestTier, 3)
 		t.eq(Config.Pits[4].name, "Núcleo Volcánico")
 	end,
+	["se pica hasta 3 capas desde la primera sin terminar"] = function(t)
+		t.eq(Config.Pit.MaxShaft, 3)
+		t.eq(F.canDigLayer(1, 1), true)
+		t.eq(F.canDigLayer(3, 1), true)
+		t.eq(F.canDigLayer(4, 1), false)
+		t.eq(F.canDigLayer(7, 5), true)
+		t.eq(F.canDigLayer(8, 5), false)
+	end,
 }

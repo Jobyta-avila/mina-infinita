@@ -623,6 +623,29 @@ function PitService.currentPit(slot: number): number?
 	return current[slot]
 end
 
+-- Primera capa (la de más arriba) que todavía tiene bloques, o nil. Las capas recortadas por
+-- ensureLayers ya no existen y cuentan como terminadas.
+function PitService.topOpenLayer(slot: number): number?
+	local range = generated[slot]
+	local root = workspace:FindFirstChild("Pits")
+	local folder = root and root:FindFirstChild("Slot_" .. slot)
+	local blocks = folder and folder:FindFirstChild("Blocks")
+	if not range or not blocks then
+		return nil
+	end
+	for layer = range.lo, range.hi do
+		local layerFolder = blocks:FindFirstChild("Layer_" .. layer)
+		if layerFolder then
+			for _, block in layerFolder:GetChildren() do
+				if block:IsA("BasePart") and block:GetAttribute("Ore") ~= nil then
+					return layer
+				end
+			end
+		end
+	end
+	return nil
+end
+
 function PitService.blockCount(slot: number): number
 	local root = workspace:FindFirstChild("Pits")
 	local folder = root and root:FindFirstChild("Slot_" .. slot)
