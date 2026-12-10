@@ -142,9 +142,8 @@ return {
 		local seen = {}
 		for _, item in CosmeticConfig.items do
 			if item.unlock == "Pass" then
-				-- Los pases de mascotas los crea la usuaria; mientras tanto su botón dice "Próximamente".
-				t.truthy(item.gamePassId > 0 or item.slot == "Pet", item.id .. " sin gamePassId")
-				t.truthy(item.gamePassId == 0 or not seen[item.gamePassId], item.id .. " repite id")
+				t.truthy(item.gamePassId > 0, item.id .. " sin gamePassId")
+				t.truthy(not seen[item.gamePassId], item.id .. " repite id")
 				seen[item.gamePassId] = true
 			else
 				t.eq(item.gamePassId, 0, item.id .. " no es de pase")

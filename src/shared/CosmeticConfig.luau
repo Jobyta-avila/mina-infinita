@@ -28,8 +28,8 @@ CosmeticConfig.items = {
 	-- Mascotas: un Model (no Accessory) que cada cliente hace flotar junto al jugador. Solo estética.
 	{ id = "Pet_Mole", name = "Topo minero", slot = "Pet", unlock = "Free", gamePassId = 0 },
 	{ id = "Pet_QuartzBat", name = "Murciélago de cuarzo", slot = "Pet", unlock = "Prestige", gamePassId = 0 },
-	{ id = "Pet_LavaGolem", name = "Golem de lava", slot = "Pet", unlock = "Pass", price = 99, gamePassId = 0 },
-	{ id = "Pet_IceFox", name = "Zorro de hielo", slot = "Pet", unlock = "Pass", price = 149, gamePassId = 0 },
+	{ id = "Pet_LavaGolem", name = "Golem de lava", slot = "Pet", unlock = "Pass", price = 99, gamePassId = 2116783193 },
+	{ id = "Pet_IceFox", name = "Zorro de hielo", slot = "Pet", unlock = "Pass", price = 249, gamePassId = 2117323111 },
 	{ id = "Pet_CosmicSpirit", name = "Espíritu cósmico", slot = "Pet", unlock = "Pit10", gamePassId = 0 },
 } :: { Item }
 
