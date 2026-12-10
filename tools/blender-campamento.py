@@ -1,5 +1,5 @@
-"""Piezas del campamento del spawn en modelos.blend: Env_Fountain, Env_LampPost, Env_Bench, Env_FlowerBed y
-Env_RailCurve.
+"""Piezas del campamento del spawn en modelos.blend: Env_Fountain, Env_LampPost, Env_Bench, Env_FlowerBed,
+Env_RailCurve, Env_GrassTuft, Env_GrassTuftDark y Env_Wildflowers (pasto y flores sueltas del césped).
 
 Correr dentro de Blender (Scripting o el MCP de Blender):
     exec(open(r"<ruta>/tools/blender-campamento.py", encoding="utf-8").read())
@@ -110,8 +110,50 @@ def rail_curve():
     return k
 
 
+def _tuft(k, rng, n, h0, h1, spread, colors):
+    """Mata de hojas en punta (conos de 3 lados) que se abren hacia afuera."""
+    for i in range(n):
+        a = 2 * math.pi * i / n + rng.uniform(-0.3, 0.3)
+        d = rng.uniform(0, spread)
+        x, y = math.cos(a) * d, math.sin(a) * d
+        lean = rng.uniform(12, 32)
+        rot = (-math.sin(a) * lean, math.cos(a) * lean, 0)                          # se inclina hacia afuera
+        k.cyl((x, y, 0), rng.uniform(0.09, 0.14), rng.uniform(h0, h1), rng.choice(colors), r2=0.001,
+              segs=3, rot=rot, spin=rng.uniform(0, 120))
+
+
+def grass_tuft():
+    k = Kit()
+    _tuft(k, random.Random(71), 9, 0.8, 1.4, 0.3, ['pine_l', 'pine_l', 'pine'])
+    return k
+
+
+def grass_tuft_dark():
+    k = Kit()
+    _tuft(k, random.Random(73), 8, 0.7, 1.2, 0.28, ['pine', 'pine', 'pine_d'])
+    return k
+
+
+def wildflowers():
+    k = Kit()
+    rng = random.Random(79)
+    _tuft(k, rng, 5, 0.4, 0.75, 0.3, ['pine_l', 'pine'])
+    for i in range(3):                                                              # tallo + flor
+        a = 2 * math.pi * i / 3 + rng.uniform(-0.4, 0.4)
+        d = rng.uniform(0.15, 0.4)
+        x, y = math.cos(a) * d, math.sin(a) * d
+        h = rng.uniform(0.6, 0.95)
+        k.cyl((x, y, 0), 0.04, h, 'pine', segs=3)
+        k.gem((x, y, h + 0.05), 0.24, 0.1, rng.choice(['sack', 'gold_d']), segs=5)          # pétalos
+        k.gem((x, y, h + 0.09), 0.08, 0.14, 'wood_m', segs=4)                         # centro
+    return k
+
+
 CAMP = [("Env_Fountain", fountain), ("Env_LampPost", lamp_post), ("Env_Bench", bench),
-        ("Env_FlowerBed", flower_bed), ("Env_RailCurve", rail_curve)]
+        ("Env_FlowerBed", flower_bed), ("Env_RailCurve", rail_curve),
+        ("Env_GrassTuft", grass_tuft), ("Env_GrassTuftDark", grass_tuft_dark), ("Env_Wildflowers", wildflowers)]
+# Para construir solo algunas: ONLY_CAMPAMENTO = {"Env_GrassTuft", ...} antes de correr.
+ONLY = globals().get("ONLY_CAMPAMENTO")
 
 
 def build():
@@ -120,6 +162,8 @@ def build():
     col = bpy.data.collections["Entorno"]
     out, x = {}, 0.0
     for name, fn in CAMP:
+        if ONLY and name not in ONLY:
+            continue
         me = fn().finish(name)
         me.materials.clear()
         me.materials.append(mat)
@@ -131,7 +175,7 @@ def build():
         lo = [min(c[i] for c in co) for i in range(3)]
         hi = [max(c[i] for c in co) for i in range(3)]
         x += -lo[0]
-        ob.location = (x, 90, 0)
+        ob.location = (x, 98 if ONLY else 90, 0)
         ob.rotation_euler = (0, 0, 0)
         ob.scale = (1, 1, 1)
         x += hi[0] + 3.0
