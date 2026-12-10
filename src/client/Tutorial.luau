@@ -1,0 +1,270 @@
+--!strict
+-- Mini tutorial (ver "Diseño técnico - Mini tutorial"): línea con flechas hacia el objetivo, flecha que rebota
+-- encima, manita sobre el bloque más cercano, botón Teletransportar que pulsa y un aviso corto arriba.
+-- El paso lo decide shared/Tutorial con los atributos del jugador; no se guarda nada.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Tutorial = require(Shared.Tutorial)
+local UiStyle = require(Shared.UiStyle)
+
+local player = Players.LocalPlayer
+local GOLD = Color3.fromRGB(255, 205, 80)
+local REACH = 30 -- radio para buscar el bloque de la manita (al llegar al pozo el más cercano está a ~18)
+
+local TEXT: { [string]: string } = {
+	Mine = "Entra a la mina",
+	Dig = "Toca los bloques para minar",
+	Return = "¡Mochila llena! Vuelve al Spawn",
+	Sell = "Vende tus minerales",
+	Upgrade = "Compra tu primera mejora",
+	Prestige = "¡Ya puedes hacer prestigio!",
+}
+local TAG: { [string]: string } = {
+	Mine = "MineEntrance",
+	Sell = "SellPoint",
+	Upgrade = "UpgradeStand",
+	Prestige = "PrestigeAltar",
+}
+
+local TutorialView = {}
+
+local function icon(name: string): string
+	local id = (UiStyle.Icons :: any)[name]
+	return if typeof(id) == "string" then id else ""
+end
+
+local function readInfo(): Tutorial.Info?
+	local money = player:GetAttribute("Money")
+	if typeof(money) ~= "number" then
+		return nil -- todavía no cargó la partida
+	end
+	local prestiges = player:GetAttribute("Prestiges")
+	local unlocked = player:GetAttribute("UnlockedPit")
+	local veteran = (typeof(prestiges) == "number" and prestiges > 0) or (typeof(unlocked) == "number" and unlocked > 1)
+	for stat in Config.Upgrades do
+		local level = player:GetAttribute("Level_" .. stat)
+		if typeof(level) == "number" and level > 0 then
+			veteran = true
+		end
+	end
+	local used = player:GetAttribute("BackpackUsed")
+	local capacity = player:GetAttribute("BackpackCapacity")
+	return {
+		inPit = player:GetAttribute("InPit") == true,
+		used = if typeof(used) == "number" then used else 0,
+		capacity = if typeof(capacity) == "number" then capacity else math.huge,
+		money = money,
+		veteran = veteran,
+		prestiges = if typeof(prestiges) == "number" then prestiges else 0,
+		canPrestige = player:GetAttribute("CanPrestige") == true,
+	}
+end
+
+local function target(step: string): BasePart?
+	local tag = TAG[step]
+	if not tag then
+		return nil
+	end
+	for _, inst in CollectionService:GetTagged(tag) do
+		if inst:IsA("BasePart") and inst:IsDescendantOf(workspace) then
+			return inst
+		end
+	end
+	return nil
+end
+
+local function nearestBlock(root: BasePart): BasePart?
+	local best, bestDist = nil, math.huge
+	for _, part in workspace:GetPartBoundsInRadius(root.Position, REACH) do
+		if part:GetAttribute("Ore") ~= nil then
+			local d = (part.Position - root.Position).Magnitude
+			if d < bestDist then
+				best, bestDist = part, d
+			end
+		end
+	end
+	return best
+end
+
+function TutorialView.start()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Tutorial"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	local banner = Instance.new("TextLabel")
+	banner.Name = "Aviso"
+	banner.BackgroundColor3 = Color3.fromRGB(30, 22, 40)
+	banner.BackgroundTransparency = 0.3
+	banner.ZIndex = 2 -- encima de la flecha cuando coinciden
+	banner.AnchorPoint = Vector2.new(0.5, 0)
+	banner.Position = UDim2.fromScale(0.5, 0.2)
+	banner.Size = UDim2.fromScale(0.32, 0.065)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = banner
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.1, 0), UDim.new(0.1, 0)
+	pad.Parent = banner
+	banner.TextScaled = true
+	banner.TextColor3 = GOLD
+	banner.Visible = false
+	UiStyle.outline(banner, 3)
+	banner.Parent = gui
+
+	-- Flecha que rebota encima del objetivo y manita sobre el bloque más cercano. Son elementos de pantalla
+	-- que siguen su punto en el mundo con la cámara (un BillboardGui no aparecía en las pruebas).
+	local arrow = Instance.new("TextLabel")
+	arrow.Name = "FlechaTutorial"
+	arrow.BackgroundTransparency = 1
+	arrow.AnchorPoint = Vector2.new(0.5, 1)
+	arrow.Size = UDim2.fromOffset(60, 60)
+	arrow.Text = "▼"
+	arrow.TextScaled = true
+	arrow.TextColor3 = GOLD
+	arrow.Visible = false
+	UiStyle.outline(arrow, 3)
+	arrow.Parent = gui
+
+	local hand = Instance.new("ImageLabel")
+	hand.Name = "ManoTutorial"
+	hand.BackgroundTransparency = 1
+	hand.AnchorPoint = Vector2.new(0.5, 1)
+	hand.Size = UDim2.fromOffset(64, 64)
+	hand.Image = icon("TutorialHand")
+	hand.Visible = false
+	hand.Parent = gui
+	if hand.Image == "" then -- provisional hasta tener la mano de Figma
+		local glyph = Instance.new("TextLabel")
+		glyph.BackgroundTransparency = 1
+		glyph.Size = UDim2.fromScale(1, 1)
+		glyph.Text = "👇"
+		glyph.TextScaled = true
+		glyph.Parent = hand
+	end
+	local handBlock: BasePart? = nil
+
+	-- Pone un elemento de pantalla sobre un punto del mundo; lo oculta si queda detrás de la cámara.
+	local function pin(element: GuiObject, world: Vector3)
+		local camera = workspace.CurrentCamera
+		local point, onScreen = camera:WorldToViewportPoint(world)
+		element.Visible = onScreen and point.Z > 0
+		local inset = gui.AbsolutePosition
+		element.Position = UDim2.fromOffset(point.X - inset.X, point.Y - inset.Y)
+	end
+
+	-- Línea del personaje al objetivo.
+	local beam = Instance.new("Beam")
+	beam.Name = "LineaTutorial"
+	beam.Enabled = false
+	beam.FaceCamera = true
+	beam.Width0, beam.Width1 = 1, 1
+	beam.LightEmission = 1
+	beam.Color = ColorSequence.new(GOLD)
+	local chevron = icon("TutorialChevron")
+	if chevron ~= "" then
+		beam.Texture = chevron
+		beam.TextureMode = Enum.TextureMode.Static
+		beam.TextureLength = 2.5
+		beam.TextureSpeed = 1.5
+		beam.Transparency = NumberSequence.new(0.1)
+	else
+		beam.Transparency = NumberSequence.new(0.15)
+	end
+	beam.Parent = workspace.Terrain
+	local a0 = Instance.new("Attachment")
+	a0.Name = "TutorialDesde"
+	a0.Parent = workspace.Terrain
+	local a1 = Instance.new("Attachment")
+	a1.Name = "TutorialHasta"
+	a1.Parent = workspace.Terrain
+	beam.Attachment0, beam.Attachment1 = a0, a1
+
+	local current: string? = nil
+	local goal: BasePart? = nil
+	local pulseButton: GuiObject? = nil
+	local pulseScale: UIScale? = nil
+
+	local function clear()
+		banner.Visible = false
+		arrow.Visible = false
+		hand.Visible = false
+		handBlock = nil
+		beam.Enabled = false
+		goal = nil
+		if pulseScale then
+			pulseScale:Destroy()
+			pulseScale = nil
+		end
+		pulseButton = nil
+	end
+
+	local function show(step: string?)
+		clear()
+		current = step
+		if not step then
+			return
+		end
+		banner.Text = TEXT[step] or ""
+		banner.Visible = true
+		goal = target(step)
+		if goal then
+			beam.Enabled = true
+		end
+		if step == "Return" then
+			local button = gui.Parent and gui.Parent:FindFirstChild("Teletransportar", true)
+			if button and button:IsA("GuiObject") then
+				pulseButton = button
+				local scale = Instance.new("UIScale")
+				scale.Name = "PulsoTutorial"
+				scale.Parent = button
+				pulseScale = scale
+			end
+		end
+	end
+
+	local lastCheck = 0
+	RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if now - lastCheck > 0.3 then
+			lastCheck = now
+			local info = readInfo()
+			local step = if info then Tutorial.step(info) else nil
+			if step ~= current then
+				show(step)
+			end
+			if current == "Dig" and root and root:IsA("BasePart") then
+				handBlock = nearestBlock(root)
+			end
+		end
+		local p = UiStyle.pulse(now, 1)
+		if goal and goal.Parent then
+			pin(arrow, goal.Position + Vector3.new(0, goal.Size.Y / 2 + 1 + p * 1.2, 0))
+			a1.WorldPosition = goal.Position - Vector3.new(0, goal.Size.Y / 2 - 0.4, 0)
+			if root and root:IsA("BasePart") then
+				-- vive en el terreno (no en el personaje) para no destruirse al reaparecer
+				a0.WorldPosition = root.Position - Vector3.new(0, 2.4, 0)
+			end
+		end
+		local block = handBlock
+		if block and block.Parent then
+			pin(hand, block.Position + Vector3.new(0, block.Size.Y / 2 + 0.3 + p * 0.6, 0))
+		else
+			hand.Visible = false
+		end
+		if pulseScale and pulseButton then
+			pulseScale.Scale = 1 + 0.15 * p
+		end
+	end)
+end
+
+return TutorialView
