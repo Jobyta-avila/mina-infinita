@@ -2,7 +2,8 @@
 -- Piezas del stand de skins: accesorios cosméticos (no cambian ninguna estadística).
 -- Los modelos salen de tools/blender-accesorios.py y viven en ReplicatedStorage.Cosmetics como Accessory.
 -- unlock: "Free" (siempre), "Prestige" (con 1 prestigio), "Pit10" (habiendo llegado al Pozo 10) o "Pass" (pase de
--- juego; gamePassId = 0 mientras no exista y su botón dice "Próximamente").
+-- juego; gamePassId = 0 mientras no exista y su botón dice "Próximamente"). `price` es el precio de lista: el botón
+-- muestra el que Roblox le cobra a cada jugador (precios administrados) y usa este solo si Roblox no responde.
 
 export type Slot = "Hat" | "Back" | "Pet"
 export type Unlock = "Free" | "Prestige" | "Pit10" | "Pass"
@@ -19,7 +20,7 @@ local CosmeticConfig = {}
 
 CosmeticConfig.items = {
 	{ id = "Acc_Hat_ClassicMiner", name = "Casco clásico de minero", slot = "Hat", unlock = "Free", gamePassId = 0 },
-	{ id = "Acc_Hat_Explorer", name = "Sombrero de excavador", slot = "Hat", unlock = "Pass", price = 49, gamePassId = 2117232323 },
+	{ id = "Acc_Hat_Explorer", name = "Sombrero de excavador", slot = "Hat", unlock = "Pass", price = 99, gamePassId = 2117232323 },
 	{ id = "Acc_Hat_CrystalCrown", name = "Corona de cristal", slot = "Hat", unlock = "Pit10", gamePassId = 0 },
 	{ id = "Acc_Backpack_Explorer", name = "Mochila de explorador", slot = "Back", unlock = "Prestige", gamePassId = 0 },
 	{ id = "Acc_Backpack_CrystalBasket", name = "Canasta de cristales", slot = "Back", unlock = "Pass", price = 99, gamePassId = 2118354329 },

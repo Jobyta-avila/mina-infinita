@@ -55,4 +55,13 @@ function Cosmetics.lockText(id: string): string?
 	return nil
 end
 
+-- Texto del botón de un pase. `live` es el precio que Roblox le cobra a este jugador (con precios administrados
+-- cambia según la región); si no llegó o es raro, se muestra el de la config.
+function Cosmetics.priceText(item: CosmeticConfig.Item, live: number?): string
+	local price = if typeof(live) == "number" and live == live and live >= 0 and live < math.huge
+		then math.floor(live)
+		else item.price or 0
+	return string.format("R$ %d", price)
+end
+
 return Cosmetics

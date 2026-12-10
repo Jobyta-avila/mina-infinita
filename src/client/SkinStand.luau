@@ -79,6 +79,9 @@ local function previewModel(id: string): Model?
 	return model
 end
 
+-- Precio que Roblox le cobra a este jugador por cada pase (con precios administrados cambia según la región).
+local livePrices: { [string]: number } = {}
+
 local SkinStand = {}
 
 function SkinStand.start()
@@ -266,7 +269,7 @@ function SkinStand.start()
 				UiStyle.setText(row.button, "Equipar")
 				UiStyle.setKind(row.button, "Primary")
 			elseif item.unlock == "Pass" and item.gamePassId > 0 then
-				UiStyle.setText(row.button, string.format("R$ %d", item.price or 0))
+				UiStyle.setText(row.button, Cosmetics.priceText(item, livePrices[item.id]))
 				UiStyle.setKind(row.button, "Primary")
 			elseif item.unlock == "Pass" then
 				UiStyle.setText(row.button, "Próximamente")
@@ -304,6 +307,36 @@ function SkinStand.start()
 			showTab("Hat")
 			refresh()
 			gui.Enabled = true
+		end
+	end)
+
+	-- Pide a Roblox el precio de cada pase para este jugador. Si falla, el botón muestra el de la config y se vuelve
+	-- a intentar la próxima vez que se abre el stand.
+	local loadingPrices = false
+	local function loadPrices()
+		if loadingPrices then
+			return
+		end
+		loadingPrices = true
+		for _, item in CosmeticConfig.items do
+			if item.unlock == "Pass" and item.gamePassId > 0 and livePrices[item.id] == nil then
+				local ok, info = pcall(function()
+					return MarketplaceService:GetProductInfo(item.gamePassId, Enum.InfoType.GamePass)
+				end)
+				if ok and typeof(info) == "table" and typeof(info.PriceInRobux) == "number" then
+					livePrices[item.id] = info.PriceInRobux
+				end
+			end
+		end
+		loadingPrices = false
+		if gui.Enabled then
+			refresh()
+		end
+	end
+	task.spawn(loadPrices)
+	ProximityPromptService.PromptTriggered:Connect(function(prompt)
+		if prompt.Parent and CollectionService:HasTag(prompt.Parent, STAND_TAG) then
+			task.spawn(loadPrices)
 		end
 	end)
 

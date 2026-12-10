@@ -63,4 +63,11 @@ return {
 		end
 		t.eq(CosmeticConfig.byId.Acc_Backpack_CosmicCore.price, 199)
 	end,
+	["el precio del botón es el que cobra Roblox, o el de la config si no respondió"] = function(t)
+		local item = CosmeticConfig.byId.Pet_IceFox
+		t.eq(Cosmetics.priceText(item, 162), "R$ 162")
+		t.eq(Cosmetics.priceText(item, nil), "R$ 249")
+		t.eq(Cosmetics.priceText(item, -5), "R$ 249", "un precio raro no se muestra")
+		t.eq(Cosmetics.priceText(item, 0 / 0), "R$ 249")
+	end,
 }
