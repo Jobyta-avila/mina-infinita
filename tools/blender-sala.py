@@ -63,13 +63,19 @@ def pillar(part):
         box(m, (0, -0.15, z), (2.0, 1.45, 0.3), bevel=0.04)       # zunchos de metal
         for x in (-0.85, 0.85):
             box(m, (x, -0.88, z), (0.16, 0.06, 0.16), bevel=0)      # remaches
-    # grieta luminosa en zigzag al frente
-    pts = [(0.15, 2.2), (-0.25, 3.4), (0.2, 4.6), (-0.1, 6.6), (0.3, 7.8), (-0.2, 9.0), (0.1, 11.4), (-0.25, 12.6)]
-    for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
-        mid = ((x0 + x1) / 2, -0.77, (z0 + z1) / 2)
-        length = math.hypot(x1 - x0, z1 - z0)
-        ang = math.atan2(x1 - x0, z1 - z0)
-        box(g, mid, (0.12, 0.05, length), bevel=0, rot=(0, ang, 0))
+    # canal luminoso: en cada tramo del fuste, dos segmentos rectos de neón entre dos rieles de metal
+    # (el frente del fuste está en y = -0.75; rieles hasta -0.84, neón en -0.80: queda hundido entre ellos)
+    for z0, z1 in ((1.2, 5.6), (5.6, 10.2), (10.2, 14.4)):
+        a, b = z0 + 0.45, z1 - 0.45
+        box(m, (-0.17, -0.79, (a + b) / 2), (0.08, 0.1, b - a), bevel=0.01)
+        box(m, (0.17, -0.79, (a + b) / 2), (0.08, 0.1, b - a), bevel=0.01)
+        box(m, (0, -0.77, (a + b) / 2), (0.42, 0.04, b - a), bevel=0)      # fondo oscuro del canal
+        mid = (a + b) / 2
+        for c0, c1 in ((a + 0.15, mid - 0.15), (mid + 0.15, b - 0.15)):
+            box(g, (0, -0.80, (c0 + c1) / 2), (0.16, 0.03, c1 - c0), bevel=0)
+    # rombos de neón sobre los zunchos del medio (el frente del zuncho está en y = -0.875)
+    for z in (5.6, 10.2):
+        box(g, (0, -0.9, z), (0.26, 0.05, 0.26), bevel=0, rot=(0, math.radians(45), 0))
 
 
 def beam(part):
@@ -225,6 +231,19 @@ def run():
                              axis_forward='Z', axis_up='Y', mesh_smooth_type='FACE', add_leaf_bones=False)
     if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1:
         render(everything, sys.argv[sys.argv.index("--") + 1])
+    # el pilar también solo, para reimportarlo sin el resto
+    bpy.ops.object.select_all(action='DESELECT')
+    for ob in everything:
+        if ob.name.startswith('Sala_Pillar'):
+            ob.select_set(True)
+    pillar = bpy.data.objects['Sala_Pillar']
+    saved = pillar.location.copy()
+    pillar.location = (0, 0, 0)
+    bpy.context.view_layer.update()
+    bpy.ops.export_scene.fbx(filepath=os.path.join(os.path.dirname(path), 'Sala_Pillar.fbx'), use_selection=True, object_types={'MESH'},
+                             apply_scale_options='FBX_SCALE_ALL', bake_space_transform=True,
+                             axis_forward='Z', axis_up='Y', mesh_smooth_type='FACE', add_leaf_bones=False)
+    pillar.location = saved
     print("KIT", report, "total", sum(r[1] for r in report), path)
 
 
