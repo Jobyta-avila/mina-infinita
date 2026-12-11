@@ -61,10 +61,12 @@ function PitLayout.portalSpot(slot: number): Vector3
 end
 
 -- Centro de la base del cofre en el suelo, contra la pared sur (el cofre mide 2.4 de fondo).
-function PitLayout.chestSpot(slot: number): Vector3
+-- Con `raised` (salas con decoración) queda arriba del pedestal.
+function PitLayout.chestSpot(slot: number, raised: boolean?): Vector3
 	local origin = PitLayout.slotOrigin(slot)
 	local inner = Pit.Width * Pit.BlockSize
-	return Vector3.new(origin.X, PitLayout.roomFloorY(slot), origin.Z + inner / 2 - Config.Room.ChestWallGap - 1.2)
+	local y = PitLayout.roomFloorY(slot) + (if raised then Config.Room.ChestPedestalHeight else 0)
+	return Vector3.new(origin.X, y, origin.Z + inner / 2 - Config.Room.ChestWallGap - 1.2)
 end
 
 -- Capa que contiene esa altura. Por encima del pozo devuelve 0 o menos.

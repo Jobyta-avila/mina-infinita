@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
 local PitMemory = require(script.Parent.PitMemory)
+local RoomDecor = require(Shared.RoomDecor)
 
 local Pit = Config.Pit
 
@@ -368,8 +369,98 @@ end
 
 -- Cofre de la sala: Model "Cofre" con Base y Tapa, apoyado en el suelo, centrado en chestSpot, de frente al norte (-Z).
 -- Copia de Prop_Chest (ServerStorage.Modelos) si existe; si no, piezas simples.
-local function buildChest(slot: number, ownerUserId: number, pit: number, tier: number)
-	local spot = PitLayout.chestSpot(slot)
+local CHEST_GOLD = Color3.fromRGB(255, 205, 110)
+local CHEST_LIGHT_ON = 1.2
+local CHEST_LIGHT_OFF = 0.4
+
+-- Luz dorada y destellos sobre el cofre (solo en salas con decoración).
+local function chestGlow(base: BasePart)
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "BrilloCofre"
+	attachment.Position = Vector3.new(0, base.Size.Y / 2 + 2.5, 0)
+	local light = Instance.new("PointLight")
+	light.Name = "LuzCofre"
+	light.Color = CHEST_GOLD
+	light.Range = 12
+	light.Brightness = CHEST_LIGHT_ON
+	light.Parent = attachment
+	local fx = Instance.new("ParticleEmitter")
+	fx.Name = "Destellos"
+	fx.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	fx.Color = ColorSequence.new(CHEST_GOLD, Color3.fromRGB(255, 245, 200))
+	fx.LightEmission = 0.8
+	fx.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+	fx.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	fx.Lifetime = NumberRange.new(1, 1.6)
+	fx.Rate = 6
+	fx.Speed = NumberRange.new(0.5, 1.5)
+	fx.SpreadAngle = Vector2.new(180, 180)
+	fx.Acceleration = Vector3.new(0, 0.8, 0)
+	fx.Parent = attachment
+	attachment.Parent = base
+end
+
+-- Motas que flotan despacio por toda la sala.
+local function motes(slot: number, parent: Instance)
+	local origin = PitLayout.slotOrigin(slot)
+	local inner = Pit.Width * Pit.BlockSize
+	local height = Pit.RoomLayers * Pit.BlockSize
+	local box = Instance.new("Part")
+	box.Name = "Motas"
+	box.Anchored = true
+	box.CanCollide = false
+	box.CanQuery = false
+	box.CanTouch = false
+	box.Transparency = 1
+	box.Size = Vector3.new(inner - 2, height - 4, inner - 2)
+	box.Position = Vector3.new(origin.X, PitLayout.roomFloorY(slot) + height / 2, origin.Z)
+	local fx = Instance.new("ParticleEmitter")
+	fx.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	fx.Color = ColorSequence.new(Color3.fromRGB(220, 200, 255))
+	fx.LightEmission = 0.5
+	fx.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.18), NumberSequenceKeypoint.new(1, 0) })
+	fx.Transparency = NumberSequence.new(0.3)
+	fx.Lifetime = NumberRange.new(5, 8)
+	fx.Rate = 3
+	fx.Speed = NumberRange.new(0.2, 0.6)
+	fx.SpreadAngle = Vector2.new(180, 180)
+	fx.Shape = Enum.ParticleEmitterShape.Box
+	fx.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
+	fx.Parent = box
+	box.Parent = parent
+end
+
+-- Copia ServerStorage.Modelos.SalaDecor (Model con PrimaryPart en el centro del suelo de la sala) como carpeta Decor.
+local function buildDecor(slot: number, pitDef: Config.PitDef)
+	local decor = Instance.new("Folder")
+	decor.Name = "Decor"
+	local models = ServerStorage:FindFirstChild("Modelos")
+	local template = models and models:FindFirstChild("SalaDecor")
+	if template and template:IsA("Model") and template.PrimaryPart then
+		local copy = template:Clone()
+		local origin = PitLayout.slotOrigin(slot)
+		copy:PivotTo(CFrame.new(origin.X, PitLayout.roomFloorY(slot), origin.Z))
+		local anchor = copy.PrimaryPart
+		for _, item in copy:GetChildren() do
+			if item ~= anchor then
+				item.Parent = decor
+			end
+		end
+		copy:Destroy()
+		for _, d in decor:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d:SetAttribute("Unbreakable", true)
+			end
+		end
+		RoomDecor.paint(decor, pitDef)
+	end
+	motes(slot, decor)
+	decor.Parent = slotFolder(slot)
+end
+
+local function buildChest(slot: number, ownerUserId: number, pit: number, tier: number, decorated: boolean)
+	local spot = PitLayout.chestSpot(slot, decorated)
 	local models = ServerStorage:FindFirstChild("Modelos")
 	local template = models and models:FindFirstChild("Prop_Chest")
 	local chest: Model
@@ -409,6 +500,9 @@ local function buildChest(slot: number, ownerUserId: number, pit: number, tier: 
 	base:SetAttribute("Pit", pit)
 	base:SetAttribute("ActionText", "Abrir cofre")
 	CollectionService:AddTag(base, "TreasureChest")
+	if decorated then
+		chestGlow(base)
+	end
 	chest.Parent = slotFolder(slot)
 end
 
@@ -429,6 +523,14 @@ function PitService.markChestOpen(slot: number)
 		return
 	end
 	base:SetAttribute("ActionText", "Cofre ya reclamado")
+	local fx = base:FindFirstChild("Destellos", true)
+	if fx and fx:IsA("ParticleEmitter") then
+		fx.Enabled = false
+	end
+	local light = base:FindFirstChild("LuzCofre", true)
+	if light and light:IsA("PointLight") then
+		light.Brightness = CHEST_LIGHT_OFF
+	end
 	local prompt = base:FindFirstChild("Prompt")
 	if prompt and prompt:IsA("ProximityPrompt") then
 		prompt.ActionText = "Cofre ya reclamado"
@@ -469,8 +571,11 @@ function PitService.build(slot: number, ownerUserId: number, pit: number, fromLa
 	generated[slot] = { lo = from, hi = to }
 	current[slot] = pit
 	memories[slot] = mem
+	if pitDef.roomDecor then
+		buildDecor(slot, pitDef)
+	end
 	if pitDef.chestTier then
-		buildChest(slot, ownerUserId, pit, pitDef.chestTier)
+		buildChest(slot, ownerUserId, pit, pitDef.chestTier, pitDef.roomDecor == true)
 		if chestClaimed then
 			PitService.markChestOpen(slot)
 		end
@@ -526,6 +631,10 @@ function PitService.clear(slot: number)
 	local chest = folder and folder:FindFirstChild("Cofre")
 	if chest then
 		chest:Destroy()
+	end
+	local decor = folder and folder:FindFirstChild("Decor")
+	if decor then
+		decor:Destroy()
 	end
 	generated[slot] = nil
 	current[slot] = nil

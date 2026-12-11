@@ -1,0 +1,82 @@
+-- Decoración de la sala del fondo (ver "Diseño técnico - Decoración sala del fondo").
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Server = game:GetService("ServerScriptService").Server
+local PitService = require(Server.PitService)
+local Config = require(ReplicatedStorage.Shared.Config)
+local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
+local RoomDecor = require(ReplicatedStorage.Shared.RoomDecor)
+
+local SLOT = 14
+local OWNER = 998
+
+local function slotFolder(): Instance
+	return workspace.Pits["Slot_" .. SLOT]
+end
+
+local function chestFx(): (ParticleEmitter?, PointLight?)
+	local base = PitService.chest(SLOT)
+	local fx = base and base:FindFirstChild("Destellos", true)
+	local light = base and base:FindFirstChild("LuzCofre", true)
+	return fx :: ParticleEmitter?, light :: PointLight?
+end
+
+return {
+	["el Pozo 2 lleva decoración con dos colores"] = function(t)
+		t.eq(Config.Pits[2].roomDecor, true)
+		t.eq(#(Config.Pits[2].decorColors or {}), 2)
+		t.eq(Config.Pits[1].roomDecor, nil)
+	end,
+	["el cofre elevado queda a la altura del pedestal"] = function(t)
+		local floor = PitLayout.roomFloorY(1)
+		t.near(PitLayout.chestSpot(1, true).Y, floor + Config.Room.ChestPedestalHeight, 0.001)
+		t.near(PitLayout.chestSpot(1).Y, floor, 0.001)
+		t.near(PitLayout.chestSpot(1, true).Z, PitLayout.chestSpot(1).Z, 0.001)
+	end,
+	["los cristales alternan los dos colores del pozo"] = function(t)
+		local def = Config.Pits[2]
+		local colors = def.decorColors :: { Color3 }
+		t.eq(RoomDecor.crystalColor(def, 1), colors[1])
+		t.eq(RoomDecor.crystalColor(def, 2), colors[2])
+		t.eq(RoomDecor.crystalColor(def, 3), colors[1])
+		t.eq(RoomDecor.crystalColor(Config.Pits[1], 1), RoomDecor.DEFAULT_CRYSTAL)
+	end,
+	["el Pozo 2 se arma con Decor, cofre en el pedestal y destellos"] = function(t)
+		PitService.build(SLOT, OWNER, 2, 1, 1)
+		local decor = slotFolder():FindFirstChild("Decor")
+		local base = PitService.chest(SLOT) :: BasePart
+		local bottom = base.Position.Y - base.Size.Y / 2
+		local fx, light = chestFx()
+		local fxOn = fx and fx.Enabled
+		local bright = light and light.Brightness
+		PitService.markChestOpen(SLOT)
+		local fxAfter = fx and fx.Enabled
+		local brightAfter = light and light.Brightness
+		PitService.clear(SLOT)
+		local decorAfterClear = slotFolder():FindFirstChild("Decor")
+		t.truthy(decor, "no hay Decor")
+		t.near(bottom, PitLayout.roomFloorY(SLOT) + Config.Room.ChestPedestalHeight, 0.01, "cofre sobre el pedestal")
+		t.eq(fxOn, true)
+		t.eq(fxAfter, false)
+		t.near(bright or 0, 1.2, 0.001)
+		t.near(brightAfter or 0, 0.4, 0.001)
+		t.eq(decorAfterClear, nil)
+	end,
+	["el cofre ya reclamado se arma sin destellos"] = function(t)
+		PitService.build(SLOT, OWNER, 2, 1, 1, nil, true)
+		local fx = chestFx()
+		local on = fx and fx.Enabled
+		PitService.clear(SLOT)
+		t.eq(on, false)
+	end,
+	["el Pozo 1 no lleva decoración y el cofre queda en el suelo"] = function(t)
+		PitService.build(SLOT, OWNER, 1, 1, 1)
+		local decor = slotFolder():FindFirstChild("Decor")
+		local base = PitService.chest(SLOT) :: BasePart
+		local bottom = base.Position.Y - base.Size.Y / 2
+		local fx = chestFx()
+		PitService.clear(SLOT)
+		t.eq(decor, nil)
+		t.near(bottom, PitLayout.roomFloorY(SLOT), 0.01)
+		t.eq(fx, nil)
+	end,
+}

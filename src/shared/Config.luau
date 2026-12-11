@@ -29,6 +29,8 @@ export type PitDef = {
 	article: string?, -- "el", "las"…; nil = "la" (Formulas.toPit junta "a" + "el" en "al")
 	wallColor: Color3,
 	wallMaterial: Enum.Material,
+	roomDecor: boolean?, -- copia ServerStorage.Modelos.SalaDecor en la sala del fondo; nil = sala lisa
+	decorColors: { Color3 }?, -- dos colores para cristales y grietas de la decoración
 }
 
 export type UpgradeDef = {
@@ -76,6 +78,8 @@ Config.Pits = {
 		chestTier = 3,
 		wallColor = Color3.fromRGB(70, 60, 105),
 		wallMaterial = Enum.Material.Slate,
+		roomDecor = true,
+		decorColors = { Color3.fromRGB(30, 190, 95), Color3.fromRGB(168, 85, 247) }, -- esmeralda y amatista
 	},
 	{
 		id = 3,
@@ -297,6 +301,7 @@ Config.Room = {
 	LanternBrightness = 0.6, -- tenue: con 1.5 y luz naranja los 4 faroles teñían de amarillo la sala
 	LanternColor = Color3.fromRGB(255, 225, 185), -- blanco cálido: deja ver el color de las paredes de cada pozo
 	LidOpenDegrees = 95, -- giro de la tapa abierta
+	ChestPedestalHeight = 0.8, -- alto del pedestal del cofre en las salas con decoración
 }
 
 -- Lámpara de minero: compra única por ronda en el stand de mejoras; va soldada a la mano izquierda.
