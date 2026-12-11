@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
 local PitMemory = require(script.Parent.PitMemory)
+local VeinService = require(script.Parent.VeinService)
 local RoomDecor = require(Shared.RoomDecor)
 
 local Pit = Config.Pit
@@ -618,6 +619,7 @@ function PitService.ensureLayers(slot: number, ownerUserId: number, uptoLayer: n
 end
 
 function PitService.clear(slot: number)
+	VeinService.clear(slot) -- apaga la veta y cancela su hilo
 	local root = workspace:FindFirstChild("Pits")
 	local folder = root and root:FindFirstChild("Slot_" .. slot)
 	local blocks = folder and folder:FindFirstChild("Blocks")

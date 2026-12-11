@@ -162,12 +162,14 @@ end
 
 function MiningController.start()
 	-- El servidor avisa solo cuando el mineral entró en la mochila.
-	Remotes.get("OreMined").OnClientEvent:Connect(function(oreId: any, position: any)
+	Remotes.get("OreMined").OnClientEvent:Connect(function(oreId: any, position: any, count: any)
 		local ore = if typeof(oreId) == "string" then Formulas.oreById(oreId) else nil
 		if not ore or typeof(position) ~= "Vector3" then
 			return
 		end
-		FloatingText.world(position, "+1 " .. ore.name, ore.color, Formulas.oreRank(ore.id) == 3)
+		local n = if typeof(count) == "number" and count > 1 then math.floor(count) else 1
+		-- Una veta rota a tiempo da más de una unidad y se resalta igual que los minerales raros.
+		FloatingText.world(position, "+" .. n .. " " .. ore.name, ore.color, n > 1 or Formulas.oreRank(ore.id) == 3)
 		table.clear(refused)
 	end)
 	Remotes.get("Notify").OnClientEvent:Connect(function(code: any)

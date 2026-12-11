@@ -26,6 +26,8 @@ local player = Players.LocalPlayer
 
 local NOTICES: { [string]: string } = {
 	BackpackFull = "Mochila llena",
+	VeinClaimed = "¡Veta sobrecargada! +%d",
+	VeinExpired = "La veta se apagó",
 	FinishUpper = "Termina las capas de arriba primero",
 	BottomReached = "Fondo alcanzado",
 	Cooldown = "Espera unos segundos para teletransportarte",

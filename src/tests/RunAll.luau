@@ -2,11 +2,17 @@
 -- Ejecuta todos los módulos *.spec de ServerStorage.Tests e imprime el resultado.
 
 local TestKit = require(script.Parent.TestKit)
+local VeinService = require(game:GetService("ServerScriptService").Server.VeinService)
 
 local RunAll = {}
 
 function RunAll.run(): (number, number)
 	local passed, total = 0, 0
+	-- Durante las pruebas no salen vetas al azar: las que las necesitan las fuerzan.
+	local savedRoll = VeinService.roll
+	VeinService.roll = function()
+		return 1
+	end
 	local specs = {}
 	for _, child in script.Parent:GetChildren() do
 		if child:IsA("ModuleScript") and string.sub(child.Name, -5) == ".spec" then
@@ -45,6 +51,7 @@ function RunAll.run(): (number, number)
 	else
 		print("TESTS FAILED " .. (total - passed) .. "/" .. total)
 	end
+	VeinService.roll = savedRoll
 	return passed, total
 end
 

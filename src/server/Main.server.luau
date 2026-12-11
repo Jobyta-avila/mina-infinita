@@ -33,6 +33,7 @@ local SaveService = require(script.Parent.SaveService)
 local AdminService = require(script.Parent.AdminService)
 local RelicService = require(script.Parent.RelicService)
 local TitleService = require(script.Parent.TitleService)
+local VeinService = require(script.Parent.VeinService)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local RelicConfig = require(ReplicatedStorage.Shared.RelicConfig)
@@ -54,6 +55,14 @@ local MythicAnnounce = Remotes.get("MythicAnnounce")
 local OreMined = Remotes.get("OreMined")
 local relicRng = Random.new()
 
+-- Una Veta Sobrecargada se agotó sin romperse: aviso solo a su dueño.
+VeinService.onExpired = function(userId: number)
+	local owner = Players:GetPlayerByUserId(userId)
+	if owner then
+		Notify:FireClient(owner, "VeinExpired")
+	end
+end
+
 -- Golpe pedido por el cliente: el servidor valida distancia, dueño y ritmo.
 Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: any)
 	local state = PlayerState.get(player)
@@ -71,7 +80,7 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	local layer = block:GetAttribute("Layer")
 	-- Se leen antes: applyHit destruye el bloque al romperlo.
 	local oreId, position = block:GetAttribute("Ore"), block.Position
-	local result, portalOpened = MiningService.applyHit(state, block, os.clock())
+	local result, portalOpened, veinUnits = MiningService.applyHit(state, block, os.clock())
 	if result == "Rejected" then
 		return
 	elseif result == "TooDeep" then
@@ -81,7 +90,11 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	PlayerState.publish(player, state)
 	-- Solo si el mineral entró en la mochila: el cliente muestra "+1 <mineral>".
 	if result == "Broken" then
-		OreMined:FireClient(player, oreId, position)
+		OreMined:FireClient(player, oreId, position, math.max(veinUnits, 1))
+	end
+	-- Veta Sobrecargada rota a tiempo: aviso con las unidades que entraron.
+	if veinUnits > 0 then
+		Notify:FireClient(player, "VeinClaimed", veinUnits)
 	end
 	-- Cualquier bloque roto tira reliquia en el pozo donde está el jugador (el azar es del servidor).
 	if (result == "Broken" or result == "BrokenNoOre") and state.pit then

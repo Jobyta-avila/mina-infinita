@@ -23,6 +23,16 @@ function Backpack.add(bp: Backpack, oreId: string): boolean
 	return true
 end
 
+-- Añade hasta `amount` unidades sin pasar la capacidad. Devuelve cuántas entraron.
+function Backpack.addMany(bp: Backpack, oreId: string, amount: number): number
+	local added = math.clamp(math.floor(amount), 0, math.max(bp.capacity - bp.used, 0))
+	if added > 0 then
+		bp.counts[oreId] = (bp.counts[oreId] or 0) + added
+		bp.used += added
+	end
+	return added
+end
+
 function Backpack.clear(bp: Backpack)
 	table.clear(bp.counts)
 	bp.used = 0

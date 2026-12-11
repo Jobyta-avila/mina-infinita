@@ -11,6 +11,7 @@ local PitMemory = require(script.Parent.PitMemory)
 local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
 local PortalService = require(script.Parent.PortalService)
+local VeinService = require(script.Parent.VeinService)
 
 -- "Ok": viajó. "Busy": ya había un viaje en curso. "NoSlot": todos los pozos están ocupados.
 export type TravelResult = "Ok" | "Busy" | "NoSlot"
@@ -207,8 +208,12 @@ function TravelService.toDeepest(player: Player, state: PlayerState.State, pit: 
 end
 
 -- Sale del pozo sin mover al jugador (por ejemplo, al morir): el pozo queda como estaba.
+-- Solo se apaga la Veta Sobrecargada: no se cobra fuera del pozo.
 function TravelService.leavePit(player: Player, state: PlayerState.State)
 	state.pit = nil
+	if state.slot then
+		VeinService.clear(state.slot)
+	end
 	PlayerState.publish(player, state)
 end
 

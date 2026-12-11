@@ -283,6 +283,14 @@ Config.Tiers = {
 } ::{ { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
 
+-- Vetas Sobrecargadas: al activarse una capa (la primera sin terminar) puede encenderse un bloque.
+Config.Vein = {
+	Chance = 0.15, -- probabilidad por capa activada (0 a 1)
+	Duration = 6.5, -- segundos que dura el aura (entre 5 y 8)
+	Multiplier = 2, -- unidades en total al romperla a tiempo (2 o 3)
+	OutlineColor = Color3.fromRGB(255, 210, 90), -- contorno dorado del aura y de las chispas
+}
+
 Config.Pit = {
 	Layers = 30,
 	RoomLayers = 4, -- alto de la sala del fondo, en bloques (16 studs)
