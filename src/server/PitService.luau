@@ -430,12 +430,12 @@ local function motes(slot: number, parent: Instance)
 	box.Parent = parent
 end
 
--- Copia ServerStorage.Modelos.SalaDecor (Model con PrimaryPart en el centro del suelo de la sala) como carpeta Decor.
+-- Copia la plantilla del pozo (ServerStorage.Modelos.SalaDecor o la de decorTemplate: Model con PrimaryPart en el centro del suelo de la sala) como carpeta Decor.
 local function buildDecor(slot: number, pitDef: Config.PitDef)
 	local decor = Instance.new("Folder")
 	decor.Name = "Decor"
 	local models = ServerStorage:FindFirstChild("Modelos")
-	local template = models and models:FindFirstChild("SalaDecor")
+	local template = models and models:FindFirstChild(RoomDecor.templateName(pitDef))
 	if template and template:IsA("Model") and template.PrimaryPart then
 		local copy = template:Clone()
 		local origin = PitLayout.slotOrigin(slot)

@@ -31,6 +31,7 @@ export type PitDef = {
 	wallMaterial: Enum.Material,
 	roomDecor: boolean?, -- copia ServerStorage.Modelos.SalaDecor en la sala del fondo; nil = sala lisa
 	decorColors: { Color3 }?, -- dos colores para cristales y grietas de la decoración
+	decorTemplate: string?, -- plantilla en ServerStorage.Modelos; nil = "SalaDecor"
 }
 
 export type UpgradeDef = {
@@ -99,6 +100,9 @@ Config.Pits = {
 		portalColor = Color3.fromRGB(255, 190, 60),
 		wallColor = Color3.fromRGB(90, 70, 40),
 		wallMaterial = Enum.Material.Slate,
+		roomDecor = true,
+		decorTemplate = "SalaDecor3", -- con marco del portal y barriles
+		decorColors = { Color3.fromRGB(255, 170, 40), Color3.fromRGB(205, 85, 30) }, -- ámbar y cobre
 	},
 	{
 		id = 4,

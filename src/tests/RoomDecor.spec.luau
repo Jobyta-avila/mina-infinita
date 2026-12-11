@@ -21,6 +21,23 @@ local function chestFx(): (ParticleEmitter?, PointLight?)
 end
 
 return {
+	["el Pozo 3 lleva su propia plantilla con tonos cálidos"] = function(t)
+		local def = Config.Pits[3]
+		t.eq(def.roomDecor, true)
+		t.eq(def.decorTemplate, "SalaDecor3")
+		t.eq(#(def.decorColors or {}), 2)
+		t.eq(RoomDecor.templateName(def), "SalaDecor3")
+		t.eq(RoomDecor.templateName(Config.Pits[2]), "SalaDecor")
+	end,
+	["el Pozo 3 se arma con Decor y el cofre sobre el pedestal"] = function(t)
+		PitService.build(SLOT, OWNER, 3, 1, 1)
+		local decor = slotFolder():FindFirstChild("Decor")
+		local base = PitService.chest(SLOT) :: BasePart
+		local bottom = base.Position.Y - base.Size.Y / 2
+		PitService.clear(SLOT)
+		t.truthy(decor, "no hay Decor")
+		t.near(bottom, PitLayout.roomFloorY(SLOT) + Config.Room.ChestPedestalHeight, 0.01)
+	end,
 	["el Pozo 2 lleva decoración con dos colores"] = function(t)
 		t.eq(Config.Pits[2].roomDecor, true)
 		t.eq(#(Config.Pits[2].decorColors or {}), 2)

@@ -10,6 +10,11 @@ RoomDecor.DEFAULT_CRYSTAL = Color3.fromRGB(168, 85, 247)
 local STONE_SHADE = 0.25
 local DARK_STONE_SHADE = 0.5
 
+-- Nombre de la plantilla del pozo en ServerStorage.Modelos.
+function RoomDecor.templateName(def: Config.PitDef): string
+	return def.decorTemplate or "SalaDecor"
+end
+
 -- Color i de los dos del pozo, alternando; sin decorColors, morado.
 function RoomDecor.crystalColor(def: Config.PitDef, i: number): Color3
 	local colors = def.decorColors

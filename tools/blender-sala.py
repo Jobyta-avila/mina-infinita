@@ -156,6 +156,29 @@ def old_pickaxe(part):
         cyl(m, (side * 0.75, 0, 3.15), 0.14, 1.2, r2=0.03, sides=4, rot=(0, math.radians(side * 100), 0), bevel=0)
 
 
+def portal_frame(part):
+    """Marco octagonal bajo alrededor del portal (de 8 de diámetro): aro de piedra de 0.25 de alto,
+    filete de metal y 8 tachas que brillan. Hueco interior de radio 4.35."""
+    s, m, g = part("Sala_PiedraOscura"), part("Sala_Metal"), part("Sala_Grieta")
+    ring(s, (0, 0, 0.125), 5.2, 4.35, 0.25, sides=8)
+    ring(m, (0, 0, 0.27), 4.75, 4.45, 0.05, sides=8)
+    for k in range(8):
+        a = math.radians(22.5 + 45 * k)
+        box(g, (4.92 * math.cos(a), 4.92 * math.sin(a), 0.27), (0.22, 0.22, 0.06), bevel=0, rot=(0, 0, a + math.radians(45)))
+
+
+def barrel(part):
+    """Barril de 1.9 de alto con tres aros de metal."""
+    w, m = part("Sala_Madera"), part("Sala_Metal")
+    cyl(w, (0, 0, 0.475), 0.62, 0.95, r2=0.72, sides=10, bevel=0.02)
+    cyl(w, (0, 0, 1.425), 0.72, 0.95, r2=0.62, sides=10, bevel=0.02)
+    for z, r in ((0.2, 0.66), (0.95, 0.75), (1.7, 0.66)):
+        ring(m, (0, 0, z), r + 0.03, r - 0.05, 0.12, sides=10)
+    cyl(m, (0, 0, 1.9), 0.6, 0.04, sides=10, bevel=0)
+
+
+EXTRA = ["Sala_PortalFrame", "Sala_Barrel"]  # también van solas en Sala_Kit3.fbx
+
 KIT = [
     ("Sala_Pillar", pillar),
     ("Sala_Beam", beam),
@@ -166,6 +189,8 @@ KIT = [
     ("Sala_Crate", crate),
     ("Sala_FloorLantern", floor_lantern),
     ("Sala_OldPickaxe", old_pickaxe),
+    ("Sala_PortalFrame", portal_frame),
+    ("Sala_Barrel", barrel),
 ]
 
 
@@ -244,6 +269,22 @@ def run():
                              apply_scale_options='FBX_SCALE_ALL', bake_space_transform=True,
                              axis_forward='Z', axis_up='Y', mesh_smooth_type='FACE', add_leaf_bones=False)
     pillar.location = saved
+    # piezas nuevas para el Pozo 3, solas
+    bpy.ops.object.select_all(action='DESELECT')
+    moved = []
+    for i, name in enumerate(EXTRA):
+        h = bpy.data.objects[name]
+        moved.append((h, h.location.copy()))
+        h.location = (i * SPACING, 0, 0)
+        for ob in everything:
+            if ob.name == name or ob.name.startswith(name + "_"):
+                ob.select_set(True)
+    bpy.context.view_layer.update()
+    bpy.ops.export_scene.fbx(filepath=os.path.join(os.path.dirname(path), "Sala_Kit3.fbx"), use_selection=True, object_types={'MESH'},
+                             apply_scale_options='FBX_SCALE_ALL', bake_space_transform=True,
+                             axis_forward='Z', axis_up='Y', mesh_smooth_type='FACE', add_leaf_bones=False)
+    for h, loc in moved:
+        h.location = loc
     print("KIT", report, "total", sum(r[1] for r in report), path)
 
 
