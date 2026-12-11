@@ -21,6 +21,12 @@ local function chestFx(): (ParticleEmitter?, PointLight?)
 end
 
 return {
+	["el Pozo 1 usa la plantilla con marco del portal, en cobre y pátina"] = function(t)
+		local def = Config.Pits[1]
+		t.eq(def.roomDecor, true)
+		t.eq(RoomDecor.templateName(def), "SalaDecor3")
+		t.eq(#(def.decorColors or {}), 2)
+	end,
 	["el Pozo 3 lleva su propia plantilla con tonos cálidos"] = function(t)
 		local def = Config.Pits[3]
 		t.eq(def.roomDecor, true)
@@ -41,7 +47,7 @@ return {
 	["el Pozo 2 lleva decoración con dos colores"] = function(t)
 		t.eq(Config.Pits[2].roomDecor, true)
 		t.eq(#(Config.Pits[2].decorColors or {}), 2)
-		t.eq(Config.Pits[1].roomDecor, nil)
+		t.eq(Config.Pits[4].roomDecor, nil)
 	end,
 	["el cofre elevado queda a la altura del pedestal"] = function(t)
 		local floor = PitLayout.roomFloorY(1)
@@ -55,7 +61,7 @@ return {
 		t.eq(RoomDecor.crystalColor(def, 1), colors[1])
 		t.eq(RoomDecor.crystalColor(def, 2), colors[2])
 		t.eq(RoomDecor.crystalColor(def, 3), colors[1])
-		t.eq(RoomDecor.crystalColor(Config.Pits[1], 1), RoomDecor.DEFAULT_CRYSTAL)
+		t.eq(RoomDecor.crystalColor(Config.Pits[4], 1), RoomDecor.DEFAULT_CRYSTAL)
 	end,
 	["el Pozo 2 se arma con Decor, cofre en el pedestal y destellos"] = function(t)
 		PitService.build(SLOT, OWNER, 2, 1, 1)
@@ -85,8 +91,8 @@ return {
 		PitService.clear(SLOT)
 		t.eq(on, false)
 	end,
-	["el Pozo 1 no lleva decoración y el cofre queda en el suelo"] = function(t)
-		PitService.build(SLOT, OWNER, 1, 1, 1)
+	["el Pozo 4 no lleva decoración y el cofre queda en el suelo"] = function(t)
+		PitService.build(SLOT, OWNER, 4, 1, 1)
 		local decor = slotFolder():FindFirstChild("Decor")
 		local base = PitService.chest(SLOT) :: BasePart
 		local bottom = base.Position.Y - base.Size.Y / 2

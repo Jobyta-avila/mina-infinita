@@ -61,6 +61,9 @@ Config.Pits = {
 		chestTier = 2,
 		wallColor = Color3.fromRGB(60, 50, 45),
 		wallMaterial = Enum.Material.Basalt,
+		roomDecor = true,
+		decorTemplate = "SalaDecor3", -- la del Pozo 3: con marco del portal y barriles
+		decorColors = { Color3.fromRGB(225, 125, 55), Color3.fromRGB(60, 200, 180) }, -- cobre y pátina
 	},
 	{
 		id = 2,

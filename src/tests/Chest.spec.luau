@@ -62,7 +62,7 @@ return {
 			PitService.build(SLOT, OWNER, 1, 1, 1)
 			local base = PitService.chest(SLOT)
 			t.truthy(base, "no hay cofre")
-			local spot = PitLayout.chestSpot(SLOT)
+			local spot = PitLayout.chestSpot(SLOT, true) -- el Pozo 1 lleva decoración: cofre en el pedestal
 			local tagged = CollectionService:HasTag(base, "TreasureChest")
 			local owner, tier, pit, text = base:GetAttribute("Owner"), base:GetAttribute("ChestTier"), base:GetAttribute("Pit"), base:GetAttribute("ActionText")
 			local bottom = base.Position.Y - base.Size.Y / 2
@@ -73,7 +73,7 @@ return {
 			t.eq(tier, 2)
 			t.eq(pit, 1)
 			t.eq(text, "Abrir cofre")
-			t.near(bottom, PitLayout.roomFloorY(SLOT), 0.01, "base en el suelo")
+			t.near(bottom, spot.Y, 0.01, "base sobre el pedestal")
 			t.near(dx, 0, 0.01)
 			t.near(dz, 0, 0.01)
 		end)
@@ -379,7 +379,7 @@ return {
 			t.eq(size, Vector3.new(4, 2, 3), "no es el modelo")
 			t.truthy(hasLid, "falta la tapa")
 			t.truthy(tagged)
-			t.near(bottom, PitLayout.roomFloorY(SLOT), 0.01, "base en el suelo")
+			t.near(bottom, PitLayout.chestSpot(SLOT, true).Y, 0.01, "base sobre el pedestal")
 		end)
 	end,
 	["abrir el cofre da el Pico de hierro"] = function(t)
