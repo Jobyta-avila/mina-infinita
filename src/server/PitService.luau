@@ -334,8 +334,10 @@ local function createLayers(slot: number, ownerUserId: number, pit: number, from
 	end
 end
 
--- Cofre de la sala: Model "Cofre" con Base y Tapa, apoyado en el suelo, centrado en chestSpot, de frente al norte (-Z).
--- Copia de Prop_Chest (ServerStorage.Modelos) si existe; si no, piezas simples.
+-- Cofre de la sala: Model "Cofre" con Base y Tapa, apoyado en el suelo, centrado en chestSpot, de frente al centro de
+-- la meta (+X). Copia de Prop_Chest (ServerStorage.Modelos) si existe; si no, piezas simples.
+-- El modelo mira a -Z; este giro lo pone mirando a +X.
+local CHEST_TURN = CFrame.Angles(0, -math.pi / 2, 0)
 local CHEST_GOLD = Color3.fromRGB(255, 205, 110)
 local CHEST_LIGHT_ON = 1.2
 local CHEST_LIGHT_OFF = 0.4
@@ -396,6 +398,33 @@ local function motes(slot: number, pit: number, parent: Instance)
 	box.Parent = parent
 end
 
+-- Las plantillas de decoración se hicieron con el cofre junto al borde +Z y el portal junto al -Z (donde se llega).
+-- Ahora el portal va al fondo (+Z) y el cofre a la derecha (-X): su pedestal y el marco del portal se mueven con
+-- ellos, y las cajas, barriles, farol y pico viejo pasan del lado derecho al izquierdo (giro de media vuelta).
+local OLD_CHEST = Vector3.new(0, 0, Pit.Width * Pit.BlockSize / 2 - Config.Room.ChestWallGap - 1.2)
+local OLD_PORTAL = Vector3.new(0, 0, -Pit.Width * Pit.BlockSize / 2 + Config.Room.PortalWallGap + 4)
+local SIDE_PROPS = { Sala_Crate = true, Sala_Barrel = true, Sala_FloorLantern = true, Sala_OldPickaxe = true }
+
+local function arrangeDecor(decor: Instance, slot: number, pit: number)
+	local center = PitLayout.finishCenter(slot, pit)
+	local floorChest = PitLayout.chestSpot(slot, pit)
+	local floorPortal = PitLayout.portalSpot(slot, pit)
+	local toChest = CFrame.new(floorChest) * CHEST_TURN * CFrame.new(center + OLD_CHEST):Inverse()
+	local toPortal = CFrame.new(floorPortal) * CFrame.Angles(0, math.pi, 0) * CFrame.new(center + OLD_PORTAL):Inverse()
+	local halfTurn = CFrame.new(center) * CFrame.Angles(0, math.pi, 0) * CFrame.new(center):Inverse()
+	for _, item in decor:GetChildren() do
+		local move = if item.Name == "Sala_ChestPedestal" then toChest
+			elseif item.Name == "Sala_PortalFrame" then toPortal
+			elseif SIDE_PROPS[item.Name] then halfTurn
+			else nil
+		if move and item:IsA("Model") then
+			item:PivotTo(move * item:GetPivot())
+		elseif move and item:IsA("BasePart") then
+			item.CFrame = move * item.CFrame
+		end
+	end
+end
+
 -- Copia la plantilla del pozo (ServerStorage.Modelos.SalaDecor o la de decorTemplate: Model con PrimaryPart en el centro del suelo de la sala) como carpeta Decor.
 local function buildDecor(slot: number, pit: number, pitDef: Config.PitDef)
 	local decor = Instance.new("Folder")
@@ -412,6 +441,7 @@ local function buildDecor(slot: number, pit: number, pitDef: Config.PitDef)
 			end
 		end
 		copy:Destroy()
+		arrangeDecor(decor, slot, pit)
 		for _, d in decor:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
@@ -432,8 +462,8 @@ local function buildChest(slot: number, ownerUserId: number, pit: number, tier: 
 	if template and template:IsA("Model") and template:FindFirstChild("Base") and template:FindFirstChild("Tapa") then
 		chest = template:Clone()
 		local boxCFrame, boxSize = chest:GetBoundingBox()
-		local pivotOffset = chest:GetPivot().Position - boxCFrame.Position
-		chest:PivotTo(CFrame.new(Vector3.new(spot.X, spot.Y + boxSize.Y / 2, spot.Z) + pivotOffset))
+		local pivotInBox = boxCFrame:ToObjectSpace(chest:GetPivot())
+		chest:PivotTo(CFrame.new(spot.X, spot.Y + boxSize.Y / 2, spot.Z) * CHEST_TURN * pivotInBox)
 	else
 		chest = Instance.new("Model")
 		local base = Instance.new("Part")
@@ -441,14 +471,14 @@ local function buildChest(slot: number, ownerUserId: number, pit: number, tier: 
 		base.Size = Vector3.new(3, 1.4, 2.4)
 		base.Material = Enum.Material.Wood
 		base.Color = Color3.fromRGB(120, 78, 45)
-		base.CFrame = CFrame.new(spot.X, spot.Y + 0.7, spot.Z)
+		base.CFrame = CFrame.new(spot.X, spot.Y + 0.7, spot.Z) * CHEST_TURN
 		base.Parent = chest
 		local lid = Instance.new("Part")
 		lid.Name = "Tapa"
 		lid.Size = Vector3.new(3, 0.6, 2.4)
 		lid.Material = Enum.Material.Metal
 		lid.Color = Color3.fromRGB(230, 185, 60)
-		lid.CFrame = CFrame.new(spot.X, spot.Y + 1.4 + 0.3, spot.Z)
+		lid.CFrame = CFrame.new(spot.X, spot.Y + 1.4 + 0.3, spot.Z) * CHEST_TURN
 		lid.Parent = chest
 	end
 	chest.Name = "Cofre"

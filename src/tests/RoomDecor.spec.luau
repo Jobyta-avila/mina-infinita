@@ -102,4 +102,40 @@ return {
 		t.near(bottom, PitLayout.finishCenter(SLOT, 4).Y, 0.01)
 		t.eq(fx, nil)
 	end,
+	["en la meta, el pedestal va bajo el cofre, el marco bajo el portal y nada tapa el cofre"] = function(t)
+		PitService.build(SLOT, OWNER, 1, 1, 1)
+		local decor = slotFolder():FindFirstChild("Decor") :: Instance
+		local chestSpot = PitLayout.chestSpot(SLOT, 1, true)
+		local portalSpot = PitLayout.portalSpot(SLOT, 1)
+		local center = PitLayout.finishCenter(SLOT, 1)
+		local function flat(a: Vector3, b: Vector3): number
+			return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+		end
+		local pedestal, frame, props = nil, nil, {}
+		for _, item in decor:GetChildren() do
+			if item:IsA("Model") then
+				if item.Name == "Sala_ChestPedestal" then
+					pedestal = item:GetPivot().Position
+				elseif item.Name == "Sala_PortalFrame" then
+					frame = item:GetPivot().Position
+				elseif item.Name == "Sala_Crate" or item.Name == "Sala_Barrel" or item.Name == "Sala_FloorLantern" or item.Name == "Sala_OldPickaxe" then
+					table.insert(props, item:GetPivot().Position)
+				end
+			end
+		end
+		local base = PitService.chest(SLOT) :: BasePart
+		local facing = base.CFrame.LookVector:Dot(((center - base.Position) * Vector3.new(1, 0, 1)).Unit)
+		local door = slotFolder().Parkour.Reinicio.Position
+		PitService.clear(SLOT)
+		t.truthy(pedestal and flat(pedestal, chestSpot) < 1.5, "el pedestal no está bajo el cofre")
+		t.truthy(frame and flat(frame, portalSpot) < 0.5, "el marco no está bajo el portal")
+		t.truthy(#props > 0, "faltan cajas y barriles")
+		for _, p in props do
+			t.truthy(flat(p, chestSpot) > 5, "una caja o barril tapa el cofre")
+			t.truthy(flat(p, door) > 5, "una caja o barril tapa la puerta")
+		end
+		t.truthy(facing > 0.99, "el cofre no mira al centro")
+		t.truthy(flat(door, chestSpot) > 6, "la puerta tapa el cofre")
+		t.truthy(flat(door, portalSpot) > 6, "la puerta tapa el portal")
+	end,
 }

@@ -77,18 +77,20 @@ function PitLayout.roomStandPosition(slot: number, pit: number): Vector3
 	return PitLayout.finishStand(slot, pit)
 end
 
--- Centro del portal sobre la meta, junto al borde norte (el portal mide 8 de diámetro).
+-- Centro del portal sobre la meta, al fondo (borde +Z, lejos de donde se llega; el portal mide 8 de diámetro).
+-- Así el jugador pasa primero junto al cofre y no cae sobre el portal al llegar.
 function PitLayout.portalSpot(slot: number, pit: number): Vector3
 	local inner = Pit.Width * Pit.BlockSize
-	return PitLayout.finishCenter(slot, pit) + Vector3.new(0, 0, -inner / 2 + Config.Room.PortalWallGap + 4)
+	return PitLayout.finishCenter(slot, pit) + Vector3.new(0, 0, inner / 2 - Config.Room.PortalWallGap - 4)
 end
 
--- Centro de la base del cofre sobre la meta, junto al borde sur (el cofre mide 2.4 de fondo).
+-- Centro de la base del cofre sobre la meta, a la derecha de quien llega (borde -X), mirando al centro (el cofre
+-- mide 2.4 de fondo).
 -- Con `raised` (salas con decoración) queda arriba del pedestal.
 function PitLayout.chestSpot(slot: number, pit: number, raised: boolean?): Vector3
 	local inner = Pit.Width * Pit.BlockSize
 	local y = if raised then Config.Room.ChestPedestalHeight else 0
-	return PitLayout.finishCenter(slot, pit) + Vector3.new(0, y, inner / 2 - Config.Room.ChestWallGap - 1.2)
+	return PitLayout.finishCenter(slot, pit) + Vector3.new(-inner / 2 + Config.Room.ChestWallGap + 1.2, y, 0)
 end
 
 -- Capa que contiene esa altura. Por encima del pozo devuelve 0 o menos.

@@ -34,17 +34,20 @@ return {
 		t.eq(L.finishStand(1, 2), L.finishCenter(1, 2) + Vector3.new(0, 3, 0))
 		t.eq(L.roomStandPosition(1, 2), L.finishStand(1, 2))
 	end,
-	["portal y cofre en lados opuestos de la meta"] = function(t)
+	["el portal queda al fondo de la meta y el cofre a la derecha"] = function(t)
+		-- Se llega desde -Z (el recorrido avanza hacia +Z): mirando hacia +Z, la derecha es -X.
 		local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 		local center = L.finishCenter(1, 1)
 		local portal, chest = L.portalSpot(1, 1), L.chestSpot(1, 1)
 		t.eq(portal.Y, center.Y)
 		t.eq(chest.Y, center.Y)
 		t.near(L.chestSpot(1, 1, true).Y, center.Y + Config.Room.ChestPedestalHeight, 1e-3)
-		t.truthy(portal.Z < center.Z and center.Z < chest.Z)
+		t.truthy(portal.Z > center.Z + 4, "el portal no está al fondo")
+		t.near(portal.X, center.X, 1e-3)
+		t.truthy(chest.X < center.X - 8, "el cofre no está a la derecha")
+		t.near(chest.Z, center.Z, 1e-3)
 		t.truthy((portal - chest).Magnitude > 2 * Config.Room.PromptDistance)
 		t.truthy(math.abs(portal.Z - center.Z) < 12)
-		t.truthy(math.abs(chest.Z - center.Z) < 12)
-		t.eq(portal.X, center.X)
+		t.truthy(math.abs(chest.X - center.X) < 12)
 	end,
 }
