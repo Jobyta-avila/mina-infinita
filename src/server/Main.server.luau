@@ -22,6 +22,8 @@ local PlayerState = require(script.Parent.PlayerState)
 local Kit = require(script.Parent.Kit)
 local PitService = require(script.Parent.PitService)
 local ParkourService = require(script.Parent.ParkourService)
+local ParkourRun = require(script.Parent.ParkourRun)
+local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
 local MiningService = require(script.Parent.MiningService)
 local ShopService = require(script.Parent.ShopService)
 local Prompts = require(script.Parent.Prompts)
@@ -475,6 +477,9 @@ Prompts.setup({
 			local to = portal:GetAttribute("PortalTo") :: number
 			Notify:FireClient(player, "NeedPrestiges", Config.Pits[to].minPrestiges)
 			return
+		elseif result == "ParkourFirst" then
+			Notify:FireClient(player, "ParkourFirst")
+			return
 		elseif result == "Rejected" then
 			return
 		end
@@ -509,6 +514,39 @@ Prompts.setup({
 			Notify:FireClient(player, reason)
 		end
 	end,
+	ParkourShortcut = function(player: Player, part: BasePart)
+		local state = PlayerState.get(player)
+		local character = player.Character
+		if not state or not character or state.travelling then
+			return
+		end
+		local target, why = ParkourService.shortcutTarget(state, part)
+		if target then
+			local run = ParkourService.runFor(state.slot :: number)
+			if run then
+				ParkourRun.reset(run) -- el atajo no es un intento
+			end
+			character:PivotTo(CFrame.new(target))
+		elseif why == "Locked" then
+			Notify:FireClient(player, "ParkourLocked")
+		end
+	end,
+	ParkourRestart = function(player: Player, part: BasePart)
+		local state = PlayerState.get(player)
+		local character = player.Character
+		local slot = state and state.slot
+		if not state or not slot or not character or state.travelling then
+			return
+		end
+		if part:GetAttribute("Owner") ~= state.userId or ParkourService.pitOf(slot) ~= state.pit then
+			return
+		end
+		local run = ParkourService.runFor(slot)
+		if run then
+			ParkourRun.reset(run)
+		end
+		character:PivotTo(CFrame.new(PitLayout.startStand(slot)))
+	end,
 	PrestigeAltar = function() end, -- el panel se abre en el cliente
 	SkinStand = function() end, -- el panel se abre en el cliente
 	MuseumWorkshop = function() end, -- el taller se abre en el cliente
@@ -523,6 +561,81 @@ Prompts.setup({
 		Notify:FireClient(player, "Sold", earned)
 	end,
 })
+
+-- Parkour: cada SampleSeconds mira dónde está cada jugador dentro de su caverna y alimenta su intento.
+-- El intento vive con el espacio armado (ParkourService.runFor): si el espacio se rearma, el viejo desaparece.
+local parkourSeen: { [Player]: ParkourRun.Run } = {} -- intento que se le tomó la última vez
+
+local function sampleParkour(player: Player, now: number)
+	local state = PlayerState.get(player)
+	local slot = state and state.slot
+	local run = slot and ParkourService.runFor(slot)
+	local pit = state and state.pit
+	-- Salió del pozo o cambió de pozo a mitad de un intento: no cuenta y no se avisa.
+	local previous = parkourSeen[player]
+	if previous and (previous ~= run or pit == nil or (slot and ParkourService.pitOf(slot) ~= pit)) then
+		if previous.phase == "Running" then
+			ParkourRun.reset(previous)
+		end
+		parkourSeen[player] = nil
+	end
+	if not state or not slot or not run or not pit or ParkourService.pitOf(slot) ~= pit or state.travelling then
+		return
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not character or not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	parkourSeen[player] = run
+	local event, value = ParkourRun.sample(run, root.Position, now)
+	if event == "Started" then
+		Notify:FireClient(player, "ParkourStarted", pit)
+	elseif event == "Fell" then
+		character:PivotTo(CFrame.new(PitLayout.startStand(slot)))
+		ParkourRun.respawned(run, now)
+		Analytics.parkourFall(player, state, pit)
+	elseif event == "Finished" and value then
+		local first, best = ParkourService.record(state, pit, value)
+		if first == nil then
+			Notify:FireClient(player, "ParkourInvalid") -- todavía carga el guardado: no se puede anotar
+			return
+		end
+		Notify:FireClient(player, "ParkourDone", value, { first = first, best = best, bestMs = state.parkour[pit] })
+		Analytics.parkourDone(player, state, pit, value, first)
+		PlayerState.publish(player, state)
+	elseif event == "Invalid" then
+		Notify:FireClient(player, "ParkourInvalid")
+	end
+	-- La plataforma que acaba de pisar, si es de las que desaparecen, se va.
+	local course = ParkourService.courseOf(slot)
+	local index = run.nextGate - 1
+	if run.phase == "Running" and course and index >= 1 and course.platforms[index] and course.platforms[index].kind == "Vanishing" then
+		ParkourService.touchVanishing(slot, index)
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(Config.Parkour.SampleSeconds)
+		local now = os.clock()
+		for _, player in Players:GetPlayers() do
+			local ok, err = pcall(sampleParkour, player, now)
+			if not ok then
+				warn("Parkour: " .. tostring(err))
+			end
+		end
+	end
+end)
+
+-- Las caídas del parkour se mandan juntas cada 30 s.
+task.spawn(function()
+	while true do
+		task.wait(30)
+		Analytics.flushFalls()
+	end
+end)
 
 -- El almacén real se crea una sola vez; en Studio sin acceso a la API falla y nadie guarda.
 local okStore, permStore = pcall(DataStoreService.GetDataStore, DataStoreService, Config.Save.StoreName)
@@ -800,6 +913,7 @@ local function onPlayerRemoving(player: Player)
 	end
 	PlayerState.remove(player)
 	Analytics.forget(player)
+	parkourSeen[player] = nil
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)

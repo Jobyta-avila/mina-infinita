@@ -128,4 +128,29 @@ return {
 		t.eq(first, nil)
 		t.eq(s.parkour[2], nil)
 	end,
+	["rearmar el espacio borra el intento"] = function(t)
+		PitService.build(SLOT, 1, 2, 1, 1, nil)
+		local run = ParkourService.runFor(SLOT)
+		PitService.build(SLOT, 1, 3, 1, 1, nil)
+		local run2 = ParkourService.runFor(SLOT)
+		PitService.clear(SLOT)
+		t.truthy(run, "sin intento con la caverna armada")
+		t.truthy(run2 ~= run, "el intento viejo sigue vivo")
+		t.eq(ParkourService.runFor(SLOT), nil)
+	end,
+	["el atajo de otro jugador no hace nada"] = function(t)
+		local PlayerState = require(ServerScriptService.Server.PlayerState)
+		withPit(2, function(parkour)
+			local other = PlayerState.new(2)
+			other.slot, other.pit = SLOT, 2
+			other.parkour[2] = 30000
+			t.eq(ParkourService.shortcutTarget(other, parkour.Atajo), nil)
+			local owner = PlayerState.new(1)
+			owner.slot, owner.pit = SLOT, 2
+			t.eq(ParkourService.shortcutTarget(owner, parkour.Atajo), nil, "sin vencer no abre")
+			owner.parkour[2] = 30000
+			t.eq(ParkourService.shortcutTarget(owner, parkour.Atajo), PitLayout.finishStand(SLOT, 2))
+			t.eq(ParkourService.shortcutTarget(owner, Instance.new("Part")), nil)
+		end)
+	end,
 }

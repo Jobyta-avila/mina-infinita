@@ -227,4 +227,52 @@ return {
 		t.eq(Analytics.roundLabel(9), "Ronda - 10+")
 		t.eq(Analytics.roundLabel(40), "Ronda - 10+")
 	end,
+	["parkourDone manda el tiempo y el tipo"] = function(t)
+		local calls = capture(function(player, s)
+			Analytics.parkourDone(player, s, 2, 41236, true)
+			Analytics.parkourDone(player, s, 2, 39000, false)
+		end, joined())
+		local custom = ofKind(calls, "Custom")
+		t.eq(#custom, 2)
+		t.eq(custom[1].args[2], "ParkourTerminado")
+		t.near(custom[1].args[3], 41.24, 1e-6)
+		t.eq(custom[1].args[4][F1], "Pozo - 2")
+		t.eq(custom[1].args[4][F2], "Tipo - Primera vez")
+		t.eq(custom[2].args[4][F2], "Tipo - Repetición")
+	end,
+	["las caídas se juntan y se mandan al vaciar"] = function(t)
+		local calls = capture(function(player, s)
+			Analytics.parkourFall(player, s, 3)
+			Analytics.parkourFall(player, s, 3)
+			Analytics.parkourFall(player, s, 3)
+			Analytics.flushFalls()
+		end, joined())
+		local custom = ofKind(calls, "Custom")
+		t.eq(#custom, 1)
+		t.eq(custom[1].args[2], "ParkourCaida")
+		t.eq(custom[1].args[3], 3)
+		t.eq(custom[1].args[4][F1], "Pozo - 3")
+	end,
+	["en modo prueba el parkour no manda nada"] = function(t)
+		local s = joined()
+		s.testMode = true
+		local calls = capture(function(player, st)
+			Analytics.parkourDone(player, st, 1, 30000, true)
+			Analytics.parkourFall(player, st, 1)
+			Analytics.flushFalls()
+		end, s)
+		t.eq(#calls, 0)
+	end,
+	["olvidar al jugador manda sus caídas"] = function(t)
+		local calls = {}
+		local player = {}
+		Analytics.sink = function(kind, args)
+			table.insert(calls, { kind = kind, args = args })
+		end
+		Analytics.parkourFall(player :: any, joined(), 4)
+		Analytics.forget(player :: any)
+		Analytics.sink = nil
+		t.eq(#calls, 1)
+		t.eq(calls[1].args[3], 1)
+	end,
 }

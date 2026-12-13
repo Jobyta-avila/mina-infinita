@@ -29,6 +29,7 @@ type Built = {
 	pieces: { [number]: BasePart }, -- 0 = inicio, 1..n = plataformas, n + 1 = meta
 	movers: { Mover },
 	vanishing: { [number]: boolean }, -- índices que están desapareciendo ahora
+	run: ParkourRun.Run, -- el intento vive con el espacio armado: al rearmar o borrar, se va
 }
 
 local built: { [number]: Built } = {}
@@ -238,6 +239,7 @@ function ParkourService.build(slot: number, ownerUserId: number, pit: number)
 		pieces = pieces,
 		movers = movers,
 		vanishing = {},
+		run = ParkourRun.new(course, origin, ParkourService.boxOf(slot)),
 	}
 end
 
@@ -260,6 +262,35 @@ end
 function ParkourService.courseOf(slot: number): ParkourGen.Course?
 	local b = built[slot]
 	return b and b.course
+end
+
+-- Intento del espacio armado (nil si no hay caverna).
+function ParkourService.runFor(slot: number): ParkourRun.Run?
+	local b = built[slot]
+	return b and b.run
+end
+
+-- Pozo de la caverna armada en el espacio (nil si no hay).
+function ParkourService.pitOf(slot: number): number?
+	local b = built[slot]
+	return b and b.pit
+end
+
+-- Adónde lleva el atajo: la meta, si la pieza es el atajo del jugador y ya venció ese parkour. Si no, nil.
+-- El segundo valor dice por qué no: "Locked" (es suyo pero no lo venció) o "Rejected".
+function ParkourService.shortcutTarget(state: PlayerState.State, part: any): (Vector3?, string?)
+	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or part:GetAttribute("Owner") ~= state.userId then
+		return nil, "Rejected"
+	end
+	local slot = state.slot
+	local b = slot and built[slot]
+	if not slot or not b or b.folder ~= part.Parent or state.pit ~= b.pit then
+		return nil, "Rejected"
+	end
+	if not state.parkour[b.pit] then
+		return nil, "Locked"
+	end
+	return PitLayout.finishStand(slot, b.pit), nil
 end
 
 -- Anota un recorrido terminado. Devuelve (primeraVez, mejorMarca); nil mientras carga el guardado.

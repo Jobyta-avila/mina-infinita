@@ -284,7 +284,47 @@ function Analytics.cosmeticEquipped(player: Player, state: State, slot: string, 
 	custom(player, state, "CosmeticoEquipado", 1, fields("Ranura - " .. slot, "Pieza - " .. id))
 end
 
+-- Parkour terminado: valor = segundos con 2 decimales.
+function Analytics.parkourDone(player: Player, state: State, pit: number, ms: number, first: boolean)
+	local seconds = math.floor(ms / 10 + 0.5) / 100
+	custom(player, state, "ParkourTerminado", seconds, fields("Pozo - " .. tostring(pit), if first then "Tipo - Primera vez" else "Tipo - Repetición"))
+end
+
+-- Caídas sin mandar: jugador → pozo → cuántas. Se juntan para no gastar el límite de eventos.
+local falls: { [Player]: { [number]: number } } = {}
+
+function Analytics.parkourFall(player: Player, state: State, pit: number)
+	if state.testMode then
+		return
+	end
+	local byPit = falls[player]
+	if not byPit then
+		byPit = {}
+		falls[player] = byPit
+	end
+	byPit[pit] = (byPit[pit] or 0) + 1
+end
+
+local function flushPlayer(player: Player)
+	local byPit = falls[player]
+	if not byPit then
+		return
+	end
+	falls[player] = nil
+	for pit, n in byPit do
+		emit("Custom", { player, "ParkourCaida", n, fields("Pozo - " .. tostring(pit)) })
+	end
+end
+
+-- Manda las caídas juntadas (Main lo llama cada 30 s).
+function Analytics.flushFalls()
+	for player in falls do
+		flushPlayer(player)
+	end
+end
+
 function Analytics.forget(player: Player)
+	flushPlayer(player)
 	sessions[player] = nil
 end
 
