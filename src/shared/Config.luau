@@ -322,6 +322,23 @@ Config.Room = {
 	ChestPedestalHeight = 0.8, -- alto del pedestal del cofre en las salas con decoración
 }
 
+-- Parkour de la sala del fondo (ver "Diseño técnico - Parkour de la sala del fondo" en el vault).
+-- El personaje: los valores de StarterPlayer y Workspace (una prueba revisa que coincidan).
+Config.Parkour = {
+	WalkSpeed = 16,
+	JumpHeight = 7.2,
+	Gravity = 196.2,
+	SafeRatio = 0.85, -- ningún salto pasa de esta fracción del alcance (distancia y subida)
+	StartDrop = 8, -- la cara superior del inicio queda tantos studs bajo la cara inferior de la capa 30
+	KillDepth = 30, -- por debajo del inicio a esta distancia cuenta como caída
+	EndSize = 24, -- ancho del inicio y de la meta (el del pozo)
+	Thickness = 2, -- grosor de las plataformas
+	HalfWidthX = 45, -- el recorrido no se aleja más que esto del centro del pozo en X (los pozos están a 200)
+	SampleSeconds = 0.1, -- cada cuánto el servidor mira dónde está el jugador
+	VanishDelay = 0.6, -- lo que aguanta una plataforma que desaparece después de pisarla
+	VanishSeconds = 2.5, -- lo que tarda en volver
+}
+
 -- Lámpara de minero: compra única por ronda en el stand de mejoras; va soldada a la mano izquierda.
 -- Regenerar un pozo desde el menú de Mejoras (ver "Diseño técnico - Regenerar pozo").
 Config.Regen = {
