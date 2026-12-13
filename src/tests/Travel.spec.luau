@@ -307,7 +307,7 @@ return {
 		t.truthy((position - expected).Magnitude < 0.01, "posición " .. tostring(position))
 		t.eq(around, 0)
 	end,
-	["con la capa 30 rota en una columna, el viaje cae sobre un bloque sano de la capa 30"] = function(t)
+	["con la capa 30 rota en una columna, el viaje deja en el inicio del parkour"] = function(t)
 		local player, model = fakePlayer()
 		local s = PlayerState.new(7011)
 		s.deepest[1] = 30
@@ -319,23 +319,13 @@ return {
 				end
 			end
 		end
-		PitMemory.record(mem, 30, 3, 3, 0) -- el túnel más cercano al centro llega hasta la sala
+		PitMemory.record(mem, 30, 3, 3, 0) -- el túnel más cercano al centro llega hasta la caverna
 		TravelService.toDeepest(player, s, 1)
 		local slot = s.slot :: number
 		local position = model:GetPivot().Position
-		local expectedY = PitLayout.standPosition(slot, 30).Y
-		local intact = false
-		for x = 1, 6 do
-			for z = 1, 6 do
-				local stand = PitLayout.standPositionAt(slot, 30, x, z)
-				if (stand - position).Magnitude < 0.01 and PitMemory.hpAt(mem, 30, x, z) ~= 0 then
-					intact = true
-				end
-			end
-		end
+		local expected = PitLayout.startStand(slot)
 		cleanup(s, model)
-		t.eq(position.Y, expectedY)
-		t.truthy(intact, "no cae sobre un bloque sano: " .. tostring(position))
+		t.near((position - expected).Magnitude, 0, 0.01)
 	end,
 	["sin columna cavada se queda en la capa más alta que existe"] = function(t)
 		local player, model = fakePlayer()
@@ -408,5 +398,50 @@ return {
 		local text = chest and chest:GetAttribute("ActionText")
 		cleanup(s, model)
 		t.eq(text, "Cofre ya reclamado")
+	end,
+	["roomOpen: algún bloque roto en la capa 30"] = function(t)
+		local s = PlayerState.new(7020)
+		t.eq(TravelService.roomOpen(s, 2), false)
+		local mem = PitMemory.forPit(s.memory, 2)
+		PitMemory.record(mem, 30, 3, 3, 5)
+		t.eq(TravelService.roomOpen(s, 2), false, "dañado no es roto")
+		PitMemory.record(mem, 30, 3, 4, 0)
+		t.eq(TravelService.roomOpen(s, 2), true)
+	end,
+	["volver a la sala sin vencerlo deja en el inicio"] = function(t)
+		-- Ronda guardada de antes del parkour: capa 30 abierta y el cofre sin reclamar.
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7021)
+		s.unlockedPit = 2
+		s.deepest[2] = 30
+		local mem = PitMemory.forPit(s.memory, 2)
+		mem.lo = 30
+		for x = 1, 6 do
+			for z = 1, 6 do
+				PitMemory.record(mem, 30, x, z, 0)
+			end
+		end
+		local result = TravelService.toDeepest(player, s, 2)
+		local slot = s.slot :: number
+		local position = model:GetPivot().Position
+		local expected = PitLayout.startStand(slot)
+		cleanup(s, model)
+		t.eq(result, "Ok")
+		t.near((position - expected).Magnitude, 0, 0.01)
+	end,
+	["volver a la sala ya vencido deja en la meta"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7022)
+		s.unlockedPit = 2
+		s.deepest[2] = 30
+		s.parkour[2] = 45000
+		local mem = PitMemory.forPit(s.memory, 2)
+		PitMemory.record(mem, 30, 1, 1, 0)
+		TravelService.toDeepest(player, s, 2)
+		local slot = s.slot :: number
+		local position = model:GetPivot().Position
+		local expected = PitLayout.finishStand(slot, 2)
+		cleanup(s, model)
+		t.near((position - expected).Magnitude, 0, 0.01)
 	end,
 }

@@ -10,7 +10,7 @@ local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
 
 -- "Unlocked": pagó y desbloqueó. "Open": ya estaba desbloqueado.
-export type PortalResult = "Unlocked" | "Open" | "NeedPrestiges" | "NotEnoughMoney" | "Rejected"
+export type PortalResult = "Unlocked" | "Open" | "NeedPrestiges" | "NotEnoughMoney" | "ParkourFirst" | "Rejected"
 
 local PortalService = {}
 
@@ -43,6 +43,9 @@ function PortalService.use(state: PlayerState.State, portal: any): PortalResult
 	local def = Config.Pits[to]
 	if def.minPrestiges and state.prestiges < def.minPrestiges then
 		return "NeedPrestiges"
+	end
+	if not state.parkour[to - 1] then
+		return "ParkourFirst" -- abrir un portal nuevo pide vencer el parkour del pozo donde está
 	end
 	local price = def.portalPrice
 	if state.money < price then

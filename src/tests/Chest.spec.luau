@@ -48,6 +48,7 @@ local function claimSetup()
 	PitService.build(SLOT, OWNER, 1, 1, 1)
 	local state = PlayerState.new(OWNER)
 	state.pit = 1
+	state.parkour[1] = 1000 -- ya venció el parkour de ese pozo
 	local base = PitService.chest(SLOT) :: BasePart
 	return state, base, base.Position + Vector3.new(0, 0, -3)
 end
@@ -92,6 +93,7 @@ return {
 		PitService.build(SLOT, OWNER, 2, 1, 1)
 		local state = PlayerState.new(OWNER)
 		state.pit = 2
+		state.parkour[2] = 1000 -- ya venció el parkour de ese pozo
 		state.tier = 2
 		local base = PitService.chest(SLOT) :: BasePart
 		local pos = base.Position + Vector3.new(0, 0, -3)
@@ -119,6 +121,7 @@ return {
 		PitService.build(SLOT, OWNER, 3, 1, 1)
 		local state = PlayerState.new(OWNER)
 		state.pit = 3
+		state.parkour[3] = 1000 -- ya venció el parkour de ese pozo
 		state.tier = 3
 		local base = PitService.chest(SLOT) :: BasePart
 		local pos = base.Position + Vector3.new(0, 0, -3)
@@ -146,6 +149,7 @@ return {
 		PitService.build(SLOT, OWNER, 4, 1, 1)
 		local state = PlayerState.new(OWNER)
 		state.pit = 4
+		state.parkour[4] = 1000 -- ya venció el parkour de ese pozo
 		state.tier = 4
 		local base = PitService.chest(SLOT) :: BasePart
 		local pos = base.Position + Vector3.new(0, 0, -3)
@@ -173,6 +177,7 @@ return {
 		PitService.build(SLOT, OWNER, 5, 1, 1)
 		local state = PlayerState.new(OWNER)
 		state.pit = 5
+		state.parkour[5] = 1000 -- ya venció el parkour de ese pozo
 		state.tier = 5
 		local base = PitService.chest(SLOT) :: BasePart
 		local pos = base.Position + Vector3.new(0, 0, -3)
@@ -200,6 +205,7 @@ return {
 		PitService.build(SLOT, OWNER, 6, 1, 1)
 		local state = PlayerState.new(OWNER)
 		state.pit = 6
+		state.parkour[6] = 1000 -- ya venció el parkour de ese pozo
 		state.tier = 6
 		local base = PitService.chest(SLOT) :: BasePart
 		local pos = base.Position + Vector3.new(0, 0, -3)
@@ -227,6 +233,7 @@ return {
 		PitService.build(SLOT, OWNER, 7, 1, 1)
 		local state = PlayerState.new(OWNER)
 		state.pit = 7
+		state.parkour[7] = 1000 -- ya venció el parkour de ese pozo
 		state.tier = 7
 		local base = PitService.chest(SLOT) :: BasePart
 		local pos = base.Position + Vector3.new(0, 0, -3)
@@ -254,6 +261,7 @@ return {
 		PitService.build(SLOT, OWNER, 8, 1, 1)
 		local state = PlayerState.new(OWNER)
 		state.pit = 8
+		state.parkour[8] = 1000 -- ya venció el parkour de ese pozo
 		state.tier = 8
 		local base = PitService.chest(SLOT) :: BasePart
 		local pos = base.Position + Vector3.new(0, 0, -3)
@@ -281,6 +289,7 @@ return {
 		PitService.build(SLOT, OWNER, 9, 1, 1)
 		local state = PlayerState.new(OWNER)
 		state.pit = 9
+		state.parkour[9] = 1000 -- ya venció el parkour de ese pozo
 		state.tier = 9
 		local base = PitService.chest(SLOT) :: BasePart
 		local pos = base.Position + Vector3.new(0, 0, -3)
@@ -430,6 +439,7 @@ return {
 	["un cofre de otro pozo se rechaza"] = function(t)
 		local state, base, pos = claimSetup()
 		state.pit = 2
+		state.parkour[2] = 1000 -- ya venció el parkour de ese pozo
 		local ok, why = ChestService.claim(state, base, pos)
 		PitService.clear(SLOT)
 		t.eq(ok, false)
@@ -466,6 +476,7 @@ return {
 		local gained = PrestigeService.prestige(state)
 		PitService.build(SLOT, OWNER, 1, 1, 1)
 		state.pit = 1
+		state.parkour[1] = 1000 -- ya venció el parkour de ese pozo
 		local rebuilt = PitService.chest(SLOT) :: BasePart
 		local ok, why = ChestService.claim(state, rebuilt, rebuilt.Position + Vector3.new(0, 0, -3))
 		PitService.clear(SLOT)
@@ -474,5 +485,18 @@ return {
 		t.eq(ok, true)
 		t.eq(why, nil)
 		t.eq(state.tier, 2)
+	end,
+	["el cofre pide el parkour"] = function(t)
+		PitService.build(SLOT, OWNER, 2, 1, 1)
+		local state = PlayerState.new(OWNER)
+		state.pit = 2
+		state.tier = 2
+		local base = PitService.chest(SLOT) :: BasePart
+		local ok, why = ChestService.claim(state, base, base.Position + Vector3.new(0, 0, -3))
+		PitService.clear(SLOT)
+		t.eq(ok, false)
+		t.eq(why, "ParkourFirst")
+		t.eq(state.tier, 2)
+		t.eq(state.chestsClaimed[2], nil)
 	end,
 }

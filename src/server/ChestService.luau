@@ -25,6 +25,9 @@ function ChestService.claim(state: PlayerState.State, chest: any, rootPosition: 
 	if state.chestsClaimed[pit] == true then
 		return false, "AlreadyClaimed"
 	end
+	if not state.parkour[pit] then
+		return false, "ParkourFirst" -- el cofre está en la meta: primero hay que vencer el parkour
+	end
 	if state.tier >= tier then
 		return false, "AlreadyHaveTier"
 	end

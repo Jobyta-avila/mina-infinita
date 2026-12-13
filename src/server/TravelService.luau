@@ -203,7 +203,33 @@ function TravelService.enterMine(player: Player, state: PlayerState.State): Trav
 	end)
 end
 
+-- La capa 30 de ese pozo tiene algún bloque roto: el jugador ya llegó a la caverna del parkour.
+function TravelService.roomOpen(state: PlayerState.State, pit: number): boolean
+	local mem = state.memory[pit]
+	if not mem then
+		return false
+	end
+	local layer = Config.Pit.Layers
+	for x = 1, Config.Pit.Width do
+		for z = 1, Config.Pit.Width do
+			if PitMemory.hpAt(mem, layer, x, z) == 0 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Con la caverna abierta: a la meta si ya venció el parkour, si no al inicio. Si no, a la capa más honda.
 function TravelService.toDeepest(player: Player, state: PlayerState.State, pit: number): TravelResult
+	if TravelService.roomOpen(state, pit) then
+		return travel(player, state, function()
+			TravelService.ensurePit(state, pit)
+			state.pit = pit
+			local slot = state.slot :: number
+			return if state.parkour[pit] then PitLayout.finishStand(slot, pit) else PitLayout.startStand(slot)
+		end)
+	end
 	return TravelService.toPit(player, state, pit, TravelService.deepestStartLayer(state, pit))
 end
 
