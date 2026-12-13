@@ -157,7 +157,7 @@ function TravelService.toRoom(player: Player, state: PlayerState.State, pit: num
 	return travel(player, state, function()
 		TravelService.ensurePit(state, pit)
 		state.pit = pit
-		return PitLayout.roomStandPosition(state.slot :: number)
+		return PitLayout.roomStandPosition(state.slot :: number, pit)
 	end)
 end
 

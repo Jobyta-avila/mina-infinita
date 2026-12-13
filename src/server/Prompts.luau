@@ -15,16 +15,21 @@ local PROMPTS = {
 	MuseumWorkshop = "Taller del Museo", -- el taller se abre en el cliente
 	Portal = "Usar portal", -- el texto real viene del atributo ActionText
 	TreasureChest = "Abrir cofre", -- el texto real viene del atributo ActionText
+	ParkourShortcut = "Atajo", -- puerta-ascensor del inicio a la meta (solo con el parkour vencido)
+	ParkourRestart = "Volver al inicio", -- en la meta
 }
 
 export type Handlers = { [string]: (player: Player, part: BasePart) -> () }
 
 local Prompts = {}
 
--- El portal y el cofre se activan de cerca; el resto, a 10 studs.
+-- El portal y el cofre se activan de cerca; los del parkour a 8; el resto, a 10 studs.
 function Prompts.distanceFor(tag: string): number
 	if tag == "Portal" or tag == "TreasureChest" then
 		return Config.Room.PromptDistance
+	end
+	if tag == "ParkourShortcut" or tag == "ParkourRestart" then
+		return 8
 	end
 	return 10
 end

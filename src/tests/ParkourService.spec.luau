@@ -1,0 +1,106 @@
+local ServerScriptService = game:GetService("ServerScriptService")
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Config = require(Shared.Config)
+local PitLayout = require(Shared.PitLayout)
+local ParkourCourses = require(Shared.ParkourCourses)
+local PitService = require(ServerScriptService.Server.PitService)
+local ParkourService = require(ServerScriptService.Server.ParkourService)
+
+local SLOT = 12
+
+local function parkourOf(slot: number): Instance?
+	local root = workspace:FindFirstChild("Pits")
+	local folder = root and root:FindFirstChild("Slot_" .. slot)
+	return folder and folder:FindFirstChild("Parkour")
+end
+
+-- Arma el Pozo `pit` en el espacio de prueba, corre fn(parkour) y borra el espacio.
+local function withPit(pit: number, fn: (Instance) -> ())
+	PitService.clear(SLOT)
+	PitService.build(SLOT, 1, pit, 1, 1, nil)
+	local parkour = parkourOf(SLOT)
+	local ok, err = pcall(fn, parkour :: Instance)
+	PitService.clear(SLOT)
+	if not ok then
+		error(err, 0)
+	end
+end
+
+return {
+	["la caverna tiene inicio, todas las plataformas y la meta"] = function(t)
+		withPit(2, function(parkour)
+			t.truthy(parkour, "falta Parkour")
+			t.eq(#parkour.Plataformas:GetChildren(), #ParkourCourses[2].platforms)
+			t.truthy(parkour:FindFirstChild("Meta"), "falta la meta")
+			t.truthy(parkour:FindFirstChild("Inicio"), "falta el inicio")
+			for _, d in parkour:GetDescendants() do
+				if d:IsA("BasePart") and d.Transparency < 1 then
+					t.eq(d:GetAttribute("Unbreakable"), true, d:GetFullName())
+				end
+			end
+		end)
+	end,
+	["la meta y el inicio miden 24"] = function(t)
+		withPit(2, function(parkour)
+			t.eq(parkour.Inicio.Size.X, 24)
+			t.eq(parkour.Meta.Size.Z, 24)
+			t.near((parkour.Meta.Position + Vector3.new(0, parkour.Meta.Size.Y / 2, 0) - PitLayout.finishCenter(SLOT, 2)).Magnitude, 0, 0.01)
+		end)
+	end,
+	["el cofre y el portal quedan en la meta"] = function(t)
+		t.truthy((PitLayout.chestSpot(SLOT, 2) - PitLayout.finishCenter(SLOT, 2)).Magnitude < 13)
+		t.truthy((PitLayout.portalSpot(SLOT, 2) - PitLayout.finishCenter(SLOT, 2)).Magnitude < 13)
+		withPit(2, function()
+			local chest = PitService.chest(SLOT)
+			t.truthy(chest, "falta el cofre")
+			local d = chest.Position - PitLayout.finishCenter(SLOT, 2)
+			t.truthy(math.abs(d.X) < 12 and math.abs(d.Z) < 12, "el cofre no está sobre la meta")
+		end)
+	end,
+	["no se sale del espacio"] = function(t)
+		for _, pit in { 1, 5, 10 } do
+			withPit(pit, function(parkour)
+				local x0 = PitLayout.slotOrigin(SLOT).X
+				for _, d in parkour:GetDescendants() do
+					if d:IsA("BasePart") then
+						local reach = math.abs(d.Position.X - x0) + d.Size.X / 2
+						t.truthy(reach <= Config.Parkour.HalfWidthX + 16 + 0.01, "pozo " .. pit .. ": " .. d:GetFullName())
+					end
+				end
+			end)
+		end
+	end,
+	["el Pozo 10 arma su caverna sin cofre ni portal"] = function(t)
+		withPit(10, function(parkour)
+			t.truthy(parkour:FindFirstChild("Meta"), "falta la meta")
+			t.eq(PitService.chest(SLOT), nil)
+			t.eq(workspace.Pits["Slot_" .. SLOT]:FindFirstChild("Prop_Chest", true), nil)
+		end)
+	end,
+	["el atajo y el reinicio llevan dueño y su etiqueta"] = function(t)
+		local CollectionService = game:GetService("CollectionService")
+		withPit(2, function(parkour)
+			t.eq(parkour.Atajo:GetAttribute("Owner"), 1)
+			t.truthy(CollectionService:HasTag(parkour.Atajo, "ParkourShortcut"))
+			t.eq(parkour.Reinicio:GetAttribute("Owner"), 1)
+			t.truthy(CollectionService:HasTag(parkour.Reinicio, "ParkourRestart"))
+		end)
+	end,
+	["boxOf da el inicio, las plataformas y la meta"] = function(t)
+		withPit(2, function()
+			local boxOf = ParkourService.boxOf(SLOT)
+			local start = boxOf(0)
+			t.near((start.center - (PitLayout.startStand(SLOT) - Vector3.new(0, 3, 0))).Magnitude, 0, 0.01)
+			local n = #ParkourCourses[2].platforms
+			t.near((boxOf(n + 1).center - PitLayout.finishCenter(SLOT, 2)).Magnitude, 0, 0.01)
+			local p1 = ParkourCourses[2].platforms[1]
+			t.near((boxOf(1).center - (PitLayout.courseOrigin(SLOT) + Vector3.new(p1.x, p1.y, p1.z))).Magnitude, 0, 0.05)
+		end)
+	end,
+	["clear borra la caverna"] = function(t)
+		PitService.build(SLOT, 1, 2, 1, 1, nil)
+		t.truthy(parkourOf(SLOT))
+		PitService.clear(SLOT)
+		t.eq(parkourOf(SLOT), nil)
+	end,
+}

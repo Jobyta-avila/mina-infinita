@@ -12,6 +12,7 @@ local PitLayout = require(Shared.PitLayout)
 local PitMemory = require(script.Parent.PitMemory)
 local VeinService = require(script.Parent.VeinService)
 local RoomDecor = require(Shared.RoomDecor)
+local ParkourService = require(script.Parent.ParkourService)
 
 local Pit = Config.Pit
 
@@ -134,11 +135,11 @@ local function buildPlatform(slot: number, structure: Instance)
 	folder.Parent = structure
 end
 
--- Cuatro faroles en la sala, uno por pared, por dentro y centrados. Van en su carpeta para que paint no los pinte.
+-- Cuatro faroles sobre los bordes de la plataforma de inicio del parkour, centrados. Van en su carpeta para que paint no los pinte.
 local function buildLanterns(slot: number, structure: Instance)
 	local origin = PitLayout.slotOrigin(slot)
 	local inner = Pit.Width * Pit.BlockSize
-	local y = PitLayout.roomFloorY(slot) + Config.Room.LanternHeight
+	local y = PitLayout.startStand(slot).Y - 3 + Config.Room.LanternHeight
 	local models = ServerStorage:FindFirstChild("Modelos")
 	local template = models and models:FindFirstChild("Prop_WallLantern")
 	local folder = Instance.new("Folder")
@@ -197,7 +198,7 @@ local function wallModule(template: BasePart, name: string, size: Vector3, posit
 end
 
 -- Paneles de Blender (Modelos.Wall_Panel, opcional Wall_PanelAlt y Wall_Trim) sobre las cuatro caras interiores:
--- uno por capa, desde el piso de la sala hasta `top`, más una cornisa arriba y un poste en cada esquina.
+-- uno por capa, desde la base de la capa 30 hasta `top`, más una cornisa arriba y un poste en cada esquina.
 -- Devuelve false si no está Wall_Panel; entonces las paredes quedan como piezas lisas.
 local function buildPanels(slot: number, structure: Instance, top: number): boolean
 	local models = ServerStorage:FindFirstChild("Modelos")
@@ -211,7 +212,7 @@ local function buildPanels(slot: number, structure: Instance, top: number): bool
 	local origin = PitLayout.slotOrigin(slot)
 	local inner = Pit.Width * Pit.BlockSize
 	local B = Pit.BlockSize
-	local bottom = PitLayout.roomFloorY(slot)
+	local bottom = PitLayout.courseOrigin(slot).Y
 	local rows = math.round((top - bottom) / B)
 	local reach = inner / 2 + PANEL_DEPTH / 2
 	local folder = Instance.new("Folder")
@@ -256,17 +257,17 @@ local function buildPanels(slot: number, structure: Instance, top: number): bool
 	return true
 end
 
--- Paredes y suelo de roca madre: se crean una vez por espacio y no se borran.
+-- Paredes del pozo hasta la capa 30 (debajo está la caverna del parkour): se crean una vez por espacio y no se borran.
 -- Con paneles de Blender, la pared lisa se corre hacia afuera y queda detrás de ellos.
 local function buildStructure(slot: number, slotFolder: Instance)
 	local structure = Instance.new("Folder")
 	structure.Name = "Structure"
 	local origin = PitLayout.slotOrigin(slot)
 	local inner = Pit.Width * Pit.BlockSize
-	local depth = (Pit.Layers + Pit.RoomLayers) * Pit.BlockSize -- el pozo y la sala del fondo
+	local depth = Pit.Layers * Pit.BlockSize -- hasta la cara inferior de la capa 30
 	local above = 12
 	local thick = 2
-	local height = depth + above + thick -- hasta la base de la roca madre
+	local height = depth + above
 	local centerY = origin.Y + above - height / 2
 	local inset = if buildPanels(slot, structure, origin.Y + above) then PANEL_DEPTH else 0
 	local wallThick = thick - inset
@@ -276,13 +277,12 @@ local function buildStructure(slot: number, slotFolder: Instance)
 	wallPart("ParedSur", Vector3.new(span + wallThick * 2, height, wallThick), Vector3.new(origin.X, centerY, origin.Z + offset), structure)
 	wallPart("ParedOeste", Vector3.new(wallThick, height, span), Vector3.new(origin.X - offset, centerY, origin.Z), structure)
 	wallPart("ParedEste", Vector3.new(wallThick, height, span), Vector3.new(origin.X + offset, centerY, origin.Z), structure)
-	wallPart("RocaMadre", Vector3.new(inner + thick * 2, thick, inner + thick * 2), Vector3.new(origin.X, origin.Y - depth - thick / 2, origin.Z), structure)
 	buildLanterns(slot, structure)
 	buildPlatform(slot, structure)
 	structure.Parent = slotFolder
 end
 
--- Pinta paredes y roca madre con el bioma del pozo.
+-- Pinta las paredes con el bioma del pozo.
 local function paint(slotFolder: Instance, pitDef: Config.PitDef)
 	local structure = slotFolder:FindFirstChild("Structure")
 	if not structure then
@@ -401,9 +401,8 @@ local function chestGlow(base: BasePart)
 	attachment.Parent = base
 end
 
--- Motas que flotan despacio por toda la sala.
-local function motes(slot: number, parent: Instance)
-	local origin = PitLayout.slotOrigin(slot)
+-- Motas que flotan despacio sobre la meta del parkour.
+local function motes(slot: number, pit: number, parent: Instance)
 	local inner = Pit.Width * Pit.BlockSize
 	local height = Pit.RoomLayers * Pit.BlockSize
 	local box = Instance.new("Part")
@@ -414,7 +413,7 @@ local function motes(slot: number, parent: Instance)
 	box.CanTouch = false
 	box.Transparency = 1
 	box.Size = Vector3.new(inner - 2, height - 4, inner - 2)
-	box.Position = Vector3.new(origin.X, PitLayout.roomFloorY(slot) + height / 2, origin.Z)
+	box.Position = PitLayout.finishCenter(slot, pit) + Vector3.new(0, height / 2, 0)
 	local fx = Instance.new("ParticleEmitter")
 	fx.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 	fx.Color = ColorSequence.new(Color3.fromRGB(220, 200, 255))
@@ -432,15 +431,14 @@ local function motes(slot: number, parent: Instance)
 end
 
 -- Copia la plantilla del pozo (ServerStorage.Modelos.SalaDecor o la de decorTemplate: Model con PrimaryPart en el centro del suelo de la sala) como carpeta Decor.
-local function buildDecor(slot: number, pitDef: Config.PitDef)
+local function buildDecor(slot: number, pit: number, pitDef: Config.PitDef)
 	local decor = Instance.new("Folder")
 	decor.Name = "Decor"
 	local models = ServerStorage:FindFirstChild("Modelos")
 	local template = models and models:FindFirstChild(RoomDecor.templateName(pitDef))
 	if template and template:IsA("Model") and template.PrimaryPart then
 		local copy = template:Clone()
-		local origin = PitLayout.slotOrigin(slot)
-		copy:PivotTo(CFrame.new(origin.X, PitLayout.roomFloorY(slot), origin.Z))
+		copy:PivotTo(CFrame.new(PitLayout.finishCenter(slot, pit)))
 		local anchor = copy.PrimaryPart
 		for _, item in copy:GetChildren() do
 			if item ~= anchor then
@@ -456,12 +454,12 @@ local function buildDecor(slot: number, pitDef: Config.PitDef)
 		end
 		RoomDecor.paint(decor, pitDef)
 	end
-	motes(slot, decor)
+	motes(slot, pit, decor)
 	decor.Parent = slotFolder(slot)
 end
 
 local function buildChest(slot: number, ownerUserId: number, pit: number, tier: number, decorated: boolean)
-	local spot = PitLayout.chestSpot(slot, decorated)
+	local spot = PitLayout.chestSpot(slot, pit, decorated)
 	local models = ServerStorage:FindFirstChild("Modelos")
 	local template = models and models:FindFirstChild("Prop_Chest")
 	local chest: Model
@@ -565,6 +563,7 @@ function PitService.build(slot: number, ownerUserId: number, pit: number, fromLa
 	PitService.clear(slot)
 	local pitDef = Config.Pits[pit]
 	paint(slotFolder(slot), pitDef)
+	ParkourService.build(slot, ownerUserId, pit) -- la caverna con el recorrido; la meta lleva decoración, cofre y portal
 	local from = math.clamp(fromLayer, 1, Pit.Layers)
 	local upto = math.clamp(uptoLayer, 1, Pit.Layers)
 	local to = math.min(upto + Pit.PreloadLayers, Pit.Layers)
@@ -573,7 +572,7 @@ function PitService.build(slot: number, ownerUserId: number, pit: number, fromLa
 	current[slot] = pit
 	memories[slot] = mem
 	if pitDef.roomDecor then
-		buildDecor(slot, pitDef)
+		buildDecor(slot, pit, pitDef)
 	end
 	if pitDef.chestTier then
 		buildChest(slot, ownerUserId, pit, pitDef.chestTier, pitDef.roomDecor == true)
@@ -620,6 +619,7 @@ end
 
 function PitService.clear(slot: number)
 	VeinService.clear(slot) -- apaga la veta y cancela su hilo
+	ParkourService.clear(slot)
 	local root = workspace:FindFirstChild("Pits")
 	local folder = root and root:FindFirstChild("Slot_" .. slot)
 	local blocks = folder and folder:FindFirstChild("Blocks")
@@ -654,7 +654,7 @@ end
 local PORTAL_COLOR = Color3.fromRGB(150, 90, 255)
 local PORTAL_LIGHT_COLOR = Color3.fromRGB(150, 80, 200)
 
--- Crea el portal sobre la roca madre, tapado por la capa 30, si el pozo actual lleva a otro.
+-- Crea el portal sobre la meta del parkour si el pozo actual lleva a otro.
 function PitService.openPortal(slot: number, ownerUserId: number, actionText: string): BasePart?
 	local pit = current[slot]
 	local def = pit and Config.Pits[pit]
@@ -664,7 +664,7 @@ function PitService.openPortal(slot: number, ownerUserId: number, actionText: st
 	end
 	-- Color del pozo de destino; sin él, morado y el modelo sin teñir.
 	local tint = Config.Pits[portalTo] and Config.Pits[portalTo].portalColor
-	local spot = PitLayout.portalSpot(slot) -- en el suelo de la sala, junto a la pared norte
+	local spot = PitLayout.portalSpot(slot, pit :: number) -- sobre la meta, junto al borde norte
 	local thickness = 0.4
 	local floorY = spot.Y
 	local portal = Instance.new("Part")

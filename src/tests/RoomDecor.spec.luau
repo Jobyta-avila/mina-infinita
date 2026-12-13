@@ -42,7 +42,7 @@ return {
 		local bottom = base.Position.Y - base.Size.Y / 2
 		PitService.clear(SLOT)
 		t.truthy(decor, "no hay Decor")
-		t.near(bottom, PitLayout.roomFloorY(SLOT) + Config.Room.ChestPedestalHeight, 0.01)
+		t.near(bottom, PitLayout.finishCenter(SLOT, 3).Y + Config.Room.ChestPedestalHeight, 0.01)
 	end,
 	["el Pozo 2 lleva decoración con dos colores"] = function(t)
 		t.eq(Config.Pits[2].roomDecor, true)
@@ -50,10 +50,10 @@ return {
 		t.eq(Config.Pits[4].roomDecor, nil)
 	end,
 	["el cofre elevado queda a la altura del pedestal"] = function(t)
-		local floor = PitLayout.roomFloorY(1)
-		t.near(PitLayout.chestSpot(1, true).Y, floor + Config.Room.ChestPedestalHeight, 0.001)
-		t.near(PitLayout.chestSpot(1).Y, floor, 0.001)
-		t.near(PitLayout.chestSpot(1, true).Z, PitLayout.chestSpot(1).Z, 0.001)
+		local floor = PitLayout.finishCenter(1, 1).Y
+		t.near(PitLayout.chestSpot(1, 1, true).Y, floor + Config.Room.ChestPedestalHeight, 0.001)
+		t.near(PitLayout.chestSpot(1, 1).Y, floor, 0.001)
+		t.near(PitLayout.chestSpot(1, 1, true).Z, PitLayout.chestSpot(1, 1).Z, 0.001)
 	end,
 	["los cristales alternan los dos colores del pozo"] = function(t)
 		local def = Config.Pits[2]
@@ -77,7 +77,7 @@ return {
 		PitService.clear(SLOT)
 		local decorAfterClear = slotFolder():FindFirstChild("Decor")
 		t.truthy(decor, "no hay Decor")
-		t.near(bottom, PitLayout.roomFloorY(SLOT) + Config.Room.ChestPedestalHeight, 0.01, "cofre sobre el pedestal")
+		t.near(bottom, PitLayout.finishCenter(SLOT, 2).Y + Config.Room.ChestPedestalHeight, 0.01, "cofre sobre el pedestal")
 		t.eq(fxOn, true)
 		t.eq(fxAfter, false)
 		t.near(bright or 0, 1.2, 0.001)
@@ -99,7 +99,7 @@ return {
 		local fx = chestFx()
 		PitService.clear(SLOT)
 		t.eq(decor, nil)
-		t.near(bottom, PitLayout.roomFloorY(SLOT), 0.01)
+		t.near(bottom, PitLayout.finishCenter(SLOT, 4).Y, 0.01)
 		t.eq(fx, nil)
 	end,
 }

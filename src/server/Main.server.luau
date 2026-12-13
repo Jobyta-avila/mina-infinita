@@ -21,6 +21,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local PlayerState = require(script.Parent.PlayerState)
 local Kit = require(script.Parent.Kit)
 local PitService = require(script.Parent.PitService)
+local ParkourService = require(script.Parent.ParkourService)
 local MiningService = require(script.Parent.MiningService)
 local ShopService = require(script.Parent.ShopService)
 local Prompts = require(script.Parent.Prompts)
@@ -434,6 +435,8 @@ Remotes.get("Travel").OnServerEvent:Connect(function(player: Player, dest: any)
 		end
 	end
 end)
+
+ParkourService.start() -- mueve las plataformas móviles de los espacios armados
 
 Prompts.setup({
 	MineEntrance = function(player: Player)

@@ -47,7 +47,7 @@ local function withPortalTemplate(template, fn)
 end
 
 local function floorTop()
-	return PitLayout.roomFloorY(SLOT)
+	return PitLayout.finishCenter(SLOT, 1).Y -- en estas pruebas el portal es el del Pozo 1, sobre su meta
 end
 
 local function fakePortal(owner, to)
@@ -670,7 +670,7 @@ return {
 			PitService.build(SLOT, OWNER, 1, 30, 30)
 			local portal = PitService.openPortal(SLOT, OWNER, "x")
 			local placed = portal:FindFirstChildWhichIsA("MeshPart")
-			local spot = PitLayout.portalSpot(SLOT)
+			local spot = PitLayout.portalSpot(SLOT, 1)
 			bottom = placed.Position.Y - placed.Size.Y / 2
 			offX = placed.Position.X - spot.X
 			offZ = placed.Position.Z - spot.Z

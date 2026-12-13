@@ -1,0 +1,322 @@
+--!strict
+-- Parkour de la sala del fondo: arma la caverna de cada espacio (Slot_<n>.Parkour) con el recorrido de
+-- shared/ParkourCourses, mueve las plataformas móviles y hace desaparecer las que desaparecen.
+-- Etapa 1: bloques simples del color del pozo (las piezas de Blender vienen en otros planes).
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local PitLayout = require(Shared.PitLayout)
+local ParkourCourses = require(Shared.ParkourCourses)
+local ParkourGen = require(Shared.ParkourGen)
+local ParkourRun = require(script.Parent.ParkourRun)
+
+local P = Config.Parkour
+local Pit = Config.Pit
+
+local ParkourService = {}
+
+type Mover = { constraint: PrismaticConstraint, amp: number, period: number, phase: number }
+
+type Built = {
+	pit: number,
+	owner: number,
+	course: ParkourGen.Course,
+	folder: Folder,
+	pieces: { [number]: BasePart }, -- 0 = inicio, 1..n = plataformas, n + 1 = meta
+	movers: { Mover },
+	vanishing: { [number]: boolean }, -- índices que están desapareciendo ahora
+}
+
+local built: { [number]: Built } = {}
+
+local MARGIN = 16 -- de la caja del recorrido a las paredes de la caverna
+local WALL = 2 -- grosor de paredes, techo y suelo
+local SHAFT = Pit.Width * Pit.BlockSize -- ancho del pozo (el hueco del techo)
+
+local function slotFolder(slot: number): Instance?
+	local root = workspace:FindFirstChild("Pits")
+	return root and root:FindFirstChild("Slot_" .. slot)
+end
+
+local function block(name: string, size: Vector3, position: Vector3, color: Color3, material: Enum.Material, parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.Position = position
+	part.Color = color
+	part.Material = material
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part:SetAttribute("Unbreakable", true)
+	part.Parent = parent
+	return part
+end
+
+local function lighten(c: Color3, k: number): Color3
+	return c:Lerp(Color3.new(1, 1, 1), k)
+end
+
+-- Luz cálida colgada sobre una pieza.
+local function addLight(part: BasePart, range: number)
+	local light = Instance.new("PointLight")
+	light.Color = Config.Room.LanternColor
+	light.Range = range
+	light.Brightness = 0.8
+	light.Parent = part
+end
+
+-- Plataforma móvil: pieza suelta unida a un ancla invisible con un PrismaticConstraint en modo Servo.
+local function makeMover(part: Part, p: ParkourGen.Platform, parent: Instance): Mover
+	local anchor = Instance.new("Part")
+	anchor.Name = part.Name .. "_Ancla"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one
+	anchor.CFrame = part.CFrame
+	anchor:SetAttribute("Unbreakable", true)
+	anchor.Parent = parent
+
+	-- el eje del Prismatic es el X de la Attachment0: para moverse en Z se gira 90° sobre Y
+	local rot = if p.az ~= 0 then CFrame.Angles(0, math.rad(90), 0) else CFrame.identity
+	local a0 = Instance.new("Attachment")
+	a0.Name = "Eje"
+	a0.CFrame = rot
+	a0.Parent = anchor
+	local a1 = Instance.new("Attachment")
+	a1.Name = "Eje"
+	a1.CFrame = rot
+	a1.Parent = part
+
+	local amp = math.max(math.abs(p.ax), math.abs(p.az))
+	local slider = Instance.new("PrismaticConstraint")
+	slider.Attachment0 = a0
+	slider.Attachment1 = a1
+	slider.ActuatorType = Enum.ActuatorType.Servo
+	slider.ServoMaxForce = 1e7
+	slider.Speed = 4 * amp / math.max(p.period, 0.5) -- recorre 2·amp cada medio período
+	slider.LimitsEnabled = true
+	slider.LowerLimit = -amp
+	slider.UpperLimit = amp
+	slider.TargetPosition = amp
+	slider.Parent = part
+
+	local level = Instance.new("AlignOrientation")
+	level.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	level.Attachment0 = a1
+	level.RigidityEnabled = true
+	level.CFrame = CFrame.identity
+	level.Parent = part
+
+	part.Anchored = false
+	part.Parent = parent
+	return { constraint = slider, amp = amp, period = p.period, phase = 0 }
+end
+
+-- Paredes, techo con el hueco del pozo y suelo de caída alrededor de la caja del recorrido.
+local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Config.PitDef, parent: Instance)
+	local origin = PitLayout.courseOrigin(slot)
+	local limit = P.HalfWidthX + MARGIN
+	local minX, maxX = -P.EndSize / 2, P.EndSize / 2
+	local minZ, maxZ = -P.EndSize / 2, P.EndSize / 2
+	local function grow(x: number, z: number, half: number)
+		minX, maxX = math.min(minX, x - half), math.max(maxX, x + half)
+		minZ, maxZ = math.min(minZ, z - half), math.max(maxZ, z + half)
+	end
+	for _, p in course.platforms do
+		grow(p.x, p.z, p.size / 2 + math.max(math.abs(p.ax), math.abs(p.az)))
+	end
+	grow(course.finish.x, course.finish.z, P.EndSize / 2)
+	minX, maxX = math.max(minX - MARGIN, -limit), math.min(maxX + MARGIN, limit)
+	minZ, maxZ = minZ - MARGIN, maxZ + MARGIN
+	local killY = -P.StartDrop - P.KillDepth
+	local floorTop = killY - 4 -- el torso de quien pisa el suelo queda bajo la línea de caída
+	local top = WALL -- el techo va de la cara inferior de la capa 30 hacia arriba
+	local bottom = floorTop - WALL
+	local height = top - bottom
+	local cx, cz = (minX + maxX) / 2, (minZ + maxZ) / 2
+	local w, d = maxX - minX, maxZ - minZ
+	local cavern = Instance.new("Folder")
+	cavern.Name = "Caverna"
+	local color, material = pitDef.wallColor, pitDef.wallMaterial
+	local function at(x: number, y: number, z: number): Vector3
+		return origin + Vector3.new(x, y, z)
+	end
+	-- paredes por dentro del límite del espacio
+	block("ParedOeste", Vector3.new(WALL, height, d), at(minX + WALL / 2, (top + bottom) / 2, cz), color, material, cavern)
+	block("ParedEste", Vector3.new(WALL, height, d), at(maxX - WALL / 2, (top + bottom) / 2, cz), color, material, cavern)
+	block("ParedNorte", Vector3.new(w, height, WALL), at(cx, (top + bottom) / 2, minZ + WALL / 2), color, material, cavern)
+	block("ParedSur", Vector3.new(w, height, WALL), at(cx, (top + bottom) / 2, maxZ - WALL / 2), color, material, cavern)
+	-- techo en cuatro losas alrededor del hueco del pozo (24 × 24 en el centro)
+	local h = SHAFT / 2
+	local ty = WALL / 2
+	block("TechoNorte", Vector3.new(w, WALL, -h - minZ), at(cx, ty, (minZ - h) / 2), color, material, cavern)
+	block("TechoSur", Vector3.new(w, WALL, maxZ - h), at(cx, ty, (maxZ + h) / 2), color, material, cavern)
+	block("TechoOeste", Vector3.new(-h - minX, WALL, SHAFT), at((minX - h) / 2, ty, 0), color, material, cavern)
+	block("TechoEste", Vector3.new(maxX - h, WALL, SHAFT), at((maxX + h) / 2, ty, 0), color, material, cavern)
+	-- suelo de caída, más oscuro
+	local floor = block("SueloCaida", Vector3.new(w, WALL, d), at(cx, floorTop - WALL / 2, cz), color:Lerp(Color3.new(), 0.4), material, cavern)
+	floor:SetAttribute("ParkourFloor", true)
+	cavern.Parent = parent
+end
+
+function ParkourService.build(slot: number, ownerUserId: number, pit: number)
+	ParkourService.clear(slot)
+	local course = ParkourCourses[pit]
+	local pitDef = Config.Pits[pit]
+	local root = slotFolder(slot)
+	if not course or not pitDef or not root then
+		return
+	end
+	local origin = PitLayout.courseOrigin(slot)
+	local folder = Instance.new("Folder")
+	folder.Name = "Parkour"
+	local pieces: { [number]: BasePart } = {}
+	local movers: { Mover } = {}
+	local endColor = lighten(pitDef.wallColor, 0.25)
+	local colors = pitDef.decorColors
+	local stepColor = if colors and colors[1] then colors[1] else lighten(pitDef.wallColor, 0.45)
+	local T = P.Thickness
+
+	local start = block("Inicio", Vector3.new(P.EndSize, T, P.EndSize), origin + Vector3.new(0, -P.StartDrop - T / 2, 0), endColor, pitDef.wallMaterial, folder)
+	addLight(start, 40)
+	pieces[0] = start
+
+	local steps = Instance.new("Folder")
+	steps.Name = "Plataformas"
+	steps.Parent = folder
+	for i, p in course.platforms do
+		local part = block("P" .. i, Vector3.new(p.size, T, p.size), origin + Vector3.new(p.x, p.y - T / 2, p.z), stepColor, Enum.Material.SmoothPlastic, steps)
+		part:SetAttribute("Index", i)
+		part:SetAttribute("Kind", p.kind)
+		if p.kind == "Vanishing" then
+			part.Material = Enum.Material.Glass
+			part.Transparency = 0.25
+			part.Color = lighten(stepColor, 0.35)
+		elseif p.kind == "Moving" then
+			part.Material = Enum.Material.Metal
+			table.insert(movers, makeMover(part, p, steps))
+		end
+		if i % 4 == 0 then
+			addLight(part, 30)
+		end
+		pieces[i] = part
+	end
+
+	local finishTop = PitLayout.finishCenter(slot, pit)
+	local finish = block("Meta", Vector3.new(P.EndSize, T, P.EndSize), finishTop - Vector3.new(0, T / 2, 0), endColor, pitDef.wallMaterial, folder)
+	addLight(finish, 40)
+	pieces[#course.platforms + 1] = finish
+
+	-- puerta-ascensor del atajo, en el borde oeste del inicio
+	local shortcut = block("Atajo", Vector3.new(1, 8, 6), origin + Vector3.new(-P.EndSize / 2 + 1.5, -P.StartDrop + 4, 0), Color3.fromRGB(150, 105, 60), Enum.Material.Wood, folder)
+	shortcut:SetAttribute("Owner", ownerUserId)
+	CollectionService:AddTag(shortcut, "ParkourShortcut")
+	-- volver al inicio, en el borde oeste de la meta
+	local restart = block("Reinicio", Vector3.new(1, 8, 6), finishTop + Vector3.new(-P.EndSize / 2 + 1.5, 4, 0), Color3.fromRGB(150, 105, 60), Enum.Material.Wood, folder)
+	restart:SetAttribute("Owner", ownerUserId)
+	CollectionService:AddTag(restart, "ParkourRestart")
+
+	buildCavern(slot, course, pitDef, folder)
+	folder.Parent = root
+	for _, m in movers do
+		local part = m.constraint.Parent :: BasePart
+		part:SetNetworkOwner(nil) -- el servidor manda: los demás jugadores la ven igual (solo dentro de workspace)
+	end
+	built[slot] = {
+		pit = pit,
+		owner = ownerUserId,
+		course = course,
+		folder = folder,
+		pieces = pieces,
+		movers = movers,
+		vanishing = {},
+	}
+end
+
+-- Caja actual de cada índice (las móviles, donde estén ahora). Sin caverna, cajas lejanas que nadie pisa.
+function ParkourService.boxOf(slot: number): (index: number) -> ParkourRun.Box
+	return function(index: number): ParkourRun.Box
+		local b = built[slot]
+		local part = b and b.pieces[index]
+		if not part or not part.Parent then
+			return { center = Vector3.new(0, -1e6, 0), size = Vector3.zero }
+		end
+		if b.vanishing[index] and not part.CanCollide then
+			return { center = Vector3.new(0, -1e6, 0), size = Vector3.zero } -- desaparecida: no se puede pisar
+		end
+		return { center = part.Position + Vector3.new(0, part.Size.Y / 2, 0), size = part.Size }
+	end
+end
+
+-- Pozo y recorrido armados en el espacio (nil si no hay caverna).
+function ParkourService.courseOf(slot: number): ParkourGen.Course?
+	local b = built[slot]
+	return b and b.course
+end
+
+function ParkourService.clear(slot: number)
+	built[slot] = nil
+	local root = slotFolder(slot)
+	local folder = root and root:FindFirstChild("Parkour")
+	if folder then
+		folder:Destroy()
+	end
+end
+
+-- La plataforma que desaparece se va VanishDelay después de pisarla y vuelve VanishSeconds después.
+function ParkourService.touchVanishing(slot: number, index: number)
+	local b = built[slot]
+	local part = b and b.pieces[index]
+	if not b or not part or b.vanishing[index] or part:GetAttribute("Kind") ~= "Vanishing" then
+		return
+	end
+	b.vanishing[index] = true
+	local folder = b.folder
+	task.delay(P.VanishDelay, function()
+		if built[slot] ~= b or not part.Parent then
+			return
+		end
+		part.CanCollide = false
+		part.Transparency = 0.9
+		task.delay(P.VanishSeconds, function()
+			if built[slot] ~= b or not part.Parent or folder.Parent == nil then
+				return
+			end
+			part.CanCollide = true
+			part.Transparency = 0.25
+			b.vanishing[index] = nil
+		end)
+	end)
+end
+
+-- Un solo bucle mueve todas las plataformas móviles de los espacios armados.
+local started = false
+function ParkourService.start()
+	if started then
+		return
+	end
+	started = true
+	task.spawn(function()
+		while true do
+			local dt = task.wait(0.1)
+			for _, b in built do
+				for _, m in b.movers do
+					m.phase += dt
+					if m.phase >= m.period / 2 then
+						m.phase -= m.period / 2
+						m.constraint.TargetPosition = -m.constraint.TargetPosition
+					end
+				end
+			end
+		end
+	end)
+end
+
+return ParkourService

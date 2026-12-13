@@ -356,20 +356,18 @@ return {
 		-- el piso (base + PlatformModelDeck) queda a Origin.Y + PlatformHeight
 		local deckY = position.Y - 10 + Config.Pit.PlatformModelDeck
 		t.truthy(math.abs(deckY - (origin.Y + Config.Pit.PlatformHeight)) < 0.01, "piso a otra altura")
-		t.eq(count, 7, "paredes, roca madre, carpeta de faroles y una sola plataforma")
+		t.eq(count, 6, "paredes, carpeta de faroles y una sola plataforma")
 	end,
-	["la roca madre queda bajo la sala"] = function(t)
+	["las paredes del pozo terminan en la capa 30 y no hay roca madre"] = function(t)
 		PitService.clear(SLOT)
 		PitService.build(SLOT, 1, 1, 1, 1)
 		local structure = workspace.Pits["Slot_" .. SLOT].Structure
-		local rock = structure.RocaMadre
 		local north = structure.ParedNorte
-		local rockTop = rock.Position.Y + rock.Size.Y / 2
-		local rockBottom = rock.Position.Y - rock.Size.Y / 2
 		local wallBottom = north.Position.Y - north.Size.Y / 2
+		local rock = structure:FindFirstChild("RocaMadre")
 		PitService.clear(SLOT)
-		t.near(rockTop, PitLayout.roomFloorY(SLOT), 0.01, "cara superior de la roca madre")
-		t.truthy(wallBottom <= rockBottom + 0.01, "la pared queda por encima de la base de la roca madre")
+		t.eq(rock, nil, "la roca madre taparía la caverna")
+		t.near(wallBottom, PitLayout.courseOrigin(SLOT).Y, 0.01, "base de la pared")
 	end,
 	["la sala tiene 4 faroles encendidos"] = function(t)
 		PitService.clear(SLOT)
@@ -393,7 +391,7 @@ return {
 		t.eq(count, 4)
 		t.eq(lit, 4, "faroles con luz")
 		for _, y in heights do
-			t.near(y, PitLayout.roomFloorY(SLOT) + Config.Room.LanternHeight, 1)
+			t.near(y, PitLayout.startStand(SLOT).Y - 3 + Config.Room.LanternHeight, 1)
 		end
 	end,
 	["la luz de los faroles es tenue y casi blanca (no tiñe la sala)"] = function(t)
@@ -541,7 +539,7 @@ return {
 		local inner = Config.Pit.Width * Config.Pit.BlockSize
 		local B = Config.Pit.BlockSize
 		local origin = PitLayout.slotOrigin(WALL_SLOT)
-		local floorY = PitLayout.roomFloorY(WALL_SLOT)
+		local floorY = PitLayout.courseOrigin(WALL_SLOT).Y -- las paredes del pozo terminan en la capa 30
 		local panels, alts, trims, problems = 0, 0, 0, {}
 		local wallTop, northFront, colorBefore, colorAfter
 		withWallModels(panel, alt, function(slot)

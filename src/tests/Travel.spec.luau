@@ -176,7 +176,7 @@ return {
 		local result = TravelService.toRoom(player, s, 2)
 		local slot = s.slot :: number
 		local position = model:GetPivot().Position
-		local expected = PitLayout.roomStandPosition(slot)
+		local expected = PitLayout.roomStandPosition(slot, 2)
 		cleanup(s, model)
 		t.eq(result, "Ok")
 		t.eq(s.pit, 2)
