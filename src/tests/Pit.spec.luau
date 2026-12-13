@@ -623,4 +623,31 @@ return {
 		t.eq(colorBefore, Config.Pits[1].wallColor)
 		t.eq(colorAfter, Config.Pits[2].wallColor)
 	end,
+	["un espacio que venía guardado en el lugar se arma de nuevo"] = function(t)
+		local STALE = 15
+		local root = workspace:FindFirstChild("Pits") or Instance.new("Folder")
+		root.Name = "Pits"
+		root.Parent = workspace
+		local old = Instance.new("Folder")
+		old.Name = "Slot_" .. STALE
+		local structure = Instance.new("Folder")
+		structure.Name = "Structure"
+		local rock = Instance.new("Part")
+		rock.Name = "RocaMadre"
+		rock.Anchored = true
+		rock.Parent = structure
+		structure.Parent = old
+		Instance.new("Folder", old).Name = "Blocks"
+		old.Parent = root
+		PitService.build(STALE, OWNER_ID, 1, 1, 1)
+		local folder = root:FindFirstChild("Slot_" .. STALE)
+		local hasRock = folder and folder.Structure:FindFirstChild("RocaMadre") ~= nil
+		local hasWall = folder and folder.Structure:FindFirstChild("ParedNorte") ~= nil
+		PitService.clear(STALE)
+		if folder then
+			folder:Destroy()
+		end
+		t.eq(hasRock, false, "quedó la estructura vieja")
+		t.eq(hasWall, true)
+	end,
 }

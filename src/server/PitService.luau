@@ -305,12 +305,19 @@ local function paint(slotFolder: Instance, pitDef: Config.PitDef)
 	end
 end
 
+-- Espacios armados por este servidor. Uno que ya estaba (guardado en el lugar por una prueba en Edit) puede traer
+-- una estructura vieja, como la roca madre que taparía la caverna: se borra y se arma de nuevo.
+local builtHere: { [Instance]: boolean } = {}
+
 local function slotFolder(slot: number): Instance
 	local root = pitsFolder()
 	local name = "Slot_" .. slot
 	local folder = root:FindFirstChild(name)
-	if folder then
+	if folder and builtHere[folder] then
 		return folder
+	end
+	if folder then
+		folder:Destroy()
 	end
 	local created = Instance.new("Folder")
 	created.Name = name
@@ -318,6 +325,10 @@ local function slotFolder(slot: number): Instance
 	blocks.Name = "Blocks"
 	blocks.Parent = created
 	buildStructure(slot, created)
+	builtHere[created] = true
+	created.Destroying:Connect(function()
+		builtHere[created] = nil
+	end)
 	created.Parent = root
 	return created
 end
