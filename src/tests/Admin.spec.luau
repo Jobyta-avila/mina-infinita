@@ -201,4 +201,14 @@ return {
 		t.eq(s.equippedHat, "Acc_Hat_ClassicMiner")
 		t.eq(s.equippedBack, "")
 	end,
+	["apagar el modo prueba borra los parkour vencidos en prueba"] = function(t)
+		local s = midRound()
+		s.parkour = { [2] = 50000 }
+		AdminService.enable(s)
+		s.parkour[1] = 9149
+		s.parkour[2] = 30000
+		AdminService.disable(s)
+		t.eq(s.parkour[1], nil)
+		t.eq(s.parkour[2], 50000)
+	end,
 }
