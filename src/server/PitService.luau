@@ -400,7 +400,8 @@ end
 
 -- Las plantillas de decoración se hicieron con el cofre junto al borde +Z y el portal junto al -Z (donde se llega).
 -- Ahora el portal va al fondo (+Z) y el cofre a la derecha (-X): su pedestal y el marco del portal se mueven con
--- ellos, y las cajas, barriles, farol y pico viejo pasan del lado derecho al izquierdo (giro de media vuelta).
+-- ellos. Las cajas, barriles, farol y pico viejo se quitan: en su lado (+X, a la izquierda) va la puerta de volver al
+-- inicio, y juntos confundían.
 local OLD_CHEST = Vector3.new(0, 0, Pit.Width * Pit.BlockSize / 2 - Config.Room.ChestWallGap - 1.2)
 local OLD_PORTAL = Vector3.new(0, 0, -Pit.Width * Pit.BlockSize / 2 + Config.Room.PortalWallGap + 4)
 local SIDE_PROPS = { Sala_Crate = true, Sala_Barrel = true, Sala_FloorLantern = true, Sala_OldPickaxe = true }
@@ -411,11 +412,13 @@ local function arrangeDecor(decor: Instance, slot: number, pit: number)
 	local floorPortal = PitLayout.portalSpot(slot, pit)
 	local toChest = CFrame.new(floorChest) * CHEST_TURN * CFrame.new(center + OLD_CHEST):Inverse()
 	local toPortal = CFrame.new(floorPortal) * CFrame.Angles(0, math.pi, 0) * CFrame.new(center + OLD_PORTAL):Inverse()
-	local halfTurn = CFrame.new(center) * CFrame.Angles(0, math.pi, 0) * CFrame.new(center):Inverse()
 	for _, item in decor:GetChildren() do
+		if SIDE_PROPS[item.Name] then
+			item:Destroy()
+			continue
+		end
 		local move = if item.Name == "Sala_ChestPedestal" then toChest
 			elseif item.Name == "Sala_PortalFrame" then toPortal
-			elseif SIDE_PROPS[item.Name] then halfTurn
 			else nil
 		if move and item:IsA("Model") then
 			item:PivotTo(move * item:GetPivot())

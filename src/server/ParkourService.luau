@@ -249,8 +249,8 @@ function ParkourService.build(slot: number, ownerUserId: number, pit: number)
 	local shortcut = door("Atajo", origin + Vector3.new(0, -P.StartDrop, 0), Vector3.new(-1, 0, 0), folder)
 	shortcut:SetAttribute("Owner", ownerUserId)
 	CollectionService:AddTag(shortcut, "ParkourShortcut")
-	-- volver al inicio, en el borde por donde se llega a la meta (-Z): a la derecha queda el cofre y al fondo el portal
-	local restart = door("Reinicio", finishTop, Vector3.new(0, 0, -1), folder)
+	-- volver al inicio, a la izquierda de quien llega (borde +X), frente al cofre; al fondo queda el portal
+	local restart = door("Reinicio", finishTop, Vector3.new(1, 0, 0), folder)
 	restart:SetAttribute("Owner", ownerUserId)
 	CollectionService:AddTag(restart, "ParkourRestart")
 

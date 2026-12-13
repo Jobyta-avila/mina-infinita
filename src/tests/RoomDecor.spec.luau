@@ -102,7 +102,7 @@ return {
 		t.near(bottom, PitLayout.finishCenter(SLOT, 4).Y, 0.01)
 		t.eq(fx, nil)
 	end,
-	["en la meta, el pedestal va bajo el cofre, el marco bajo el portal y nada tapa el cofre"] = function(t)
+	["en la meta, el pedestal va bajo el cofre, el marco bajo el portal, sin cajas ni barriles, y la puerta a la izquierda"] = function(t)
 		PitService.build(SLOT, OWNER, 1, 1, 1)
 		local decor = slotFolder():FindFirstChild("Decor") :: Instance
 		local chestSpot = PitLayout.chestSpot(SLOT, 1, true)
@@ -129,11 +129,10 @@ return {
 		PitService.clear(SLOT)
 		t.truthy(pedestal and flat(pedestal, chestSpot) < 1.5, "el pedestal no está bajo el cofre")
 		t.truthy(frame and flat(frame, portalSpot) < 0.5, "el marco no está bajo el portal")
-		t.truthy(#props > 0, "faltan cajas y barriles")
-		for _, p in props do
-			t.truthy(flat(p, chestSpot) > 5, "una caja o barril tapa el cofre")
-			t.truthy(flat(p, door) > 5, "una caja o barril tapa la puerta")
-		end
+		t.eq(#props, 0, "quedan cajas, barriles, farol o pico viejo")
+		-- Se llega desde -Z: la izquierda es +X, enfrente del cofre.
+		t.truthy(door.X > center.X + 8, "la puerta no está a la izquierda")
+		t.truthy(math.abs(door.Z - center.Z) < 1, "la puerta no está centrada en su borde")
 		t.truthy(facing > 0.99, "el cofre no mira al centro")
 		t.truthy(flat(door, chestSpot) > 6, "la puerta tapa el cofre")
 		t.truthy(flat(door, portalSpot) > 6, "la puerta tapa el portal")
