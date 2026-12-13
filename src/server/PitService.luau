@@ -135,50 +135,6 @@ local function buildPlatform(slot: number, structure: Instance)
 	folder.Parent = structure
 end
 
--- Cuatro faroles sobre los bordes de la plataforma de inicio del parkour, centrados. Van en su carpeta para que paint no los pinte.
-local function buildLanterns(slot: number, structure: Instance)
-	local origin = PitLayout.slotOrigin(slot)
-	local inner = Pit.Width * Pit.BlockSize
-	local y = PitLayout.startStand(slot).Y - 3 + Config.Room.LanternHeight
-	local models = ServerStorage:FindFirstChild("Modelos")
-	local template = models and models:FindFirstChild("Prop_WallLantern")
-	local folder = Instance.new("Folder")
-	folder.Name = "Faroles"
-	local depth = 1 -- grosor del farol hacia el pozo
-	local reach = inner / 2 - depth / 2
-	local center = Vector3.new(origin.X, y, origin.Z)
-	local spots = {
-		Vector3.new(origin.X, y, origin.Z - reach),
-		Vector3.new(origin.X, y, origin.Z + reach),
-		Vector3.new(origin.X - reach, y, origin.Z),
-		Vector3.new(origin.X + reach, y, origin.Z),
-	}
-	for i, spot in spots do
-		local lamp: BasePart
-		if template and template:IsA("BasePart") then
-			lamp = template:Clone() :: BasePart
-		else
-			local simple = Instance.new("Part")
-			simple.Size = Vector3.new(1, 1.2, 1)
-			simple.Material = Enum.Material.Neon
-			simple.Color = Color3.fromRGB(255, 220, 90)
-			lamp = simple
-		end
-		lamp.Name = "Farol" .. i
-		lamp.Anchored = true
-		lamp.CanCollide = false
-		lamp:SetAttribute("Unbreakable", true)
-		lamp.CFrame = CFrame.lookAt(spot, center)
-		local light = Instance.new("PointLight")
-		light.Color = Config.Room.LanternColor
-		light.Range = Config.Room.LanternRange
-		light.Brightness = Config.Room.LanternBrightness
-		light.Parent = lamp
-		lamp.Parent = folder
-	end
-	folder.Parent = structure
-end
-
 local PANEL_DEPTH = 1 -- grosor de Wall_Panel; el frente queda al ras de la cara interior del pozo
 local PANEL_MATERIAL = Enum.Material.SmoothPlastic -- el modelo no tiene UV: un material con textura se vería raro
 local TRIM_SHADE = 0.35 -- la cornisa es el color de la pared oscurecido
@@ -277,7 +233,6 @@ local function buildStructure(slot: number, slotFolder: Instance)
 	wallPart("ParedSur", Vector3.new(span + wallThick * 2, height, wallThick), Vector3.new(origin.X, centerY, origin.Z + offset), structure)
 	wallPart("ParedOeste", Vector3.new(wallThick, height, span), Vector3.new(origin.X - offset, centerY, origin.Z), structure)
 	wallPart("ParedEste", Vector3.new(wallThick, height, span), Vector3.new(origin.X + offset, centerY, origin.Z), structure)
-	buildLanterns(slot, structure)
 	buildPlatform(slot, structure)
 	structure.Parent = slotFolder
 end

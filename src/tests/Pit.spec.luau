@@ -356,7 +356,7 @@ return {
 		-- el piso (base + PlatformModelDeck) queda a Origin.Y + PlatformHeight
 		local deckY = position.Y - 10 + Config.Pit.PlatformModelDeck
 		t.truthy(math.abs(deckY - (origin.Y + Config.Pit.PlatformHeight)) < 0.01, "piso a otra altura")
-		t.eq(count, 6, "paredes, carpeta de faroles y una sola plataforma")
+		t.eq(count, 5, "paredes y una sola plataforma")
 	end,
 	["las paredes del pozo terminan en la capa 30 y no hay roca madre"] = function(t)
 		PitService.clear(SLOT)
@@ -369,115 +369,13 @@ return {
 		t.eq(rock, nil, "la roca madre taparía la caverna")
 		t.near(wallBottom, PitLayout.courseOrigin(SLOT).Y, 0.01, "base de la pared")
 	end,
-	["la sala tiene 4 faroles encendidos"] = function(t)
+	["no quedan faroles flotando sobre el inicio del parkour"] = function(t)
+		-- Las paredes del pozo terminan en la capa 30: los faroles de la vieja sala quedaban en el aire.
 		PitService.clear(SLOT)
 		PitService.build(SLOT, 1, 1, 1, 1)
 		local faroles = workspace.Pits["Slot_" .. SLOT].Structure:FindFirstChild("Faroles")
-		local count, lit, heights = 0, 0, {}
-		if faroles then
-			for _, lamp in faroles:GetChildren() do
-				if lamp:IsA("BasePart") then
-					count += 1
-					local light = lamp:FindFirstChildOfClass("PointLight")
-					if light and light.Range == Config.Room.LanternRange then
-						lit += 1
-					end
-					table.insert(heights, lamp.Position.Y)
-				end
-			end
-		end
 		PitService.clear(SLOT)
-		t.truthy(faroles ~= nil, "falta la carpeta Faroles")
-		t.eq(count, 4)
-		t.eq(lit, 4, "faroles con luz")
-		for _, y in heights do
-			t.near(y, PitLayout.startStand(SLOT).Y - 3 + Config.Room.LanternHeight, 1)
-		end
-	end,
-	["la luz de los faroles es tenue y casi blanca (no tiñe la sala)"] = function(t)
-		PitService.clear(SLOT)
-		PitService.build(SLOT, 1, 1, 1, 1)
-		local faroles = workspace.Pits["Slot_" .. SLOT].Structure:FindFirstChild("Faroles")
-		local lights = {}
-		if faroles then
-			for _, lamp in faroles:GetChildren() do
-				local light = lamp:FindFirstChildOfClass("PointLight")
-				if light then table.insert(lights, light) end
-			end
-		end
-		local brightness = {}
-		local colors = {}
-		for _, light in lights do
-			table.insert(brightness, light.Brightness)
-			table.insert(colors, light.Color)
-		end
-		PitService.clear(SLOT)
-		t.eq(#lights, 4)
-		t.truthy(Config.Room.LanternBrightness <= 0.8, "brillo de los faroles muy alto")
-		t.truthy(Config.Room.LanternColor ~= nil, "falta Config.Room.LanternColor")
-		local _, saturation = Config.Room.LanternColor:ToHSV()
-		t.truthy(saturation <= 0.3, "la luz de los faroles es muy amarilla")
-		for i = 1, #lights do
-			t.near(brightness[i], Config.Room.LanternBrightness, 1e-6)
-			t.eq(colors[i], Config.Room.LanternColor)
-		end
-	end,
-	["si hay modelo de farol, se usa"] = function(t)
-		local LANTERN_SLOT = 13
-		local function reset()
-			local existing = workspace:FindFirstChild("Pits") and workspace.Pits:FindFirstChild("Slot_" .. LANTERN_SLOT)
-			if existing then
-				existing:Destroy()
-			end
-		end
-		local folder = ServerStorage:FindFirstChild("Modelos")
-		local created = folder == nil
-		if created then
-			folder = Instance.new("Folder")
-			folder.Name = "Modelos"
-			folder.Parent = ServerStorage
-		end
-		local previous = folder:FindFirstChild("Prop_WallLantern")
-		if previous then
-			previous.Parent = nil
-		end
-		local fake = Instance.new("MeshPart")
-		fake.Name = "Prop_WallLantern"
-		fake.Size = Vector3.new(1, 1.2, 1)
-		fake.Parent = folder
-		reset()
-		local meshes, total, facing = 0, 0, {}
-		local ok, err = pcall(function()
-			PitService.build(LANTERN_SLOT, OWNER_ID, 1, 1, 1)
-			local center = PitLayout.slotOrigin(LANTERN_SLOT)
-			for _, lamp in workspace.Pits["Slot_" .. LANTERN_SLOT].Structure.Faroles:GetChildren() do
-				if lamp:IsA("BasePart") then
-					total += 1
-					if lamp:IsA("MeshPart") then
-						meshes += 1
-					end
-					local toCenter = Vector3.new(center.X - lamp.Position.X, 0, center.Z - lamp.Position.Z).Unit
-					table.insert(facing, lamp.CFrame.LookVector:Dot(toCenter))
-				end
-			end
-		end)
-		PitService.clear(LANTERN_SLOT)
-		reset()
-		fake:Destroy()
-		if previous then
-			previous.Parent = folder
-		end
-		if created then
-			folder:Destroy()
-		end
-		if not ok then
-			error(err, 0)
-		end
-		t.eq(total, 4)
-		t.eq(meshes, 4, "faroles que son MeshPart")
-		for _, d in facing do
-			t.truthy(d > 0.99, "un farol no mira al centro del pozo")
-		end
+		t.eq(faroles, nil)
 	end,
 	["sin modelo de panel, las paredes son piezas lisas"] = function(t)
 		local found, front

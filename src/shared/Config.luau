@@ -314,10 +314,7 @@ Config.Room = {
 	ClaimMargin = 4, -- el servidor acepta hasta PromptDistance + ClaimMargin del cofre (lag)
 	PortalWallGap = 1, -- espacio entre el borde del portal y la pared norte
 	ChestWallGap = 0.5, -- espacio entre la parte de atrás del cofre y la pared sur
-	LanternHeight = 8, -- altura de los faroles sobre el suelo de la sala
-	LanternRange = 18,
-	LanternBrightness = 0.6, -- tenue: con 1.5 y luz naranja los 4 faroles teñían de amarillo la sala
-	LanternColor = Color3.fromRGB(255, 225, 185), -- blanco cálido: deja ver el color de las paredes de cada pozo
+	LanternColor = Color3.fromRGB(255, 225, 185), -- luces de la caverna del parkour: blanco cálido, deja ver el color de cada pozo
 	LidOpenDegrees = 95, -- giro de la tapa abierta
 	ChestPedestalHeight = 0.8, -- alto del pedestal del cofre en las salas con decoración
 }
