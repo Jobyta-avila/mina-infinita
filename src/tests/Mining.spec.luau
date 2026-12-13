@@ -3,6 +3,7 @@ local MiningService = require(Server.MiningService)
 local PitService = require(Server.PitService)
 local PlayerState = require(Server.PlayerState)
 local PitMemory = require(Server.PitMemory)
+local SPEED = require(game:GetService("ReplicatedStorage").Shared.Config).MiningSpeed -- ritmo: multiplica el poder
 
 local SLOT = 12
 local OWNER = 999
@@ -90,7 +91,7 @@ return {
 		local state = setup()
 		local block = blockAt(1)
 		t.eq(MiningService.applyHit(state, block, 100), "Hit")
-		t.eq(block:GetAttribute("HP"), 8)
+		t.near(block:GetAttribute("HP"), 10 - 2 * SPEED, 1e-9) -- Roca 10, Poder 2
 		PitService.clear(SLOT)
 	end,
 	["golpear más rápido que la velocidad se rechaza"] = function(t)
@@ -98,7 +99,7 @@ return {
 		local block = blockAt(1)
 		MiningService.applyHit(state, block, 100)
 		t.eq(MiningService.applyHit(state, block, 100.1), "Rejected")
-		t.eq(block:GetAttribute("HP"), 8)
+		t.near(block:GetAttribute("HP"), 10 - 2 * SPEED, 1e-9) -- Roca 10, Poder 2
 		PitService.clear(SLOT)
 	end,
 	["romper un bloque lo guarda en la mochila"] = function(t)
@@ -192,7 +193,7 @@ return {
 		local block = blockAt(1)
 		MiningService.applyHit(state, block, 100)
 		local hp = block:GetAttribute("HP"); PitService.clear(SLOT)
-		t.eq(hp, 6)
+		t.near(hp, 10 - 4 * SPEED, 1e-9) -- Poder 2 × pico 2
 	end,
 	["con tier bajo en el Pozo 2 se pica a la mitad de ritmo"] = function(t)
 		local state = setup(2) -- tier 1, Velocidad 2: intervalo 0.4 × 2 = 0.8

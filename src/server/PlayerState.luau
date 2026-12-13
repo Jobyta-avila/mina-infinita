@@ -131,9 +131,10 @@ function PlayerState.deepestIn(state: State, pit: number): number
 	return state.deepest[pit] or 0
 end
 
--- Poder efectivo: el de las mejoras por el multiplicador del pico y por Fuerza de cristal.
+-- Poder efectivo: el de las mejoras por el multiplicador del pico, por Fuerza de cristal y por el ritmo del juego.
 function PlayerState.power(state: State): number
 	return PlayerState.stat(state, "Power") * Formulas.tierPowerMult(state.tier) * Formulas.perkEffect("Fuerza", state.perks.Fuerza or 0)
+		* Config.MiningSpeed
 end
 
 -- Multiplicador de venta: mejoras de Valor por Ojo de tasador.

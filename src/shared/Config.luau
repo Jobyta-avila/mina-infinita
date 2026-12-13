@@ -282,6 +282,9 @@ Config.Tiers = {
 	{ name = "Pico cósmico", price = 0, powerMult = 640000000 }, -- tools/pacing-sim-pozo10.luau
 } ::{ { name: string, price: number, powerMult: number } }
 Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más tier
+-- Ritmo: multiplica el poder de todos los picos. Con 2.2 cada pozo se alcanza en ~50 % del tiempo que con 1
+-- (tools/curva-10-pozos.luau, 12 de diciembre de 2026: Pozo 10 en 5.2 h en vez de 10.75 h, con 4 bloques por capa).
+Config.MiningSpeed = 2.2
 
 -- Vetas Sobrecargadas: al activarse una capa (la primera sin terminar) puede encenderse un bloque.
 Config.Vein = {

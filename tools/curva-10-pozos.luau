@@ -11,8 +11,9 @@
 -- Entre rondas compra primero el desbloqueo siguiente (si ya llegó a ese pozo) y luego la mejora permanente más barata.
 -- El primer viaje se mide como romper una mochila base (20 bloques) de la capa 1: con más dinero también sube la
 -- capacidad, y medir "llenar la mochila" haría que más dinero pareciera peor.
--- Metas (diseño "Curva de los 10 pozos"): rondas con los desbloqueos al día de 25–35 min (límite duro 45); el Pozo 10
--- se abre en 9–11 h; ningún desbloqueo pide más de 3 rondas; con startMoney el primer viaje de venta tarda ≤ 3 min.
+-- Metas (diseño "Curva de los 10 pozos", a la mitad desde el 12 de diciembre de 2026 con Config.MiningSpeed): rondas con
+-- los desbloqueos al día de 12–18 min (límite duro 23); el Pozo 10
+-- se abre en 4.5–5.5 h; ningún desbloqueo pide más de 3 rondas; con startMoney el primer viaje de venta tarda ≤ 3 min.
 -- Se requiere una copia de Shared: en Edit, require guarda la versión vieja de Config entre corridas.
 local Shared = game.ReplicatedStorage.Shared:Clone()
 local Config = require(Shared.Config)
@@ -67,7 +68,7 @@ local function newRound(bpl, perks, startPit)
 end
 
 local function power(st)
-	return Formulas.statValue("Power", st.levels.Power) * Formulas.tierPowerMult(st.tier) * st.powerPerk
+	return Formulas.statValue("Power", st.levels.Power) * Formulas.tierPowerMult(st.tier) * st.powerPerk * Config.MiningSpeed
 end
 
 local function spend(st)
@@ -229,7 +230,7 @@ function M.report()
 	for _, bpl in M.VARIANTS do
 		local c = M.career(bpl)
 		local ref = bpl == M.REFERENCE
-		local flag = if not ref then "  (solo referencia)" elseif c.hours < 9 or c.hours > 11 then "  FALLA (meta 9–11 h)" else ""
+		local flag = if not ref then "  (solo referencia)" elseif c.hours < 4.5 or c.hours > 5.5 then "  FALLA (meta 4.5–5.5 h)" else ""
 		line(string.format("== %d bloques/capa: Pozo 10 en %.1f h, %d prestigios, mejoras F%d T%d C%d M%d R%d A%d%s", bpl, c.hours,
 			c.prestiges, c.perks.Fuerza, c.perks.Tasador, c.perks.Capital, c.perks.Mochila, c.perks.Reliquias, c.perks.Auto, flag))
 		local byStart = {}
@@ -248,8 +249,8 @@ function M.report()
 			local function flag(cond, text)
 				if ref and cond then table.insert(flags, text) end
 			end
-			flag(b and p >= 2 and (b.hi > 45 or b.capped), "FALLA ronda > 45")
-			flag(b and p >= 2 and (b.lo < 25 or b.hi > 35), "fuera de 25–35")
+			flag(b and p >= 2 and (b.hi > 23 or b.capped), "FALLA ronda > 23")
+			flag(b and p >= 2 and (b.lo < 12 or b.hi > 18), "fuera de 12–18")
 			flag((c.unlockRounds[p] or 0) > 3, "FALLA desbloqueo > 3 rondas")
 			flag(p >= 2 and trip > FIRST_TRIP_LIMIT, "FALLA primer viaje > 3 min")
 			line(string.format("Pozo %2d | rondas desde aquí %2d: %5.1f–%5.1f min | llega %5.1f h | desbloqueo tras %s rondas | Cristales %d | startMoney %.3g (recomendado %.3g, viaje %.0f s) %s",

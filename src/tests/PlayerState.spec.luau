@@ -1,4 +1,5 @@
 local PlayerState = require(game:GetService("ServerScriptService").Server.PlayerState)
+local SPEED = require(game:GetService("ReplicatedStorage").Shared.Config).MiningSpeed -- ritmo: multiplica el poder
 
 return {
 	["estado nuevo"] = function(t)
@@ -16,7 +17,7 @@ return {
 	end,
 	["el poder efectivo multiplica por el tier"] = function(t)
 		local s = PlayerState.new(1); s.levels.Power = 3
-		t.eq(PlayerState.power(s), 5); s.tier = 2; t.eq(PlayerState.power(s), 10)
+		t.near(PlayerState.power(s), 5 * SPEED, 1e-9); s.tier = 2; t.near(PlayerState.power(s), 10 * SPEED, 1e-9)
 	end,
 	["subir capacidad conserva lo que había"] = function(t)
 		local s = PlayerState.new(1)
@@ -43,7 +44,7 @@ return {
 	["Fuerza de cristal multiplica el poder"] = function(t)
 		local s = PlayerState.new(1)
 		s.perks.Fuerza = 2
-		t.near(PlayerState.power(s), 3.6, 1e-9)
+		t.near(PlayerState.power(s), 3.6 * SPEED, 1e-9)
 	end,
 	["una ronda nueva no tiene cofres reclamados"] = function(t)
 		t.eq(next(PlayerState.new(1).chestsClaimed), nil)

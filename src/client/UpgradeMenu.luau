@@ -199,9 +199,10 @@ function UpgradeMenu.start()
 			local nextValue = Formulas.statValue(stat.id, level + 1)
 			local row = rows[stat.id]
 			if stat.id == "Power" then
-				-- El Poder se muestra con el multiplicador del pico y la mejora permanente Fuerza (igual que el servidor).
+				-- El Poder se muestra con el multiplicador del pico, la mejora permanente Fuerza y el ritmo (igual que el servidor).
 				local mult = Formulas.tierPowerMult(player:GetAttribute("Tier") or 1)
 					* Formulas.perkEffect("Fuerza", player:GetAttribute("Perk_Fuerza") or 0)
+					* Config.MiningSpeed
 				current *= mult
 				nextValue *= mult
 			elseif stat.id == "Value" then
