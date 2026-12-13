@@ -37,6 +37,7 @@ export type PermData = {
 	musicMuted: boolean,
 	dailyLast: number,
 	dailyStreak: number,
+	parkour: { [string]: number }, -- pozo ("2") → mejor tiempo del parkour en ms; solo los vencidos
 	round: RoundData?, -- nil: partida sin ronda guardada (se empieza una nueva)
 }
 
@@ -109,6 +110,19 @@ end
 
 local function tableOr(value: any): { [any]: any }
 	return if typeof(value) == "table" then value else {}
+end
+
+-- Mejores tiempos del parkour: solo pozos jugables y enteros > 0 (ms, redondeados hacia abajo).
+local function parkourTimes(value: any): { [string]: number }
+	local times: { [string]: number } = {}
+	for key, ms in tableOr(value) do
+		local p = pitKey(key)
+		local n = count(ms)
+		if p and n > 0 then
+			times[tostring(p)] = n
+		end
+	end
+	return times
 end
 
 -- Minerales que existen en algún pozo.
@@ -281,6 +295,7 @@ function SaveService.clean(raw: any): PermData
 		musicMuted = source.musicMuted == true,
 		dailyLast = count(source.dailyLast),
 		dailyStreak = math.min(count(source.dailyStreak), #DailyReward.Rewards),
+		parkour = parkourTimes(source.parkour),
 		round = SaveService.cleanRound(source.round, startPit, bestPit),
 	}
 end
@@ -303,6 +318,7 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		musicMuted = state.musicMuted,
 		dailyLast = state.dailyLast,
 		dailyStreak = state.dailyStreak,
+		parkour = state.parkour, -- clean lo pasa a claves de texto
 		round = roundOf(state),
 	})
 end
@@ -403,6 +419,10 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	state.musicMuted = data.musicMuted
 	state.dailyLast = data.dailyLast
 	state.dailyStreak = data.dailyStreak
+	state.parkour = {}
+	for key, ms in data.parkour do
+		state.parkour[tonumber(key) :: number] = ms
+	end
 	-- Perfiles de antes del leaderboard: llegar al Pozo N es haber terminado el N−1, más lo bajado en él en esta ronda.
 	state.maxDepth = math.max(data.maxDepth, Formulas.depthScore(state.bestPit, PlayerState.deepestIn(state, state.bestPit)))
 	state.saveEnabled = true

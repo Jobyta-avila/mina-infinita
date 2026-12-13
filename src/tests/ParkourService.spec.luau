@@ -103,4 +103,29 @@ return {
 		PitService.clear(SLOT)
 		t.eq(parkourOf(SLOT), nil)
 	end,
+	["record: primera vez, mejora y peor"] = function(t)
+		local PlayerState = require(ServerScriptService.Server.PlayerState)
+		local s = PlayerState.new(1)
+		s.saveEnabled = true
+		local first, best = ParkourService.record(s, 2, 50000)
+		t.eq(first, true)
+		t.eq(best, true)
+		t.eq(s.parkour[2], 50000)
+		t.eq(s.permDirty, true)
+		first, best = ParkourService.record(s, 2, 42000)
+		t.eq(first, false)
+		t.eq(best, true)
+		t.eq(s.parkour[2], 42000)
+		first, best = ParkourService.record(s, 2, 60000)
+		t.eq(first, false)
+		t.eq(best, false)
+		t.eq(s.parkour[2], 42000)
+	end,
+	["record no cuenta mientras carga"] = function(t)
+		local PlayerState = require(ServerScriptService.Server.PlayerState)
+		local s = PlayerState.new(1)
+		local first = ParkourService.record(s, 2, 50000)
+		t.eq(first, nil)
+		t.eq(s.parkour[2], nil)
+	end,
 }

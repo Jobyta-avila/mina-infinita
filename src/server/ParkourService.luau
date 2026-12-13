@@ -12,6 +12,7 @@ local PitLayout = require(Shared.PitLayout)
 local ParkourCourses = require(Shared.ParkourCourses)
 local ParkourGen = require(Shared.ParkourGen)
 local ParkourRun = require(script.Parent.ParkourRun)
+local PlayerState = require(script.Parent.PlayerState)
 
 local P = Config.Parkour
 local Pit = Config.Pit
@@ -259,6 +260,21 @@ end
 function ParkourService.courseOf(slot: number): ParkourGen.Course?
 	local b = built[slot]
 	return b and b.course
+end
+
+-- Anota un recorrido terminado. Devuelve (primeraVez, mejorMarca); nil mientras carga el guardado.
+function ParkourService.record(state: PlayerState.State, pit: number, ms: number): (boolean?, boolean)
+	if not (state.saveEnabled or state.loadFailed) then
+		return nil, false
+	end
+	local previous = state.parkour[pit]
+	local value = math.max(math.floor(ms), 1)
+	if previous and previous <= value then
+		return false, false
+	end
+	state.parkour[pit] = value
+	state.permDirty = true
+	return previous == nil, true
 end
 
 function ParkourService.clear(slot: number)

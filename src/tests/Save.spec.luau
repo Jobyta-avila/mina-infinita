@@ -286,6 +286,37 @@ return {
 		t.eq(s2.titles.Title_P01, true)
 		t.eq(s2.equippedTitle, "Title_P01")
 	end,
+	["el mejor tiempo del parkour se guarda y se limpia"] = function(t)
+		local data = SaveService.clean({ parkour = { ["2"] = 4100.7, ["99"] = 5, ["3"] = -1, x = 2, ["4"] = 0 } })
+		t.eq(data.parkour["2"], 4100)
+		t.eq(size(data.parkour), 1)
+	end,
+	["un perfil viejo sin parkour carga vacío"] = function(t)
+		local store = fakeStore(0, { u_1 = { version = 8, crystals = 5 } })
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		t.eq(size(s.parkour), 0)
+	end,
+	["el parkour va y vuelve"] = function(t)
+		local s = PlayerState.new(1)
+		s.parkour[2] = 41230
+		s.parkour[5] = 90000
+		local snap = SaveService.snapshot(s)
+		t.eq(snap.parkour["2"], 41230)
+		local store = fakeStore(0, { u_1 = snap })
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(store, s2, noWait)
+		t.eq(s2.parkour[2], 41230)
+		t.eq(s2.parkour[5], 90000)
+	end,
+	["el prestigio no borra el parkour"] = function(t)
+		local PrestigeService = require(Server.PrestigeService)
+		local s = midRound()
+		s.deepest[2] = Config.Pit.Layers
+		s.parkour[1] = 30000
+		t.truthy(PrestigeService.prestige(s), "no se pudo prestigiar")
+		t.eq(s.parkour[1], 30000)
+	end,
 	["una partida vieja carga reliquias vacías"] = function(t)
 		local store = fakeStore(0, { u_1 = { crystals = 5, prestiges = 2 } })
 		local s = PlayerState.new(1)
@@ -409,7 +440,7 @@ return {
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), true)
 		local saved = store.data["u_7"]
-		t.eq(saved.version, 8)
+		t.eq(saved.version, 9)
 		t.eq(saved.crystals, 7)
 		t.eq(saved.perks.Fuerza, 0)
 		t.eq(saved.perks.Tasador, 0)

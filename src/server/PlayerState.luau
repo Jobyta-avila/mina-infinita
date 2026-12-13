@@ -40,6 +40,7 @@ export type State = {
 	titles: { [string]: boolean }, -- permanente: títulos ganados (se recalculan de las reliquias al cargar)
 	equippedTitle: string, -- permanente: "" si no lleva título
 	museum: { [string]: { [string]: number } }, -- permanente: minerales depositados por monumento
+	parkour: { [number]: number }, -- permanente: pozo → mejor tiempo del parkour en ms (si no está, no lo venció)
 	maxDepth: number, -- permanente: récord de Formulas.depthScore (leaderboard)
 	blocksMined: number, -- permanente: bloques destruidos en toda la historia (leaderboard)
 	musicMuted: boolean, -- permanente: el jugador apagó música y ambiente
@@ -102,6 +103,7 @@ function PlayerState.new(userId: number): State
 		titles = {},
 		equippedTitle = "",
 		museum = {},
+		parkour = {},
 		maxDepth = 0,
 		blocksMined = 0,
 		musicMuted = false,
@@ -206,6 +208,11 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("MusicMuted", state.musicMuted)
 	player:SetAttribute("DailyLast", state.dailyLast)
 	player:SetAttribute("DailyStreak", state.dailyStreak)
+	local parkour = {}
+	for pit, ms in state.parkour do
+		parkour[tostring(pit)] = ms
+	end
+	player:SetAttribute("Parkour", game:GetService("HttpService"):JSONEncode(parkour)) -- pozo → mejor ms
 	local owned = {}
 	for id in Cosmetics.owned(state.prestiges, state.bestPit, state.passes) do
 		table.insert(owned, id)
