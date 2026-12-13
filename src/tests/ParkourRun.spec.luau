@@ -45,11 +45,11 @@ end
 
 -- Manda muestras de a una, avanzando de punto a punto en pasos cortos (velocidad de carrera).
 -- Devuelve la lista de eventos, el último ms y el tiempo final.
-local function walk(run, points: { Vector3 }, dt: number, t0: number?)
+local function walk(run, points: { Vector3 }, dt: number, t0: number?, speed: number?)
 	local t = t0 or 0
 	local events, ms = {}, nil
 	local prev = points[1]
-	local step = P.WalkSpeed * dt
+	local step = (speed or P.WalkSpeed) * dt
 	local function send(p: Vector3)
 		local ev, value = ParkourRun.sample(run, p, t)
 		if ev then
@@ -155,5 +155,17 @@ return {
 		ParkourRun.respawned(run, t1 + 0.1)
 		local ev = ParkourRun.sample(run, at(0, 0), t1 + 0.2) -- 32 studs en 0.1 s: lo movió el servidor
 		t.truthy(ev ~= "Invalid", "dio " .. tostring(ev))
+	end,
+	["correr más rápido que el personaje es trampa"] = function(t)
+		-- Al doble de velocidad cada muestra avanza 3.2 studs: el chequeo de teletransporte no lo ve, y el tiempo
+		-- mínimo (solo los tramos en el aire) tampoco.
+		local run = newRun(1)
+		local events = walk(run, LINE, 0.1, 0, P.WalkSpeed * 2)
+		t.eq(events[#events], "Invalid", table.concat(events, ","))
+	end,
+	["ir un poco más rápido (una plataforma que lo lleva) no es trampa"] = function(t)
+		local run = newRun(1)
+		local events = walk(run, LINE, 0.1, 0, P.WalkSpeed * 1.15)
+		t.eq(events[#events], "Finished", table.concat(events, ","))
 	end,
 }

@@ -28,7 +28,11 @@ export type Run = {
 	lastT: number,
 	skipJump: boolean, -- la muestra siguiente viene de un teletransporte del servidor
 	fallen: boolean, -- ya contó esta caída; espera a que el servidor lo devuelva
+	walked: number, -- studs horizontales recorridos en este intento (para la velocidad media)
 }
+
+-- La velocidad media de un intento no puede pasar WalkSpeed por esto.
+local MAX_SPEED_RATIO = 1.25
 
 local ParkourRun = {}
 
@@ -57,6 +61,7 @@ function ParkourRun.new(course: ParkourGen.Course, origin: Vector3, boxOf: (inde
 		lastT = 0,
 		skipJump = false,
 		fallen = false,
+		walked = 0,
 	}
 end
 
@@ -69,6 +74,7 @@ function ParkourRun.reset(run: Run)
 	run.lastPos = nil
 	run.skipJump = false
 	run.fallen = false
+	run.walked = 0
 end
 
 -- El servidor lo devolvió al inicio: la muestra siguiente no cuenta como teletransporte.
@@ -99,6 +105,7 @@ function ParkourRun.sample(run: Run, pos: Vector3, t: number): (Event?, number?)
 			run.nextGate = 1
 			run.falls = 0
 			run.wasOnStart = false
+			run.walked = 0
 			return "Started", nil
 		end
 		run.wasOnStart = onStart
@@ -115,6 +122,7 @@ function ParkourRun.sample(run: Run, pos: Vector3, t: number): (Event?, number?)
 		if flat > P.WalkSpeed * dt * 1.5 + 4 then
 			return finish(run, "Invalid")
 		end
+		run.walked += flat
 	end
 	if pos.Y < killY then
 		if run.fallen then
@@ -136,6 +144,11 @@ function ParkourRun.sample(run: Run, pos: Vector3, t: number): (Event?, number?)
 			if i == goal then
 				local ms = math.floor((t - run.startT) * 1000 + 0.5)
 				if ms < run.course.minTime * 1000 then
+					return finish(run, "Invalid")
+				end
+				-- Velocidad media: un truco de velocidad pasa el chequeo de teletransporte muestra a muestra, pero no este.
+				-- El margen deja lugar a las plataformas que lo llevan y a una muestra con lag.
+				if run.walked > P.WalkSpeed * MAX_SPEED_RATIO * (t - run.startT) + 8 then
 					return finish(run, "Invalid")
 				end
 				return finish(run, "Finished", ms)
