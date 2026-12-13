@@ -19,7 +19,12 @@ export type Entry = { userId: number, value: number }
 
 local LeaderboardService = {}
 
--- Las 5 métricas del jugador, enteras y >= 0.
+-- Métrica del mejor tiempo de un pozo (milisegundos, menos es mejor).
+function LeaderboardService.parkourMetric(pit: number): string
+	return "Parkour_P" .. pit
+end
+
+-- Las 5 métricas del jugador, enteras y >= 0, más el mejor tiempo de cada parkour vencido.
 function LeaderboardService.stats(state: PlayerState.State): { [string]: number }
 	local relics = 0
 	for _, has in state.relics do
@@ -34,13 +39,17 @@ function LeaderboardService.stats(state: PlayerState.State): { [string]: number 
 			monuments += 1
 		end
 	end
-	return {
+	local out: { [string]: number } = {
 		Prestiges = state.prestiges,
 		MaxDepthScore = state.maxDepth,
 		BlocksMinedTotal = state.blocksMined,
 		RelicsFound = relics,
 		MonumentsBuilt = monuments,
 	}
+	for pit, ms in state.parkour do
+		out[LeaderboardService.parkourMetric(pit)] = ms
+	end
+	return out
 end
 
 -- Reintenta fn hasta Retries veces, como el guardado.
@@ -81,10 +90,11 @@ function LeaderboardService.push(stores: { [string]: OrderedStore }, state: Play
 	return allOk
 end
 
--- Los n primeros de mayor a menor, o nil si el almacén falló. Las claves que no son "u_<id>" se saltan.
-function LeaderboardService.fetchTop(store: OrderedStore, n: number): { Entry }?
+-- Los n primeros de mayor a menor (o de menor a mayor con ascending, para los tiempos), o nil si el almacén falló.
+-- Las claves que no son "u_<id>" se saltan.
+function LeaderboardService.fetchTop(store: OrderedStore, n: number, ascending: boolean?): { Entry }?
 	local ok, page = pcall(function()
-		return store:GetSortedAsync(false, n):GetCurrentPage()
+		return store:GetSortedAsync(ascending == true, n):GetCurrentPage()
 	end)
 	if not ok or typeof(page) ~= "table" then
 		return nil

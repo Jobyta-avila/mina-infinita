@@ -1,5 +1,5 @@
 --!strict
--- Tablero de leaderboards del spawn: un SurfaceGui sobre la pantalla del marco "Leaderboards", con 4 pestañas y el
+-- Tablero de leaderboards del spawn: un SurfaceGui sobre la pantalla del marco "Leaderboards", con 5 pestañas y el
 -- top 10 que el servidor publica como JSON en los atributos Top_<métrica> del marco. Pasa solo a la siguiente
 -- pestaña cada RotateSeconds; tocar una pestaña reinicia la cuenta.
 
@@ -20,8 +20,12 @@ local SCREEN_SIZE = Vector2.new(0.67, 0.73)
 
 local Leaderboard = {}
 
--- Valor de una fila: la profundidad como "Pozo X · Capa Y"; el resto abreviado ("1.23K").
+-- Valor de una fila: la profundidad como "Pozo X · Capa Y"; el tiempo del parkour como "m:ss.cc"; el resto abreviado ("1.23K").
 function Leaderboard.formatValue(metric: string, value: number): string
+	if metric == "Parkour" then
+		local cs = math.floor(value / 10)
+		return string.format("%d:%02d.%02d", cs // 6000, (cs // 100) % 60, cs % 100)
+	end
 	if metric == "MaxDepthScore" then
 		if value <= 0 then
 			return "—"
@@ -94,6 +98,26 @@ function Leaderboard.start()
 	list.Position = UDim2.fromScale(0, 0.18)
 	list.Size = UDim2.fromScale(1, 0.82)
 	list.Parent = screen
+	local pitRow = Instance.new("Frame")
+	pitRow.Name = "SelectorPozo"
+	pitRow.BackgroundTransparency = 1
+	pitRow.Position = UDim2.fromScale(0.2, 0.17)
+	pitRow.Size = UDim2.fromScale(0.6, 0.1)
+	pitRow.Visible = false
+	pitRow.Parent = screen
+	local prevPit = UiStyle.button("Tab", "◀")
+	prevPit.Name = "PozoAnterior"
+	prevPit.Size = UDim2.fromScale(0.2, 1)
+	prevPit.Parent = pitRow
+	local nextPit = UiStyle.button("Tab", "▶")
+	nextPit.Name = "PozoSiguiente"
+	nextPit.Position = UDim2.fromScale(0.8, 0)
+	nextPit.Size = UDim2.fromScale(0.2, 1)
+	nextPit.Parent = pitRow
+	local pitLabel = label(pitRow, "Pozo", "Pozo 1", Enum.TextXAlignment.Center, 30)
+	pitLabel.Position = UDim2.fromScale(0.22, 0)
+	pitLabel.Size = UDim2.fromScale(0.56, 1)
+
 	local message = label(list, "Mensaje", "Cargando…", Enum.TextXAlignment.Center, 30)
 	message.Size = UDim2.fromScale(1, 0.15)
 	message.Position = UDim2.fromScale(0, 0.4)
@@ -121,6 +145,12 @@ function Leaderboard.start()
 
 	local current = 1
 	local idle = 0
+	local pits: { number } = {}
+	for pit in Config.Pits do
+		table.insert(pits, pit)
+	end
+	table.sort(pits)
+	local pitIndex = 1 -- pozo elegido en la pestaña Parkour; la rotación no lo cambia
 	local buttons: { ImageButton } = {}
 
 	local function render()
@@ -128,7 +158,13 @@ function Leaderboard.start()
 		for i, button in buttons do
 			UiStyle.setKind(button, if i == current then "TabActive" else "Tab")
 		end
-		local raw = board:GetAttribute("Top_" .. metric)
+		local isParkour = metric == "Parkour"
+		pitRow.Visible = isParkour
+		pitLabel.Text = "Pozo " .. pits[pitIndex]
+		list.Position = UDim2.fromScale(0, if isParkour then 0.29 else 0.18)
+		list.Size = UDim2.fromScale(1, if isParkour then 0.71 else 0.82)
+		local key = if isParkour then "Top_Parkour_P" .. pits[pitIndex] else "Top_" .. metric
+		local raw = board:GetAttribute(key)
 		local entries: { any }? = nil
 		local text = "Cargando…"
 		if raw == "error" then
@@ -157,7 +193,7 @@ function Leaderboard.start()
 		local button = UiStyle.button("Tab", tab.title)
 		button.Name = "Tab" .. tab.metric
 		button.LayoutOrder = i
-		button.Size = UDim2.fromScale(0.235, 1)
+		button.Size = UDim2.fromScale(0.19, 1)
 		-- Texto más grande que el de los botones normales: el tablero se lee de lejos.
 		local text = button:FindFirstChild("Texto")
 		if text then
@@ -183,6 +219,20 @@ function Leaderboard.start()
 	for _, tab in LB.Tabs do
 		board:GetAttributeChangedSignal("Top_" .. tab.metric):Connect(render)
 	end
+	for _, pit in pits do
+		board:GetAttributeChangedSignal("Top_Parkour_P" .. pit):Connect(render)
+	end
+	local function stepPit(delta: number)
+		pitIndex = (pitIndex - 1 + delta) % #pits + 1
+		idle = 0
+		render()
+	end
+	prevPit.Activated:Connect(function()
+		stepPit(-1)
+	end)
+	nextPit.Activated:Connect(function()
+		stepPit(1)
+	end)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	-- El Adornee va después de entrar a PlayerGui: asignado antes, el SurfaceGui no se dibuja (probado en Play).
 	gui.Adornee = board

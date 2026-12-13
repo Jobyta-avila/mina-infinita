@@ -885,6 +885,14 @@ for _, metric in Config.Leaderboard.Metrics do
 		lbStores[metric] = ordered
 	end
 end
+-- Un tablero de tiempos por pozo (menos es mejor).
+for pit in Config.Pits do
+	local metric = LeaderboardService.parkourMetric(pit)
+	local ok, ordered = pcall(DataStoreService.GetOrderedDataStore, DataStoreService, "LB_" .. metric)
+	if ok then
+		lbStores[metric] = ordered
+	end
+end
 local lbLast: { [Player]: { [string]: number } } = {} -- lo último subido de cada jugador
 
 -- Cuenta en savesInFlight: al cerrar el servidor, BindToClose espera también estas subidas.
@@ -1001,18 +1009,37 @@ task.spawn(function()
 	if signText then
 		signText.Text = "Leaderboards"
 	end
+	local function publishTop(metric: string, ascending: boolean)
+		local ordered = lbStores[metric]
+		local top = if ordered then LeaderboardService.fetchTop(ordered, Config.Leaderboard.Top, ascending) else nil
+		if top then
+			local rows = {}
+			for _, entry in top do
+				table.insert(rows, { name = nameOf(entry.userId), value = entry.value })
+			end
+			board:SetAttribute("Top_" .. metric, HttpService:JSONEncode(rows))
+		else
+			board:SetAttribute("Top_" .. metric, "error")
+		end
+	end
+	-- Parkour: un pozo cada ParkourFetchSeconds, en ronda, para no pasar el límite de lecturas.
+	task.spawn(function()
+		local pits = {}
+		for pit in Config.Pits do
+			table.insert(pits, pit)
+		end
+		table.sort(pits)
+		local i = 0
+		while true do
+			i = i % #pits + 1
+			publishTop(LeaderboardService.parkourMetric(pits[i]), true)
+			task.wait(Config.Leaderboard.ParkourFetchSeconds)
+		end
+	end)
 	while true do
 		for _, tab in Config.Leaderboard.Tabs do
-			local ordered = lbStores[tab.metric]
-			local top = if ordered then LeaderboardService.fetchTop(ordered, Config.Leaderboard.Top) else nil
-			if top then
-				local rows = {}
-				for _, entry in top do
-					table.insert(rows, { name = nameOf(entry.userId), value = entry.value })
-				end
-				board:SetAttribute("Top_" .. tab.metric, HttpService:JSONEncode(rows))
-			else
-				board:SetAttribute("Top_" .. tab.metric, "error")
+			if tab.metric ~= "Parkour" then
+				publishTop(tab.metric, false)
 			end
 		end
 		task.wait(Config.Leaderboard.FetchSeconds)

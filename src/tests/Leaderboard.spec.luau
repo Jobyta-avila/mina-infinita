@@ -122,4 +122,36 @@ return {
 		t.eq(top[1].value, 50)
 		t.eq(top[2].userId, 3)
 	end,
+	["stats incluye solo los parkour vencidos"] = function(t)
+		local s = loaded()
+		s.parkour = { [1] = 41230, [3] = 90000 }
+		local m = LeaderboardService.stats(s)
+		t.eq(LeaderboardService.parkourMetric(2), "Parkour_P2")
+		t.eq(m.Parkour_P1, 41230)
+		t.eq(m.Parkour_P3, 90000)
+		t.eq(m.Parkour_P2, nil)
+	end,
+	["fetchTop ascendente pide de menor a mayor"] = function(t)
+		local store = fakeOrdered()
+		local asked = nil
+		local sorted = store.GetSortedAsync
+		function store:GetSortedAsync(ascending: boolean, pageSize: number)
+			asked = ascending
+			return sorted(self, ascending, pageSize)
+		end
+		store.data = { u_1 = 50000, u_2 = 41000, u_3 = 90000 }
+		local top = LeaderboardService.fetchTop(store, 2, true) :: any
+		t.eq(asked, true)
+		t.eq(#top, 2)
+		t.eq(top[1].userId, 2)
+		t.eq(top[2].userId, 1)
+		LeaderboardService.fetchTop(store, 2)
+		t.eq(asked, false, "sin decir nada sigue de mayor a menor")
+	end,
+	["formato de tiempo"] = function(t)
+		local Leaderboard = require(game:GetService("StarterPlayer").StarterPlayerScripts.Client.Leaderboard)
+		t.eq(Leaderboard.formatValue("Parkour", 41230), "0:41.23")
+		t.eq(Leaderboard.formatValue("Parkour", 65000), "1:05.00")
+		t.eq(Leaderboard.formatValue("Parkour", 720990), "12:00.99")
+	end,
 }

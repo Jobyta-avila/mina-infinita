@@ -396,11 +396,13 @@ Config.Leaderboard = {
 		{ metric = "MaxDepthScore", title = "Profundidad" },
 		{ metric = "BlocksMinedTotal", title = "Bloques" },
 		{ metric = "RelicsFound", title = "Reliquias" },
+		{ metric = "Parkour", title = "Parkour" }, -- un tablero por pozo: Top_Parkour_P<N>
 	},
 	Top = 10,
 	PushSeconds = 300, -- subida de las métricas de cada jugador (y al salir)
 	FetchSeconds = 120, -- lectura del top de cada pestaña
 	RotateSeconds = 10, -- el tablero pasa solo a la siguiente pestaña
+	ParkourFetchSeconds = 30, -- se lee un pozo del parkour por vez, en ronda
 }
 
 Config.Save = {
