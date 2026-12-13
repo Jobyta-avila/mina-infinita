@@ -22,6 +22,7 @@ local MusicPlayer = require(script.Parent.MusicPlayer)
 local MiningController = require(script.Parent.MiningController)
 local UiStyle = require(Shared.UiStyle)
 local SideMenu = require(script.Parent.SideMenu)
+local Leaderboard = require(script.Parent.Leaderboard)
 
 local player = Players.LocalPlayer
 
@@ -69,10 +70,13 @@ local NOTICES: { [string]: string } = {
 	NotEnoughCrystals = "No tienes suficientes Cristales",
 	UnknownPerk = "Esa mejora no existe",
 	LoadFailed = "No se pudo cargar tu progreso. Esta partida no se guardará.",
+	ParkourFirst = "Primero vence el parkour de esta sala",
+	ParkourLocked = "El atajo se abre al vencer el parkour",
+	ParkourInvalid = "Ese intento no cuenta",
 }
 
 -- Segundos que dura cada aviso (por defecto 2).
-local NOTICE_SECONDS: { [string]: number } = { LoadFailed = 6 }
+local NOTICE_SECONDS: { [string]: number } = { LoadFailed = 6, ParkourDone = 4 }
 
 -- Sonido al vender ("ching").
 local SELL_SOUND_ID = "rbxassetid://8807960350"
@@ -268,7 +272,7 @@ function Hud.start()
 			return
 		end
 		-- Los momentos grandes (prestigio, pozo, portal, monumento) se celebran además del aviso.
-		local style = Celebrations.styleFor(code, amount)
+		local style = Celebrations.styleFor(code, amount, extra)
 		if style then
 			task.spawn(CelebrationEffects.play, style)
 		end
@@ -277,6 +281,17 @@ function Hud.start()
 			FloatingText.screen(moneyPanel, "+" .. Formulas.formatMoney(amount), Color3.fromRGB(255, 220, 90))
 		elseif code == "Teleported" then
 			teleportSound:Play()
+		end
+		if code == "ParkourDone" and typeof(amount) == "number" then
+			local info = if typeof(extra) == "table" then extra else {}
+			local text = "¡Parkour vencido! " .. Leaderboard.formatValue("Parkour", amount)
+			if info.first == true then
+				text ..= " · Atajo abierto"
+			elseif info.best == true then
+				text ..= " · ¡Nuevo récord personal!"
+			end
+			showNotice(text, NOTICE_SECONDS.ParkourDone)
+			return
 		end
 		if code == "PitRegenerated" and typeof(amount) == "number" then
 			showNotice(string.format("¡El Pozo %d está como nuevo!", amount))

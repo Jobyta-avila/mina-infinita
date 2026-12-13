@@ -30,8 +30,15 @@ local function pitColor(pit: any): Color3?
 	return if last then last.color else nil
 end
 
-function Celebrations.styleFor(code: string, amount: any): Style?
-	if code == "Prestiged" then
+-- extra: el tercer valor del aviso (en ParkourDone, { first, best, bestMs }).
+function Celebrations.styleFor(code: string, amount: any, extra: any?): Style?
+	if code == "ParkourDone" then
+		-- Solo la primera vez: abre el atajo. Repetirlo ya avisa con el tiempo.
+		if typeof(extra) == "table" and extra.first == true then
+			return { color = GOLD, size = "medium", glow = true, sound = JINGLE, speed = 1 }
+		end
+		return nil
+	elseif code == "Prestiged" then
 		return { color = CRYSTAL, size = "big", glow = true, sound = FANFARE, speed = 1 }
 	elseif code == "MonumentDone" then
 		return { color = GOLD, size = "medium", glow = true, sound = JINGLE, speed = 1 }

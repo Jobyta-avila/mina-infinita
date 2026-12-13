@@ -29,4 +29,11 @@ return {
 		t.eq(C.styleFor("Sold", 10), nil)
 		t.eq(C.styleFor("PortalUnlocked", 99), nil)
 	end,
+	["vencer un parkour por primera vez es mediano y con brillo, repetirlo no celebra"] = function(t)
+		local s = C.styleFor("ParkourDone", 41230, { first = true }) :: any
+		t.eq(s.size, "medium")
+		t.eq(s.glow, true)
+		t.eq(C.styleFor("ParkourDone", 39000, { first = false }), nil)
+		t.eq(C.styleFor("ParkourDone", 39000), nil)
+	end,
 }
