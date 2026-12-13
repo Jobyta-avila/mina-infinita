@@ -63,14 +63,15 @@ end
 function ParkourGen.params(pit: number): Params
 	local p = ParkourGen.progress(pit)
 	local q = math.min(p, 1.5)
+	local riseHi = math.min(1 + 2.5 * q, P.SafeRatio * P.JumpHeight)
 	return {
 		jumps = math.floor(8 + 16 * p + 0.5),
 		gapFrac = math.min(0.45 + 0.35 * p, P.SafeRatio),
 		size = math.max(8 - 5 * p, 2.5),
 		moveFrac = if pit >= 4 then 0.3 * q else 0,
 		vanishFrac = if pit >= 6 then 0.25 * q else 0,
-		riseLo = -2,
-		riseHi = math.min(1 + 2.5 * q, P.SafeRatio * P.JumpHeight),
+		riseLo = -0.8 * riseHi, -- casi parejo: así el recorrido no se pega al techo ni al fondo
+		riseHi = riseHi,
 	}
 end
 
