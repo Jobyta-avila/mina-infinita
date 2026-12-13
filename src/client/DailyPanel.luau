@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DailyReward = require(Shared.DailyReward)
 local Remotes = require(Shared.Remotes)
 local UiStyle = require(Shared.UiStyle)
+local SideMenu = require(script.Parent.SideMenu)
 
 local player = Players.LocalPlayer
 local AUTO_OPEN_DELAY = 4 -- segundos tras entrar antes de abrir la ventana sola
@@ -70,6 +71,7 @@ function DailyPanel.start()
 	dot.Visible = false
 	dot.Parent = open
 	open.Parent = gui
+	SideMenu.add(open, 3)
 
 	-- Ventana.
 	local panel = UiStyle.image("ModalWindow")

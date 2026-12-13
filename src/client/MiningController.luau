@@ -12,6 +12,7 @@ local Formulas = require(Shared.Formulas)
 local MiningInput = require(Shared.MiningInput)
 local Remotes = require(Shared.Remotes)
 local UiStyle = require(Shared.UiStyle)
+local SideMenu = require(script.Parent.SideMenu)
 
 local FloatingText = require(script.Parent.FloatingText)
 local HitEffects = require(script.Parent.HitEffects)
@@ -262,6 +263,7 @@ function MiningController.mountAutoButton(gui: ScreenGui)
 	player:GetAttributeChangedSignal("Perk_Auto"):Connect(refresh)
 	refresh()
 	button.Parent = gui
+	SideMenu.add(button, 5)
 end
 
 return MiningController

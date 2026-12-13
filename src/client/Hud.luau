@@ -21,6 +21,7 @@ local TravelMenu = require(script.Parent.TravelMenu)
 local MusicPlayer = require(script.Parent.MusicPlayer)
 local MiningController = require(script.Parent.MiningController)
 local UiStyle = require(Shared.UiStyle)
+local SideMenu = require(script.Parent.SideMenu)
 
 local player = Players.LocalPlayer
 
@@ -194,6 +195,7 @@ function Hud.start()
 	openTravel.AnchorPoint = Vector2.new(1, 0.5)
 	openTravel.Position = UDim2.new(1, -36, 0.5, 0)
 	openTravel.Parent = gui
+	SideMenu.add(openTravel, 1)
 	TravelMenu.start(openTravel)
 	MusicPlayer.start(gui)
 	MiningController.mountAutoButton(gui)

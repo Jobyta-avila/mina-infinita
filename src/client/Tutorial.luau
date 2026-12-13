@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Tutorial = require(Shared.Tutorial)
 local UiStyle = require(Shared.UiStyle)
+local SideMenu = require(script.Parent.SideMenu)
 
 local player = Players.LocalPlayer
 local GOLD = Color3.fromRGB(255, 205, 80)
@@ -219,6 +220,7 @@ function TutorialView.start()
 			beam.Enabled = true
 		end
 		if step == "Return" then
+			SideMenu.reveal() -- en teléfono, que el botón no quede escondido en el panel
 			local button = gui.Parent and gui.Parent:FindFirstChild("Teletransportar", true)
 			if button and button:IsA("GuiObject") then
 				pulseButton = button

@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Soundscape = require(ReplicatedStorage.Shared.Soundscape)
 local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
+local SideMenu = require(script.Parent.SideMenu)
 
 local FADE = 2
 local MUTE_FADE = 0.4
@@ -148,6 +149,7 @@ local function makeButton(gui: ScreenGui): ImageButton
 		slash.Parent = button
 	end
 	button.Parent = gui
+	SideMenu.add(button, 4)
 	return button
 end
 

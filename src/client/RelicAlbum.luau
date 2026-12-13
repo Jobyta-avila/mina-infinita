@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RelicConfig = require(Shared.RelicConfig)
 local Remotes = require(Shared.Remotes)
 local UiStyle = require(Shared.UiStyle)
+local SideMenu = require(script.Parent.SideMenu)
 
 local player = Players.LocalPlayer
 local TOTAL = #RelicConfig.Relics
@@ -100,6 +101,7 @@ function RelicAlbum.start()
 	dot.Visible = false
 	dot.Parent = open
 	open.Parent = gui
+	SideMenu.add(open, 2)
 
 	-- Ventana.
 	local panel = UiStyle.image("ModalWindow")
