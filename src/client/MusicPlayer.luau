@@ -1,7 +1,9 @@
 --!strict
--- Música y ambiente: según el atributo Pit (0 = spawn) cruza la música en FADE segundos y cambia el
--- ambiente del bioma. Todo suena dentro del grupo "Musica": el botón lo apaga bajando el grupo entero,
--- así un cruce a medias no vuelve a sonar. Los efectos van aparte y no se tocan.
+-- Música y ambiente con la Audio API: cada AudioPlayer va por un Wire al AudioFader "Musica", y el fader
+-- a la salida del dispositivo. La música es una lista por zona (spawn o mina): cada canción suena una
+-- vez y al terminar entra otra al azar; al cambiar de zona se cruza en FADE segundos. El ambiente del
+-- bioma va en bucle. El botón apaga todo bajando el fader, así un cruce a medias no vuelve a sonar.
+-- Los efectos van aparte y no se tocan.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,48 +16,86 @@ local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 
 local FADE = 2
 local MUTE_FADE = 0.4
+local LOAD_TIMEOUT = 10 -- si una canción no carga en este tiempo, se pasa a otra
 
 local MusicPlayer = {}
 
-type Slot = { current: Sound? }
+local fader: AudioFader
+local rng = Random.new()
 
-local group: SoundGroup
-local music: Slot = { current = nil }
-local ambience: Slot = { current = nil }
+local music: { current: AudioPlayer?, zone: number?, lastId: string? } = {}
+local ambience: { current: AudioPlayer?, id: string? } = {}
 
--- Cambia lo que suena en una capa: si ya suena esa pista no hace nada; si no, baja la vieja (y la
--- borra al terminar) y sube la nueva desde 0.
-local function setTrack(slot: Slot, track: Soundscape.Track?)
-	local old = slot.current
-	if old and track and old.SoundId == track.id then
+-- Baja un reproductor a 0 y lo borra (con su wire) al terminar.
+local function fadeOut(player: AudioPlayer?)
+	if not player then
 		return
 	end
-	if old then
-		slot.current = nil
-		local out = TweenService:Create(old, TweenInfo.new(FADE), { Volume = 0 })
-		out.Completed:Once(function()
-			old:Destroy()
-		end)
-		out:Play()
-	end
-	if track then
-		local sound = Instance.new("Sound")
-		sound.SoundId = track.id
-		sound.Looped = true
-		sound.Volume = 0
-		sound.SoundGroup = group
-		sound.Parent = group
-		sound:Play()
-		TweenService:Create(sound, TweenInfo.new(FADE), { Volume = track.volume }):Play()
-		slot.current = sound
-	end
+	local out = TweenService:Create(player, TweenInfo.new(FADE), { Volume = 0 })
+	out.Completed:Once(function()
+		player:Destroy()
+	end)
+	out:Play()
+end
+
+-- Crea un reproductor cableado al fader y lo sube desde 0 hasta el volumen de la pista.
+local function fadeIn(track: Soundscape.Track, looping: boolean): AudioPlayer
+	local player = Instance.new("AudioPlayer")
+	player.Asset = track.id
+	player.Looping = looping
+	player.Volume = 0
+	local wire = Instance.new("Wire")
+	wire.SourceInstance = player
+	wire.TargetInstance = fader
+	wire.Parent = player
+	player.Parent = fader
+	player:Play()
+	-- Play() antes de que cargue puede no arrancar: se reintenta al quedar listo.
+	player:GetPropertyChangedSignal("IsReady"):Connect(function()
+		if player.IsReady and not player.IsPlaying and player.Parent then
+			player:Play()
+		end
+	end)
+	TweenService:Create(player, TweenInfo.new(FADE), { Volume = track.volume }):Play()
+	return player
+end
+
+-- Cruza a otra canción de la lista de la zona actual, distinta de la última.
+local function nextSong()
+	local zone = music.zone or 0
+	local track = Soundscape.nextTrack(Soundscape.playlistFor(zone), music.lastId, rng)
+	music.lastId = track.id
+	fadeOut(music.current)
+	local player = fadeIn(track, false)
+	music.current = player
+	player.Ended:Connect(function()
+		if music.current == player then
+			nextSong()
+		end
+	end)
+	task.delay(LOAD_TIMEOUT, function()
+		if music.current == player and not player.IsReady then
+			nextSong()
+		end
+	end)
 end
 
 local function refresh(player: Player)
 	local pit = player:GetAttribute("Pit")
 	local index = if typeof(pit) == "number" then pit else 0
-	setTrack(music, Soundscape.musicFor(index))
-	setTrack(ambience, Soundscape.ambienceFor(index))
+	-- Zona: 0 = spawn, 1 = mina (todos los pozos comparten lista y la canción sigue entre pozos).
+	local zone = if index == 0 then 0 else 1
+	if music.zone ~= zone then
+		music.zone = zone
+		nextSong()
+	end
+	local amb = Soundscape.ambienceFor(index)
+	local ambId = if amb then amb.id else nil
+	if ambience.id ~= ambId then
+		ambience.id = ambId
+		fadeOut(ambience.current)
+		ambience.current = if amb then fadeIn(amb, true) else nil
+	end
 end
 
 -- Icono provisional (nota sobre fondo) hasta que exista el de Figma en UiStyle.Icons.SideMusic.
@@ -113,10 +153,17 @@ end
 
 function MusicPlayer.start(gui: ScreenGui)
 	local player = Players.LocalPlayer
-	group = Instance.new("SoundGroup")
-	group.Name = "Musica"
-	group.Volume = if player:GetAttribute("MusicMuted") == true then 0 else 1
-	group.Parent = SoundService
+	fader = Instance.new("AudioFader")
+	fader.Name = "Musica"
+	fader.Volume = if player:GetAttribute("MusicMuted") == true then 0 else 1
+	fader.Parent = SoundService
+	local output = Instance.new("AudioDeviceOutput")
+	output.Name = "SalidaMusica"
+	output.Parent = SoundService
+	local toOutput = Instance.new("Wire")
+	toOutput.SourceInstance = fader
+	toOutput.TargetInstance = output
+	toOutput.Parent = fader
 
 	local toggle = Remotes.get("ToggleMusic")
 	local button = makeButton(gui)
@@ -126,7 +173,7 @@ function MusicPlayer.start(gui: ScreenGui)
 
 	local function applyMute()
 		local muted = player:GetAttribute("MusicMuted") == true
-		TweenService:Create(group, TweenInfo.new(MUTE_FADE), { Volume = if muted then 0 else 1 }):Play()
+		TweenService:Create(fader, TweenInfo.new(MUTE_FADE), { Volume = if muted then 0 else 1 }):Play()
 		setIcon(button, muted)
 	end
 	player:GetAttributeChangedSignal("MusicMuted"):Connect(applyMute)
