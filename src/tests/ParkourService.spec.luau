@@ -153,4 +153,60 @@ return {
 			t.eq(ParkourService.shortcutTarget(owner, Instance.new("Part")), nil)
 		end)
 	end,
+	["el atajo y volver al inicio usan el marco de la entrada de la mina, mirando a la plataforma"] = function(t)
+		local ServerStorage = game:GetService("ServerStorage")
+		local models = ServerStorage:FindFirstChild("Modelos")
+		local created = models == nil
+		if not models then
+			models = Instance.new("Folder")
+			models.Name = "Modelos"
+			models.Parent = ServerStorage
+		end
+		local fake = nil
+		if not models:FindFirstChild("Prop_MineEntrance") then
+			fake = Instance.new("MeshPart")
+			fake.Name = "Prop_MineEntrance"
+			fake.Size = Vector3.new(12.8, 11.25, 3.2)
+			fake.Parent = models
+		end
+		local ok, err = pcall(withPit, 2, function(parkour)
+			local starts = { Atajo = parkour.Inicio, Reinicio = parkour.Meta }
+			for name, platform in starts do
+				local door = parkour:FindFirstChild(name) :: BasePart
+				t.truthy(door:IsA("MeshPart"), name .. " no es el modelo")
+				t.eq(door.CanCollide, false, name .. " estorba el paso")
+				t.near(door.Size.Y, 8, 0.01, name .. " alto")
+				local top = platform.Position.Y + platform.Size.Y / 2
+				t.near(door.Position.Y - door.Size.Y / 2, top, 0.01, name .. " apoyado en la plataforma")
+				local toCenter = (platform.Position - door.Position) * Vector3.new(1, 0, 1)
+				t.truthy(door.CFrame.LookVector:Dot(toCenter.Unit) > 0.99, name .. " no mira a la plataforma")
+			end
+		end)
+		if fake then
+			fake:Destroy()
+		end
+		if created then
+			models:Destroy()
+		end
+		if not ok then
+			error(err, 0)
+		end
+	end,
+	["sin modelo de la entrada, el atajo y volver al inicio son bloques"] = function(t)
+		local models = game:GetService("ServerStorage"):FindFirstChild("Modelos")
+		local real = models and models:FindFirstChild("Prop_MineEntrance")
+		if real then
+			real.Parent = nil
+		end
+		local ok, err = pcall(withPit, 2, function(parkour)
+			t.truthy(parkour.Atajo:IsA("Part"))
+			t.truthy(parkour.Reinicio:IsA("Part"))
+		end)
+		if real then
+			real.Parent = models
+		end
+		if not ok then
+			error(err, 0)
+		end
+	end,
 }

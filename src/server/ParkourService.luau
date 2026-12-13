@@ -5,6 +5,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -56,6 +57,30 @@ local function block(name: string, size: Vector3, position: Vector3, color: Colo
 	part:SetAttribute("Unbreakable", true)
 	part.Parent = parent
 	return part
+end
+
+local DOOR_HEIGHT = 8
+
+-- Puerta en el borde oeste de una plataforma de 24×24 (top = centro de su cara de arriba), mirando a su centro.
+-- Usa el marco de la entrada de la mina del spawn (Prop_MineEntrance, hecho en Blender) a menor escala; sin el
+-- modelo, un bloque de madera. No choca: está al borde y no debe empujar a nadie al vacío.
+local function door(name: string, top: Vector3, parent: Instance): BasePart
+	local models = ServerStorage:FindFirstChild("Modelos")
+	local template = models and models:FindFirstChild("Prop_MineEntrance")
+	if template and template:IsA("MeshPart") then
+		local part = template:Clone()
+		local scale = DOOR_HEIGHT / template.Size.Y
+		part.Size = template.Size * scale
+		part.Name = name
+		part.Anchored = true
+		part.CanCollide = false
+		part:SetAttribute("Unbreakable", true)
+		local spot = top + Vector3.new(-P.EndSize / 2 + part.Size.Z / 2 + 0.5, DOOR_HEIGHT / 2, 0)
+		part.CFrame = CFrame.lookAt(spot, Vector3.new(top.X, spot.Y, top.Z))
+		part.Parent = parent
+		return part
+	end
+	return block(name, Vector3.new(1, DOOR_HEIGHT, 6), top + Vector3.new(-P.EndSize / 2 + 1.5, DOOR_HEIGHT / 2, 0), Color3.fromRGB(150, 105, 60), Enum.Material.Wood, parent)
 end
 
 local function lighten(c: Color3, k: number): Color3
@@ -216,12 +241,12 @@ function ParkourService.build(slot: number, ownerUserId: number, pit: number)
 	addLight(finish, 40)
 	pieces[#course.platforms + 1] = finish
 
-	-- puerta-ascensor del atajo, en el borde oeste del inicio
-	local shortcut = block("Atajo", Vector3.new(1, 8, 6), origin + Vector3.new(-P.EndSize / 2 + 1.5, -P.StartDrop + 4, 0), Color3.fromRGB(150, 105, 60), Enum.Material.Wood, folder)
+	-- puerta del atajo, en el borde oeste del inicio
+	local shortcut = door("Atajo", origin + Vector3.new(0, -P.StartDrop, 0), folder)
 	shortcut:SetAttribute("Owner", ownerUserId)
 	CollectionService:AddTag(shortcut, "ParkourShortcut")
 	-- volver al inicio, en el borde oeste de la meta
-	local restart = block("Reinicio", Vector3.new(1, 8, 6), finishTop + Vector3.new(-P.EndSize / 2 + 1.5, 4, 0), Color3.fromRGB(150, 105, 60), Enum.Material.Wood, folder)
+	local restart = door("Reinicio", finishTop, folder)
 	restart:SetAttribute("Owner", ownerUserId)
 	CollectionService:AddTag(restart, "ParkourRestart")
 
