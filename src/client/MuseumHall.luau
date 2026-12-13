@@ -89,7 +89,7 @@ local function plaque(pedestal: BasePart): (TextLabel, TextLabel, Frame)
 	return title, sub, bar
 end
 
-type Slot = { pedestal: BasePart, mon: MuseumConfig.Monument, model: MeshPart?, texture: string, scaffold: BasePart?, title: TextLabel, sub: TextLabel, bar: Frame }
+type Slot = { pedestal: BasePart, mon: MuseumConfig.Monument, model: MeshPart?, texture: string, color: Color3, scaffold: BasePart?, title: TextLabel, sub: TextLabel, bar: Frame }
 
 local function place(part: BasePart, pedestal: BasePart)
 	part.Anchored = true
@@ -110,6 +110,7 @@ local function paint(slot: Slot, progress: { [string]: number }?)
 			model.Material = Enum.Material.SmoothPlastic
 			model.Transparency = 0
 			model.TextureID = slot.texture
+			model.Color = slot.color
 			if not light then
 				local l = Instance.new("PointLight")
 				l.Color = Config.Pits[mon.pit].ores[1].color
@@ -160,9 +161,11 @@ function MuseumHall.start()
 		local template = models:FindFirstChild(mon.model)
 		local model: MeshPart? = nil
 		local texture = ""
+		local color = Color3.new(1, 1, 1)
 		if template and template:IsA("MeshPart") then
 			local m = template:Clone()
 			texture = m.TextureID
+			color = m.Color
 			place(m, pedestal)
 			m.Parent = local_
 			model = m
@@ -175,7 +178,7 @@ function MuseumHall.start()
 			;(scaffold :: BasePart).Parent = local_
 		end
 		local title, sub, bar = plaque(pedestal)
-		table.insert(slots, { pedestal = pedestal, mon = mon, model = model, texture = texture, scaffold = scaffold, title = title, sub = sub, bar = bar })
+		table.insert(slots, { pedestal = pedestal, mon = mon, model = model, texture = texture, color = color, scaffold = scaffold, title = title, sub = sub, bar = bar })
 	end
 	local function refresh()
 		local data = MuseumHall.read()
