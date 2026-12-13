@@ -44,6 +44,9 @@ local LeaderboardService = require(script.Parent.LeaderboardService)
 local CosmeticConfig = require(ReplicatedStorage.Shared.CosmeticConfig)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local MarketplaceService = game:GetService("MarketplaceService")
+local Analytics = require(script.Parent.Analytics)
+local TxShop = Enum.AnalyticsEconomyTransactionType.Shop
+local TxGameplay = Enum.AnalyticsEconomyTransactionType.Gameplay
 
 for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined", "ToggleMusic" } do
 	Remotes.get(name)
@@ -60,6 +63,10 @@ VeinService.onExpired = function(userId: number)
 	local owner = Players:GetPlayerByUserId(userId)
 	if owner then
 		Notify:FireClient(owner, "VeinExpired")
+		local state = PlayerState.get(owner)
+		if state then
+			Analytics.vein(owner, state, "Agotada")
+		end
 	end
 end
 
@@ -91,15 +98,18 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	-- Solo si el mineral entró en la mochila: el cliente muestra "+1 <mineral>".
 	if result == "Broken" then
 		OreMined:FireClient(player, oreId, position, math.max(veinUnits, 1))
+		Analytics.onboard(player, state, Analytics.Step.FirstOre)
 	end
 	-- Veta Sobrecargada rota a tiempo: aviso con las unidades que entraron.
 	if veinUnits > 0 then
 		Notify:FireClient(player, "VeinClaimed", veinUnits)
+		Analytics.vein(player, state, "Rota")
 	end
 	-- Cualquier bloque roto tira reliquia en el pozo donde está el jugador (el azar es del servidor).
 	if (result == "Broken" or result == "BrokenNoOre") and state.pit then
 		local relicId, newTitles = RelicService.onBlockBroken(state, state.pit, relicRng:NextNumber())
 		if relicId then
+			Analytics.relicFound(player, state, relicId)
 			if player.Parent then
 				RelicFound:FireClient(player, relicId, newTitles)
 			end
@@ -140,12 +150,15 @@ Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: a
 		return
 	end
 	local ok, reason
+	local moneyBefore = state.money
 	if max == true then
 		ok, reason = ShopService.buyUpgradeMax(state, stat)
 	else
 		ok, reason = ShopService.buyUpgrade(state, stat)
 	end
 	if ok then
+		Analytics.moneyOut(player, state, moneyBefore - state.money, TxShop, "Mejora_" .. tostring(stat))
+		Analytics.onboard(player, state, Analytics.Step.FirstUpgrade)
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Upgraded", stat)
 	else
@@ -159,8 +172,10 @@ Remotes.get("BuyLamp").OnServerEvent:Connect(function(player: Player)
 	if not state then
 		return
 	end
+	local moneyBefore = state.money
 	local ok, reason = ShopService.buyLamp(state)
 	if ok then
+		Analytics.moneyOut(player, state, moneyBefore - state.money, TxShop, "Lampara")
 		PlayerState.publish(player, state)
 		if player.Character then
 			Kit.attachLamp(player.Character)
@@ -209,8 +224,10 @@ Remotes.get("Prestige").OnServerEvent:Connect(function(player: Player)
 		return
 	end
 	local ownedBefore = CosmeticService.owned(state)
+	local moneyBefore, pitBefore = state.money, state.unlockedPit
 	local gained, reason = PrestigeService.prestige(state)
 	if gained then
+		Analytics.prestiged(player, state, moneyBefore, pitBefore, gained)
 		notifyNewCosmetics(player, ownedBefore, state) -- la mochila de explorador, al primer prestigio
 		Kit.swap(player, state.tier)
 		if player.Character then
@@ -231,9 +248,11 @@ Remotes.get("BuyPerk").OnServerEvent:Connect(function(player: Player, perk: any)
 	if not state then
 		return
 	end
+	local crystalsBefore = state.crystals
 	if perk == "StartPit" then
 		local bought, why = PrestigeService.buyStart(state)
 		if bought then
+			Analytics.crystalsOut(player, state, crystalsBefore - state.crystals, TxShop, "Inicio_Pozo" .. state.startPit)
 			PlayerState.publish(player, state)
 			Notify:FireClient(player, "StartBought", state.startPit)
 		else
@@ -243,6 +262,7 @@ Remotes.get("BuyPerk").OnServerEvent:Connect(function(player: Player, perk: any)
 	end
 	local ok, reason = PrestigeService.buyPerk(state, perk)
 	if ok then
+		Analytics.crystalsOut(player, state, crystalsBefore - state.crystals, TxShop, "Perk_" .. tostring(perk))
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "PerkBought", perk)
 	else
@@ -264,6 +284,7 @@ Remotes.get("RegenPit").OnServerEvent:Connect(function(player: Player, pit: any)
 		Notify:FireClient(player, result)
 		return
 	end
+	Analytics.moneyOut(player, state, result, TxGameplay, "Regenerar_Pozo" .. tostring(pit))
 	if state.pit == pit then
 		TravelService.toPit(player, state, pit, 1)
 	end
@@ -280,8 +301,10 @@ Remotes.get("ClaimDaily").OnServerEvent:Connect(function(player: Player)
 	if not state then
 		return
 	end
+	local crystalsBefore = state.crystals
 	local ok, result = DailyService.claim(state, os.time())
 	if ok then
+		Analytics.crystalsIn(player, state, state.crystals - crystalsBefore, Enum.AnalyticsEconomyTransactionType.TimedReward, "Diaria_Dia" .. tostring(result))
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "DailyReward", result)
 	else
@@ -319,6 +342,11 @@ Remotes.get("DepositMuseum").OnServerEvent:Connect(function(player: Player, monI
 		Notify:FireClient(player, "NothingToDeposit")
 		return
 	end
+	local units = 0
+	for _, n in moved do
+		units += n
+	end
+	Analytics.museumDeposit(player, state, monId, units, done)
 	PlayerState.publish(player, state)
 	MuseumService.apply(player, state)
 	if done then
@@ -336,6 +364,7 @@ Remotes.get("EquipCosmetic").OnServerEvent:Connect(function(player: Player, slot
 	end
 	lastCosmetic[player] = now
 	if CosmeticService.equip(state, slot, id) then
+		Analytics.cosmeticEquipped(player, state, slot, id)
 		applyCosmetics(player, state)
 		PlayerState.publish(player, state)
 	end
@@ -417,6 +446,7 @@ Prompts.setup({
 			Notify:FireClient(player, "NoSlot")
 		elseif result == "Ok" then
 			Notify:FireClient(player, "Teleported")
+			Analytics.onboard(player, state, Analytics.Step.EnteredMine)
 		end
 	end,
 	Portal = function(player: Player, portal: BasePart)
@@ -429,9 +459,11 @@ Prompts.setup({
 			return
 		end
 		local ownedBefore = CosmeticService.owned(state)
+		local moneyBefore = state.money
 		local result = PortalService.use(state, portal)
 		if result == "Unlocked" then
 			notifyNewCosmetics(player, ownedBefore, state) -- la corona, al abrir el Pozo 10
+			Analytics.portalUnlocked(player, state, state.unlockedPit, moneyBefore - state.money)
 		end
 		if result == "NotEnoughMoney" then
 			Notify:FireClient(player, "NotEnoughMoney")
@@ -465,6 +497,7 @@ Prompts.setup({
 		end
 		local ok, reason = ChestService.claim(state, part, root.Position)
 		if ok then
+			Analytics.chestOpened(player, state, state.pit or 0, state.tier)
 			PlayerState.publish(player, state)
 			Kit.swap(player, state.tier)
 			PitService.markChestOpen(state.slot :: number)
@@ -482,6 +515,7 @@ Prompts.setup({
 			return
 		end
 		local earned = ShopService.sell(state)
+		Analytics.sold(player, state, earned)
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Sold", earned)
 	end,
@@ -683,6 +717,7 @@ local function onPlayerAdded(player: Player)
 		PlayerState.publish(player, state)
 		TitleService.apply(player, state)
 		MuseumService.apply(player, state)
+		Analytics.join(player, state)
 
 		-- Pases del stand: la primera consulta no avisa (ya los tenía). Si Roblox no responde, se reintenta
 		-- cada 30 s hasta 3 veces; lo que aparezca entonces sí se avisa.
@@ -761,6 +796,7 @@ local function onPlayerRemoving(player: Player)
 		trackedSave(state, true)
 	end
 	PlayerState.remove(player)
+	Analytics.forget(player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
