@@ -44,6 +44,8 @@ function RunAll.run(): (number, number)
 				print("TEST FAIL " .. spec.Name .. " " .. name .. ": " .. tostring(err))
 			end
 		end
+		-- una pausa por archivo: sin ella, la corrida entera pasa el límite de tiempo de Studio y corta Main al arrancar
+		task.wait()
 	end
 
 	if passed == total then

@@ -43,6 +43,7 @@ local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local RelicConfig = require(ReplicatedStorage.Shared.RelicConfig)
 local MuseumConfig = require(ReplicatedStorage.Shared.MuseumConfig)
 local MuseumService = require(script.Parent.MuseumService)
+local MuseumStation = require(script.Parent.MuseumStation)
 local CosmeticService = require(script.Parent.CosmeticService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local CosmeticConfig = require(ReplicatedStorage.Shared.CosmeticConfig)
@@ -1006,6 +1007,12 @@ task.spawn(function()
 	end
 	-- Los carteles del spawn (Entrada a la mina, Skins, Mejoras, Leaderboards, Vender) usan la letra de títulos.
 	UiStyle.titleSigns(spawnFolder :: Instance)
+	-- El puesto del Taller del Museo (mesa, cartel y plataforma) alrededor de la caja que abre el taller.
+	for _, box in game:GetService("CollectionService"):GetTagged("MuseumWorkshop") do
+		if box:IsA("BasePart") and box:IsDescendantOf(spawnFolder :: Instance) then
+			MuseumStation.build(box, game:GetService("ServerStorage"):FindFirstChild("KitTaller"))
+		end
+	end
 	-- El cartel de arriba ya no dice "Próximamente".
 	local sign = board:FindFirstChildWhichIsA("BillboardGui")
 	local signText = sign and sign:FindFirstChildWhichIsA("TextLabel")

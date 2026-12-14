@@ -1,6 +1,6 @@
 --!nocheck
--- Arma los kits de la caverna del parkour (ServerStorage.KitFoso, ServerStorage.KitGeoda) con lo que el importador 3D
--- dejó en Workspace (Foso_Kit de tools/blender-foso.py, Geoda_Kit de tools/blender-geoda.py).
+-- Arma los kits de Blender (ServerStorage.KitFoso, KitGeoda y KitTaller) con lo que el importador 3D
+-- dejó en Workspace (Foso_Kit, Geoda_Kit y Taller_Kit, de tools/blender-foso.py, blender-geoda.py y blender-taller.py).
 -- Correr en Studio (modo edición) con la barra de comandos o execute_luau. Un kit que ya existe no se toca.
 -- Ver "Diseño técnico - Foso del parkour del Pozo 1" y "Diseño técnico - Geoda del Pozo 2".
 --
@@ -86,6 +86,32 @@ local KITS = {
 		},
 		noShadow = {},
 		crystals = { Quartz = true, Amethyst = true, Emerald = true, CrystalA = true, CrystalB = true },
+	},
+	{
+		imported = "Taller_Kit",
+		kit = "KitTaller",
+		probe = "Tal_Marca", -- su hija (Frente) va 2 studs delante
+		order = { "Tal_Marca", "Tal_Mesa", "Tal_Cartel", "Tal_Plataforma" },
+		base = function(imported)
+			return imported:FindFirstChild("Tal_Marca").Position
+		end,
+		skip = { Tal_Marca = true },
+		-- los mismos que en tools/blender-taller.py
+		materials = {
+			Marble = { Color3.fromRGB(226, 212, 186), Enum.Material.SmoothPlastic }, -- el blanco del museo
+			Wood = { Color3.fromRGB(150, 100, 60), Enum.Material.Wood },
+			WoodDark = { Color3.fromRGB(108, 70, 42), Enum.Material.Wood },
+			Gold = { Color3.fromRGB(212, 165, 74), Enum.Material.Metal }, -- el dorado del museo
+			Paper = { Color3.fromRGB(236, 222, 184), Enum.Material.SmoothPlastic },
+			Ink = { Color3.fromRGB(58, 92, 156), Enum.Material.SmoothPlastic },
+			Iron = { Color3.fromRGB(80, 84, 94), Enum.Material.Metal },
+			Crystal = { Color3.fromRGB(150, 92, 220), Enum.Material.SmoothPlastic },
+			Glow = { Color3.fromRGB(255, 206, 110), Enum.Material.Neon },
+			Frente = { Color3.fromRGB(200, 60, 60), Enum.Material.SmoothPlastic },
+		},
+		main = { Tal_Marca = "Marble", Tal_Mesa = "Marble", Tal_Cartel = "Wood", Tal_Plataforma = "Marble" },
+		noShadow = { Glow = true },
+		crystals = {},
 	},
 }
 
