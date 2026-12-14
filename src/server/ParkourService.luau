@@ -13,6 +13,7 @@ local PitLayout = require(Shared.PitLayout)
 local ParkourCourses = require(Shared.ParkourCourses)
 local ParkourGen = require(Shared.ParkourGen)
 local ParkourRun = require(script.Parent.ParkourRun)
+local ParkourFoso = require(script.Parent.ParkourFoso)
 local PlayerState = require(script.Parent.PlayerState)
 
 local P = Config.Parkour
@@ -151,7 +152,7 @@ local function makeMover(part: Part, p: ParkourGen.Platform, parent: Instance): 
 end
 
 -- Paredes, techo con el hueco del pozo y suelo de caída alrededor de la caja del recorrido.
-local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Config.PitDef, parent: Instance)
+local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Config.PitDef, parent: Instance): ParkourFoso.Box
 	local origin = PitLayout.courseOrigin(slot)
 	local limit = P.HalfWidthX + MARGIN
 	local minX, maxX = -P.EndSize / 2, P.EndSize / 2
@@ -198,6 +199,7 @@ local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Conf
 	local floor = block("SueloCaida", Vector3.new(w, WALL, d), at(cx, floorTop - WALL / 2, cz), color:Lerp(Color3.new(), 0.4), material, cavern)
 	floor:SetAttribute("ParkourFloor", true)
 	cavern.Parent = parent
+	return { minX = minX + WALL, maxX = maxX - WALL, minZ = minZ + WALL, maxZ = maxZ - WALL, floorTop = floorTop }
 end
 
 function ParkourService.build(slot: number, ownerUserId: number, pit: number)
@@ -257,7 +259,10 @@ function ParkourService.build(slot: number, ownerUserId: number, pit: number)
 	restart:SetAttribute("Owner", ownerUserId)
 	CollectionService:AddTag(restart, "ParkourRestart")
 
-	buildCavern(slot, course, pitDef, folder)
+	local box = buildCavern(slot, course, pitDef, folder)
+	if pitDef.parkourTheme == "Foso" then
+		ParkourFoso.dress(folder, origin, box, pieces, ServerStorage:FindFirstChild("KitFoso"))
+	end
 	folder.Parent = root
 	for _, m in movers do
 		local part = m.constraint.Parent :: BasePart
