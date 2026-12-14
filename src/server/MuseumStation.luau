@@ -4,8 +4,7 @@
 -- Taller del Museo".
 -- La caja sigue abriendo el taller: queda invisible, del tamaño de la mesa y sólida. Sin el kit, no se toca nada.
 
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local UiStyle = require(Shared.UiStyle)
+local StandSigns = require(script.Parent.StandSigns)
 
 local MuseumStation = {}
 
@@ -17,7 +16,7 @@ MuseumStation.PlatformAhead = 4.2 -- del centro de la mesa al de la plataforma, 
 local FOLDER = "PuestoTaller"
 local FLOOR_ATTR = "PisoTaller" -- el piso donde se apoyaba la caja original (para rearmar sin moverla)
 local GOLD = Color3.fromRGB(255, 206, 110)
-local CREAM = Color3.fromRGB(255, 240, 200)
+local CREAM = Color3.fromRGB(255, 240, 200) -- destellos
 
 local function settle(model: Instance, solid: boolean)
 	for _, d in model:GetDescendants() do
@@ -36,55 +35,6 @@ local function place(kit: Instance, name: string, cf: CFrame, solid: boolean, pa
 	settle(model, solid)
 	model.Parent = parent
 	return model
-end
-
--- La cara (Front o Back) de `part` que mira hacia `dir`.
-local function faceToward(part: BasePart, dir: Vector3): Enum.NormalId
-	local best, bestDot = Enum.NormalId.Front, -math.huge
-	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
-		local dot = part.CFrame:VectorToWorldSpace(Vector3.FromNormalId(face)):Dot(dir)
-		if dot > bestDot then
-			best, bestDot = face, dot
-		end
-	end
-	return best
-end
-
-local function sign(board: BasePart, front: Vector3)
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = "Letrero"
-	gui.Face = faceToward(board, front)
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 60
-	gui.LightInfluence = 0.2
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(0.92, 0.8)
-	label.Position = UDim2.fromScale(0.04, 0.1)
-	label.Text = MuseumStation.SignText
-	label.TextScaled = true
-	label.TextColor3 = CREAM
-	UiStyle.title(label, 4)
-	label.Parent = gui
-	gui.Parent = board
-end
-
-local function hint(board: BasePart)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "Aviso"
-	gui.Size = UDim2.fromScale(16, 1.4)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 2.4, 0)
-	gui.MaxDistance = 120
-	gui.LightInfluence = 0
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Text = MuseumStation.HintText
-	label.TextScaled = true
-	label.TextColor3 = GOLD
-	UiStyle.title(label, 3)
-	label.Parent = gui
-	gui.Parent = board
 end
 
 local function sparkle(platform: BasePart)
@@ -141,8 +91,8 @@ function MuseumStation.build(box: BasePart, kit: Instance?): Instance?
 	local cartel = place(kit, "Tal_Cartel", origin, false, folder)
 	local plataforma = place(kit, "Tal_Plataforma", origin * CFrame.new(0, 0, -MuseumStation.PlatformAhead), true, folder)
 	local board = cartel.PrimaryPart :: BasePart
-	sign(board, front)
-	hint(board)
+	StandSigns.title(board, front, MuseumStation.SignText)
+	StandSigns.hint(board, MuseumStation.HintText)
 	sparkle(plataforma.PrimaryPart :: BasePart)
 	-- la caja: invisible, sólida, del tamaño de la mesa, sobre el mismo piso (sigue abriendo el taller)
 	box.Size = MuseumStation.TableSize

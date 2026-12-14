@@ -44,6 +44,7 @@ local RelicConfig = require(ReplicatedStorage.Shared.RelicConfig)
 local MuseumConfig = require(ReplicatedStorage.Shared.MuseumConfig)
 local MuseumService = require(script.Parent.MuseumService)
 local MuseumStation = require(script.Parent.MuseumStation)
+local StandSigns = require(script.Parent.StandSigns)
 local CosmeticService = require(script.Parent.CosmeticService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local CosmeticConfig = require(ReplicatedStorage.Shared.CosmeticConfig)
@@ -1011,6 +1012,14 @@ task.spawn(function()
 	for _, box in game:GetService("CollectionService"):GetTagged("MuseumWorkshop") do
 		if box:IsA("BasePart") and box:IsDescendantOf(spawnFolder :: Instance) then
 			MuseumStation.build(box, game:GetService("ServerStorage"):FindFirstChild("KitTaller"))
+		end
+	end
+	-- Título sobre el cartel verde de Vender y Mejoras, con un aviso flotante arriba.
+	for tag, spec in StandSigns.Specs do
+		for _, stand in game:GetService("CollectionService"):GetTagged(tag) do
+			if stand:IsA("BasePart") and stand:IsDescendantOf(spawnFolder :: Instance) then
+				StandSigns.apply(stand, spec)
+			end
 		end
 	end
 	-- El cartel de arriba ya no dice "Próximamente".
