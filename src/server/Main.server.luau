@@ -18,6 +18,7 @@ if RunService:IsStudio() then
 end
 
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local PlayerState = require(script.Parent.PlayerState)
 local Kit = require(script.Parent.Kit)
 local PitService = require(script.Parent.PitService)
@@ -1003,6 +1004,8 @@ task.spawn(function()
 		warn("No está el marco Spawn.Leaderboards: no se publica el top")
 		return
 	end
+	-- Los carteles del spawn (Entrada a la mina, Skins, Mejoras, Leaderboards, Vender) usan la letra de títulos.
+	UiStyle.titleSigns(spawnFolder :: Instance)
 	-- El cartel de arriba ya no dice "Próximamente".
 	local sign = board:FindFirstChildWhichIsA("BillboardGui")
 	local signText = sign and sign:FindFirstChildWhichIsA("TextLabel")

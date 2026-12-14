@@ -93,6 +93,7 @@ function DailyPanel.start()
 	panel.Parent = gui
 
 	local heading = text(panel, "Titulo", "Recompensa diaria", 28)
+	heading.Font = UiStyle.TitleFont
 	heading.Size = UDim2.fromScale(0.8, 0.16)
 	heading.Position = UDim2.fromScale(0.1, 0)
 	local close = UiStyle.button("Close", "X")

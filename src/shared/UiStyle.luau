@@ -85,6 +85,24 @@ function UiStyle.outline(label: TextLabel, thickness: number?)
 	stroke.Parent = label
 end
 
+-- Letra de títulos, récords y portales: de aventura, con contorno oscuro. Contadores y descripciones siguen en Font.
+UiStyle.TitleFont = Enum.Font.LuckiestGuy
+
+function UiStyle.title(label: TextLabel, thickness: number?)
+	UiStyle.outline(label, thickness)
+	label.Font = UiStyle.TitleFont
+end
+
+-- Carteles flotantes (BillboardGui) de un lugar, como los del spawn: pasan a la letra de títulos.
+function UiStyle.titleSigns(place: Instance)
+	for _, d in place:GetDescendants() do
+		local gui = if d:IsA("TextLabel") then d:FindFirstAncestorWhichIsA("LayerCollector") else nil
+		if gui and gui:IsA("BillboardGui") then
+			(d :: TextLabel).Font = UiStyle.TitleFont
+		end
+	end
+end
+
 UiStyle.Fallback = {
 	Primary = Color3.fromRGB(60, 150, 80),
 	Disabled = Color3.fromRGB(90, 90, 90),

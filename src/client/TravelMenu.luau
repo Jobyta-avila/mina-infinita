@@ -69,7 +69,7 @@ function TravelMenu.start(openButton: ImageButton)
 	title.TextColor3 = Color3.new(1, 1, 1)
 	title.TextScaled = true
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Font = UiStyle.Font
+	title.Font = UiStyle.TitleFont
 	title.Parent = header
 
 	local close = UiStyle.button("Close", "Cerrar")
@@ -112,6 +112,7 @@ function TravelMenu.start(openButton: ImageButton)
 		local text = button:FindFirstChild("Texto") :: TextLabel
 		text.Size = UDim2.fromScale(0.64, 1)
 		text.TextXAlignment = Enum.TextXAlignment.Left
+		text.Font = UiStyle.TitleFont -- nombre del lugar, como un portal
 
 		local dest = Instance.new("TextLabel")
 		dest.Name = "Destino"

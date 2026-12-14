@@ -95,7 +95,7 @@ function UpgradeMenu.start()
 	title.TextColor3 = Color3.new(1, 1, 1)
 	title.TextScaled = true
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Font = UiStyle.Font
+	title.Font = UiStyle.TitleFont
 	title.Parent = header
 
 	local close = UiStyle.button("Close", "Cerrar")

@@ -127,4 +127,35 @@ return {
 		t.near(UiStyle.pulse(1, 2), 1, 1e-6, "a medio ciclo no está arriba")
 		t.near(UiStyle.pulse(2.7, 2), UiStyle.pulse(0.7, 2), 1e-6, "no se repite")
 	end,
+	["los títulos usan Luckiest Guy con contorno y lo demás sigue en Fredoka One"] = function(t)
+		local l = Instance.new("TextLabel")
+		UiStyle.title(l, 3)
+		local stroke = l:FindFirstChildOfClass("UIStroke")
+		local font = l.Font
+		local thickness = stroke and stroke.Thickness
+		l:Destroy()
+		t.eq(font, Enum.Font.LuckiestGuy)
+		t.eq(thickness, 3)
+		t.eq(UiStyle.Font, Enum.Font.FredokaOne)
+	end,
+	["los carteles flotantes de un lugar pasan a la letra de títulos"] = function(t)
+		local place = Instance.new("Folder")
+		local stand = Instance.new("Part")
+		stand.Parent = place
+		local sign = Instance.new("BillboardGui")
+		sign.Parent = stand
+		local label = Instance.new("TextLabel")
+		label.Font = Enum.Font.GothamBlack
+		label.Parent = sign
+		local screen = Instance.new("SurfaceGui")
+		screen.Parent = stand
+		local row = Instance.new("TextLabel")
+		row.Font = Enum.Font.FredokaOne
+		row.Parent = screen
+		UiStyle.titleSigns(place)
+		local signFont, rowFont = label.Font, row.Font
+		place:Destroy()
+		t.eq(signFont, Enum.Font.LuckiestGuy)
+		t.eq(rowFont, Enum.Font.FredokaOne, "las pantallas no son carteles")
+	end,
 }

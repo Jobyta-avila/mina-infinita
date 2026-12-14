@@ -115,6 +115,7 @@ function Leaderboard.start()
 	nextPit.Size = UDim2.fromScale(0.2, 1)
 	nextPit.Parent = pitRow
 	local pitLabel = label(pitRow, "Pozo", "Pozo 1", Enum.TextXAlignment.Center, 30)
+	pitLabel.Font = UiStyle.TitleFont
 	pitLabel.Position = UDim2.fromScale(0.22, 0)
 	pitLabel.Size = UDim2.fromScale(0.56, 1)
 

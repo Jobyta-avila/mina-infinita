@@ -123,6 +123,7 @@ function RelicAlbum.start()
 	panel.Parent = gui
 
 	local heading = text(panel, "Titulo", "Álbum de Reliquias", 26)
+	heading.Font = UiStyle.TitleFont
 	heading.TextXAlignment = Enum.TextXAlignment.Left
 	heading.Size = UDim2.fromScale(0.6, 0.09)
 	local counter = text(panel, "Contador", "0 / " .. TOTAL, 22)

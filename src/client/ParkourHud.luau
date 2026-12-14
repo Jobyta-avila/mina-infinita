@@ -161,8 +161,7 @@ local function startSign()
 		label.BackgroundTransparency = 1
 		label.TextColor3 = Color3.fromRGB(255, 230, 140)
 		label.TextScaled = true
-		label.Font = UiStyle.Font
-		UiStyle.outline(label, 2)
+		UiStyle.title(label, 2)
 		label.Parent = sign
 		sign.Adornee = start
 		sign.Parent = start -- hecho en el cliente: solo lo ve este jugador, y se va con la caverna

@@ -61,7 +61,7 @@ function MuseumWorkshop.start()
 	title.BackgroundTransparency = 1
 	title.Position = UDim2.fromScale(0.04, 0.02)
 	title.Size = UDim2.fromScale(0.8, 0.08)
-	title.Font = UiStyle.Font
+	title.Font = UiStyle.TitleFont
 	title.TextScaled = true
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextColor3 = Color3.new(1, 1, 1)

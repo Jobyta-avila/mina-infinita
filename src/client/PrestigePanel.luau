@@ -128,7 +128,7 @@ function PrestigePanel.start()
 	title.TextColor3 = TEXT_COLOR
 	title.TextScaled = true
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Font = UiStyle.Font
+	title.Font = UiStyle.TitleFont
 	title.Parent = header
 
 	local close = UiStyle.button("Close", "Cerrar")
