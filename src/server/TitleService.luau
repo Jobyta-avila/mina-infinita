@@ -4,6 +4,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local RelicConfig = require(Shared.RelicConfig)
 local Relics = require(Shared.Relics)
+local UiStyle = require(Shared.UiStyle)
 local PlayerState = require(script.Parent.PlayerState)
 
 local TitleService = {}
@@ -39,7 +40,7 @@ local function billboard(head: Instance, title: RelicConfig.Title)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBlack
+	label.Font = UiStyle.TitleFont
 	label.TextScaled = true
 	label.Text = "[" .. title.name .. "]"
 	label.TextColor3 = style.color

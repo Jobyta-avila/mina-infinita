@@ -43,6 +43,7 @@ return {
 		local gui = p.Character.Head:FindFirstChild("Titulo")
 		t.truthy(gui ~= nil, "sin billboard")
 		t.eq(gui.StudsOffset, Vector3.new(0, 2.8, 0))
+		t.eq(gui:FindFirstChildOfClass("TextLabel").Font, Enum.Font.LuckiestGuy, "letra de títulos")
 		t.eq(p:GetAttribute("Title"), "Title_P01")
 		t.eq(p:GetAttribute("RelicCount"), 4)
 		t.truthy(string.find(p:GetAttribute("Relics"), "Relic_P01_4", 1, true) ~= nil, "lista de reliquias")
