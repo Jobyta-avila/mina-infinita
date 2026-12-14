@@ -57,6 +57,20 @@ return {
 		d.platforms[3].z = d.platforms[2].z + 0.5
 		t.eq((ParkourGen.validate(d)), false)
 	end,
+	["bajo el techo entra el personaje saltando"] = function(t)
+		-- unos 5 studs de personaje más lo que sube al saltar, con margen
+		t.truthy(Config.Parkour.Headroom >= 5 + Config.Parkour.JumpHeight + 0.5, "techo muy bajo")
+	end,
+	["el validador rechaza una plataforma pegada al techo"] = function(t)
+		local c = ParkourGen.generate(1, 1001)
+		c.platforms[#c.platforms].y = -Config.Parkour.Headroom + 1
+		local ok, errs = ParkourGen.validate(c)
+		t.eq(ok, false)
+		t.truthy(string.find(table.concat(errs, "; "), "techo", 1, true), "no dice que es el techo")
+		local f = ParkourGen.generate(1, 1001)
+		f.finish.y = -4 -- la meta del Pozo 6 que no dejaba moverse
+		t.eq((ParkourGen.validate(f)), false)
+	end,
 	["los pozos 1 a 3 no tienen piezas que se mueven ni que desaparecen"] = function(t)
 		for pit = 1, 3 do
 			for _, p in ParkourGen.generate(pit, 1000 + pit).platforms do

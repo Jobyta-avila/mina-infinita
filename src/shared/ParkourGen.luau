@@ -34,7 +34,7 @@ export type Params = {
 
 local ParkourGen = {}
 
-local TOP_MAX = -4 -- ninguna plataforma sube tanto que tape la boca del pozo
+local TOP_MAX = -P.Headroom -- ninguna plataforma sube tanto que el personaje no pueda saltar bajo el techo
 local TOP_MIN = -P.StartDrop - 16 -- ni baja tanto que quede cerca de la zona de caída
 local MIN_GAP = 1.5 -- las plataformas nunca se tocan
 local SKIP_MARGIN = 0.5 -- dos plataformas no seguidas quedan al menos esto más lejos que el alcance
@@ -164,6 +164,9 @@ function ParkourGen.validate(course: Course): (boolean, { string })
 		end
 		if not inside(boxes[i]) then
 			table.insert(errs, string.format("la plataforma %d se sale de la caverna", i - 1))
+		end
+		if boxes[i].y > TOP_MAX + 1e-6 then
+			table.insert(errs, string.format("la plataforma %d queda pegada al techo", i - 1))
 		end
 	end
 	if not (course.minTime > 0) then

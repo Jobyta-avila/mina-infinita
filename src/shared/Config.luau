@@ -330,6 +330,7 @@ Config.Parkour = {
 	Gravity = 196.2,
 	SafeRatio = 0.85, -- ningún salto pasa de esta fracción del alcance (distancia y subida)
 	StartDrop = 16, -- la cara superior del inicio queda tantos studs bajo la cara inferior de la capa 30
+	Headroom = 13, -- ninguna plataforma sube más arriba que esto bajo el techo: el personaje (~5) salta 7.2 sin pegarse
 	KillDepth = 30, -- por debajo del inicio a esta distancia cuenta como caída
 	EndSize = 24, -- ancho del inicio y de la meta (el del pozo)
 	Thickness = 2, -- grosor de las plataformas
