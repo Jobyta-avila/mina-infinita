@@ -168,6 +168,9 @@ local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Conf
 	minZ, maxZ = minZ - MARGIN, maxZ + MARGIN
 	local killY = -P.StartDrop - P.KillDepth
 	local floorTop = killY - 4 -- el torso de quien pisa el suelo queda bajo la línea de caída
+	if pitDef.parkourTheme == "Foso" then
+		floorTop -= Config.ParkourFoso.ExtraDepth -- foso hondo: se cae más allá de la línea de caída
+	end
 	local top = WALL -- el techo va de la cara inferior de la capa 30 hacia arriba
 	local bottom = floorTop - WALL
 	local height = top - bottom

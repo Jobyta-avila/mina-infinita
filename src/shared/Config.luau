@@ -32,6 +32,7 @@ export type PitDef = {
 	roomDecor: boolean?, -- copia ServerStorage.Modelos.SalaDecor en la sala del fondo; nil = sala lisa
 	decorColors: { Color3 }?, -- dos colores para cristales y grietas de la decoración
 	decorTemplate: string?, -- plantilla en ServerStorage.Modelos; nil = "SalaDecor"
+	parkourTheme: string?, -- aspecto de la caverna del parkour: "Foso" (ver ParkourFoso); nil = bloques lisos
 }
 
 export type UpgradeDef = {
@@ -49,6 +50,7 @@ Config.Pits = {
 	{
 		id = 1,
 		name = "Mina Superficial",
+		parkourTheme = "Foso",
 		ores = {
 			{ id = "Roca", name = "Roca", hp = 10, reward = 2, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(120, 120, 120), model = "Block_Stone" },
 			{ id = "Cobre", name = "Cobre", hp = 50, reward = 12, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(184, 115, 51), model = "Block_Copper" },
@@ -334,6 +336,13 @@ Config.Parkour = {
 	SampleSeconds = 0.1, -- cada cuánto el servidor mira dónde está el jugador
 	VanishDelay = 0.6, -- lo que aguanta una plataforma que desaparece después de pisarla
 	VanishSeconds = 2.5, -- lo que tarda en volver
+}
+
+-- Foso del parkour (tema "Foso" del Pozo 1). Ver "Diseño técnico - Foso del parkour del Pozo 1".
+Config.ParkourFoso = {
+	ExtraDepth = 60, -- el suelo baja tanto más; la caída se sigue contando a KillDepth
+	EarthBand = 16, -- franja de tierra arriba de las paredes; abajo, piedra
+	FogHeight = 10, -- la niebla flota a esta altura sobre el suelo
 }
 
 -- Lámpara de minero: compra única por ronda en el stand de mejoras; va soldada a la mano izquierda.
