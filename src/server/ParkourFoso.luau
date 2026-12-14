@@ -95,7 +95,9 @@ local function panelRow(kit: Instance, name: string, origin: Vector3, box: Box, 
 		local length = (w.b - w.a).Magnitude
 		local n = math.max(math.ceil(length / width), 1)
 		for k = 0, n - 1 do
-			local pos = w.a:Lerp(w.b, (k + 0.5) / n) + Vector3.new(0, y, 0)
+			-- de punta a punta sin pasarse de la esquina: si sobra, los paneles se enciman un poco
+			local along = if n == 1 or length <= width then length / 2 else width / 2 + (length - width) * k / (n - 1)
+			local pos = w.a:Lerp(w.b, along / length) + Vector3.new(0, y, 0)
 			place(kit, name, CFrame.lookAt(pos, pos + w.inward), scale, parent)
 		end
 	end
@@ -191,18 +193,25 @@ function ParkourFoso.dress(parkour: Instance, origin: Vector3, box: Box, pieces:
 			end
 		end
 		-- raíces colgando de la franja de tierra, lejos de donde se pisa
-		local roots = 0
-		for _, w in walls(origin, box) do
+		-- cada pared se lleva su parte, repartida a lo largo
+		local sides = walls(origin, box)
+		local quota = math.ceil(MAX_ROOTS / #sides)
+		for _, w in sides do
 			local length = (w.b - w.a).Magnitude
+			local spots = {}
 			local k = ROOT_STEP / 2
-			while k < length and roots < MAX_ROOTS do
+			while k < length do
 				local spot = w.a:Lerp(w.b, k / length)
 				if gapToBoxes(spot.X, spot.Z, boxes) >= ROOT_GAP then
-					local pos = Vector3.new(spot.X, topY - 1, spot.Z)
-					place(kit, "Foso_Raiz", CFrame.lookAt(pos, pos + w.inward), 1, folder)
-					roots += 1
+					table.insert(spots, spot)
 				end
 				k += ROOT_STEP
+			end
+			local take = math.min(quota, #spots)
+			for j = 1, take do
+				local spot = spots[math.floor((j - 0.5) * #spots / take) + 1]
+				local pos = Vector3.new(spot.X, topY - 1, spot.Z)
+				place(kit, "Foso_Raiz", CFrame.lookAt(pos, pos + w.inward), 1, folder)
 			end
 		end
 		-- escombros en el fondo

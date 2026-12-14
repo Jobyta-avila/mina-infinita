@@ -277,4 +277,48 @@ return {
 			end)
 		end)
 	end,
+	["las paredes y raíces del foso tienen el relieve hacia adentro de la caverna"] = function(t)
+		withKit(function()
+			withPit(1, function(parkour)
+				local foso = parkour:FindFirstChild("Foso") :: Instance
+				for _, name in { "Foso_ParedTierra", "Foso_ParedPiedra", "Foso_Raiz" } do
+					local m = models(foso, name)[1]
+					local pivot = m:GetPivot()
+					for _, p in m:GetDescendants() do
+						if p:IsA("BasePart") then
+							-- el frente de la pieza (-Z de su pivote) mira hacia adentro: nada queda detrás de la pared
+							t.truthy(pivot:PointToObjectSpace(p.Position).Z <= 0.05, name .. ": " .. p.Name .. " queda dentro de la pared")
+						end
+					end
+				end
+			end)
+		end)
+	end,
+	["las raíces se reparten por las cuatro paredes"] = function(t)
+		withKit(function()
+			withPit(1, function(parkour)
+				local cavern = parkour:FindFirstChild("Caverna") :: Instance
+				local sides = {}
+				for _, root in models(parkour:FindFirstChild("Foso") :: Instance, "Foso_Raiz") do
+					local pos = root:GetPivot().Position
+					local best, bestGap = nil, math.huge
+					for _, wall in cavern:GetChildren() do
+						if wall:IsA("BasePart") and string.sub(wall.Name, 1, 5) == "Pared" then
+							local local_ = wall.CFrame:PointToObjectSpace(pos)
+							local gap = math.max(math.abs(local_.X) - wall.Size.X / 2, 0) + math.max(math.abs(local_.Z) - wall.Size.Z / 2, 0)
+							if gap < bestGap then
+								best, bestGap = wall.Name, gap
+							end
+						end
+					end
+					sides[best :: string] = true
+				end
+				local n = 0
+				for _ in sides do
+					n += 1
+				end
+				t.eq(n, 4, "raíces solo en " .. n .. " paredes")
+			end)
+		end)
+	end,
 }

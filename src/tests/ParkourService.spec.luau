@@ -63,7 +63,10 @@ return {
 				local x0 = PitLayout.slotOrigin(SLOT).X
 				for _, d in parkour:GetDescendants() do
 					if d:IsA("BasePart") then
-						local reach = math.abs(d.Position.X - x0) + d.Size.X / 2
+						-- medio ancho en X del mundo, también para piezas giradas (paredes del foso)
+						local r = d.CFrame
+						local half = (math.abs(r.XVector.X) * d.Size.X + math.abs(r.YVector.X) * d.Size.Y + math.abs(r.ZVector.X) * d.Size.Z) / 2
+						local reach = math.abs(d.Position.X - x0) + half
 						t.truthy(reach <= Config.Parkour.HalfWidthX + 16 + 0.01, "pozo " .. pit .. ": " .. d:GetFullName())
 					end
 				end
