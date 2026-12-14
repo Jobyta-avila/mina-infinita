@@ -1014,7 +1014,7 @@ task.spawn(function()
 			MuseumStation.build(box, game:GetService("ServerStorage"):FindFirstChild("KitTaller"))
 		end
 	end
-	-- Título sobre el cartel verde de Vender y Mejoras, con un aviso flotante arriba.
+	-- Título sobre el cartel de Vender, Mejoras y Skins, con un aviso flotante arriba.
 	for tag, spec in StandSigns.Specs do
 		for _, stand in game:GetService("CollectionService"):GetTagged(tag) do
 			if stand:IsA("BasePart") and stand:IsDescendantOf(spawnFolder :: Instance) then

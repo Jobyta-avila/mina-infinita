@@ -1,4 +1,4 @@
--- Títulos en los carteles verdes de los puestos de Vender y Mejoras, con un aviso flotante arriba
+-- Títulos en los carteles de los puestos de Vender, Mejoras y Skins, con un aviso flotante arriba
 -- (el mismo arreglo que el puesto del Taller del Museo).
 local ServerScriptService = game:GetService("ServerScriptService")
 local StandSigns = require(ServerScriptService.Server.StandSigns)
@@ -46,14 +46,15 @@ local function billboards(part: BasePart): { BillboardGui }
 end
 
 local tests = {
-	["hay cartel para Vender y para Mejoras"] = function(t)
+	["hay cartel para Vender, Mejoras y Skins"] = function(t)
 		t.eq(StandSigns.Specs.SellPoint.title, "VENDER")
 		t.eq(StandSigns.Specs.UpgradeStand.title, "MEJORAS")
+		t.eq((StandSigns.Specs.SkinStand :: any).title, "SKINS")
 	end,
 }
 
-for _, tag in { "SellPoint", "UpgradeStand" } do
-	tests[tag .. ": el título va sobre el panel verde, mirando al frente del puesto"] = function(t)
+for _, tag in { "SellPoint", "UpgradeStand", "SkinStand" } do
+	tests[tag .. ": el título va sobre el panel del cartel, mirando al frente del puesto"] = function(t)
 		withStand(tag, 1, function(part)
 			local spec = StandSigns.Specs[tag]
 			StandSigns.apply(part, spec)

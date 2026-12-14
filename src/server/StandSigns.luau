@@ -1,7 +1,7 @@
 --!strict
 -- Carteles de los puestos del spawn: el título escrito sobre el panel del cartel (SurfaceGui con la letra de títulos)
--- y un aviso flotante arriba que dice qué se hace ahí. Lo usan los puestos de Vender y Mejoras (modelos de
--- tools/blender-props.py) y el puesto del Taller del Museo (MuseumStation).
+-- y un aviso flotante arriba que dice qué se hace ahí. Lo usan los puestos de Vender, Mejoras y Skins (modelos de
+-- tools/blender-props.py y blender-stand-skins.py) y el puesto del Taller del Museo (MuseumStation).
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local UiStyle = require(Shared.UiStyle)
@@ -9,8 +9,8 @@ local UiStyle = require(Shared.UiStyle)
 local StandSigns = {}
 
 -- nominal: tamaño del modelo en Blender (si el puesto está escalado, el cartel también).
--- face: centro de la cara del panel verde, respecto del centro de la pieza (el frente del puesto es -Z).
--- panel: ancho y alto del panel verde.
+-- face: centro de la cara del panel del cartel, respecto del centro de la pieza (el frente del puesto es -Z).
+-- panel: ancho y alto del panel del cartel.
 export type Spec = { title: string, hint: string, nominal: Vector3, face: Vector3, panel: Vector2 }
 
 -- Medidas de tools/blender-props.py (framed_sign): panel de w - 0.2 por h - 0.2 y 0.15 de grosor.
@@ -30,6 +30,15 @@ StandSigns.Specs = {
 		nominal = Vector3.new(8.45, 6.8, 4.4),
 		face = Vector3.new(0, 6.05 - 3.4, 1.475),
 		panel = Vector2.new(6, 1.3),
+	},
+	-- stand_skins (tools/blender-stand-skins.py): framed_sign(0, 1.65, 5.2, 6.8, 1.5); la pieza va de 0 a 7.4 de alto y de
+	-- -2.25 a 2.2 de fondo (centro en -0.025)
+	SkinStand = {
+		title = "SKINS",
+		hint = "Cascos y mochilas para tu minero",
+		nominal = Vector3.new(8.4, 7.4, 4.45),
+		face = Vector3.new(0, 5.95 - 3.7, 1.575 + 0.025),
+		panel = Vector2.new(6.6, 1.3),
 	},
 } :: { [string]: Spec }
 
