@@ -32,7 +32,7 @@ export type PitDef = {
 	roomDecor: boolean?, -- copia ServerStorage.Modelos.SalaDecor en la sala del fondo; nil = sala lisa
 	decorColors: { Color3 }?, -- dos colores para cristales y grietas de la decoración
 	decorTemplate: string?, -- plantilla en ServerStorage.Modelos; nil = "SalaDecor"
-	parkourTheme: string?, -- aspecto de la caverna del parkour: "Foso" (ver ParkourFoso); nil = bloques lisos
+	parkourTheme: string?, -- aspecto de la caverna del parkour: "Foso" (ParkourFoso) o "Geoda" (ParkourGeoda); nil = bloques lisos
 }
 
 export type UpgradeDef = {
@@ -70,6 +70,7 @@ Config.Pits = {
 	{
 		id = 2,
 		name = "Caverna Cristalina",
+		parkourTheme = "Geoda",
 		ores = {
 			{ id = "Cuarzo", name = "Cuarzo", hp = 800, reward = 270, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(240, 215, 225), material = Enum.Material.Glass, model = "Block_Quartz" },
 			{ id = "Amatista", name = "Amatista", hp = 2000, reward = 800, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(150, 80, 200), material = Enum.Material.Glass, model = "Block_Amethyst" },
@@ -343,6 +344,21 @@ Config.ParkourFoso = {
 	ExtraDepth = 60, -- el suelo baja tanto más; la caída se sigue contando a KillDepth
 	EarthBand = 16, -- franja de tierra arriba de las paredes; abajo, piedra
 	FogHeight = 10, -- la niebla flota a esta altura sobre el suelo
+}
+
+-- Geoda del parkour y de la sala del fondo (tema "Geoda" del Pozo 2). Ver "Diseño técnico - Geoda del Pozo 2".
+Config.ParkourGeoda = {
+	ExtraDepth = 60, -- abismo: el suelo baja tanto más, como en el foso
+	FogHeight = 12,
+	FogColor = Color3.fromRGB(96, 78, 168), -- niebla violeta-azulada
+	WallColor = Color3.fromRGB(56, 64, 82), -- pizarra fría
+	FloorColor = Color3.fromRGB(30, 30, 52),
+	RoomFloorColor = Color3.fromRGB(70, 80, 100), -- piso de la sala (la meta)
+	Quartz = Color3.fromRGB(214, 234, 246),
+	Amethyst = Color3.fromRGB(156, 92, 220),
+	Emerald = Color3.fromRGB(40, 196, 120),
+	CrystalTransparency = 0.15, -- se ven las facetas, no una mancha de neón
+	MaxLights = 14, -- luces puntuales en toda la caverna
 }
 
 -- Lámpara de minero: compra única por ronda en el stand de mejoras; va soldada a la mano izquierda.

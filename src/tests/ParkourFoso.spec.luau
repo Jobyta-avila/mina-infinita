@@ -133,15 +133,15 @@ end
 return {
 	["solo el Pozo 1 tiene el tema Foso"] = function(t)
 		t.eq(Config.Pits[1].parkourTheme, "Foso")
-		t.eq(Config.Pits[2].parkourTheme, nil)
+		t.eq(Config.Pits[3].parkourTheme, nil)
 	end,
-	["el foso del Pozo 1 baja 60 más y el del Pozo 2 queda igual"] = function(t)
+	["el foso del Pozo 1 baja 60 más y el del Pozo 3 queda igual"] = function(t)
 		local base = PitLayout.courseOrigin(SLOT).Y - P.StartDrop - P.KillDepth - 4
 		withPit(1, function(parkour)
 			t.near(floorTop(parkour), base - 60, 0.01, "Pozo 1")
 		end)
-		withPit(2, function(parkour)
-			t.near(floorTop(parkour), base, 0.01, "Pozo 2")
+		withPit(3, function(parkour)
+			t.near(floorTop(parkour), base, 0.01, "Pozo 3")
 		end)
 	end,
 	["cada plataforma lleva la pieza de su tramo y la caja queda igual pero invisible"] = function(t)

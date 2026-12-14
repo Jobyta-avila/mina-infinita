@@ -13,6 +13,7 @@ local PitMemory = require(script.Parent.PitMemory)
 local VeinService = require(script.Parent.VeinService)
 local RoomDecor = require(Shared.RoomDecor)
 local ParkourService = require(script.Parent.ParkourService)
+local ParkourGeoda = require(script.Parent.ParkourGeoda)
 
 local Pit = Config.Pit
 
@@ -452,6 +453,10 @@ local function buildDecor(slot: number, pit: number, pitDef: Config.PitDef)
 			end
 		end
 		RoomDecor.paint(decor, pitDef)
+		if pitDef.parkourTheme == "Geoda" then
+			local spot = if pitDef.portalTo then PitLayout.portalSpot(slot, pit) else nil
+			ParkourGeoda.dressRoom(decor, spot, ServerStorage:FindFirstChild("KitGeoda"), slot * 100 + pit)
+		end
 	end
 	motes(slot, pit, decor)
 	decor.Parent = slotFolder(slot)

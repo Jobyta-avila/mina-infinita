@@ -58,7 +58,7 @@ return {
 		end)
 	end,
 	["no se sale del espacio"] = function(t)
-		for _, pit in { 1, 5, 10 } do
+		for _, pit in { 1, 2, 5, 10 } do
 			withPit(pit, function(parkour)
 				local x0 = PitLayout.slotOrigin(SLOT).X
 				for _, d in parkour:GetDescendants() do

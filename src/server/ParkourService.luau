@@ -14,6 +14,14 @@ local ParkourCourses = require(Shared.ParkourCourses)
 local ParkourGen = require(Shared.ParkourGen)
 local ParkourRun = require(script.Parent.ParkourRun)
 local ParkourFoso = require(script.Parent.ParkourFoso)
+local ParkourGeoda = require(script.Parent.ParkourGeoda)
+local ParkourKit = require(script.Parent.ParkourKit)
+
+-- Temas de la caverna: cuánto más hondo queda el suelo, qué módulo la viste y con qué kit del place.
+local THEMES = {
+	Foso = { depth = Config.ParkourFoso.ExtraDepth, dress = ParkourFoso.dress, kit = "KitFoso" },
+	Geoda = { depth = Config.ParkourGeoda.ExtraDepth, dress = ParkourGeoda.dress, kit = "KitGeoda" },
+}
 local PlayerState = require(script.Parent.PlayerState)
 
 local P = Config.Parkour
@@ -152,7 +160,7 @@ local function makeMover(part: Part, p: ParkourGen.Platform, parent: Instance): 
 end
 
 -- Paredes, techo con el hueco del pozo y suelo de caída alrededor de la caja del recorrido.
-local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Config.PitDef, parent: Instance): ParkourFoso.Box
+local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Config.PitDef, parent: Instance): ParkourKit.Box
 	local origin = PitLayout.courseOrigin(slot)
 	local limit = P.HalfWidthX + MARGIN
 	local minX, maxX = -P.EndSize / 2, P.EndSize / 2
@@ -169,8 +177,9 @@ local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Conf
 	minZ, maxZ = minZ - MARGIN, maxZ + MARGIN
 	local killY = -P.StartDrop - P.KillDepth
 	local floorTop = killY - 4 -- el torso de quien pisa el suelo queda bajo la línea de caída
-	if pitDef.parkourTheme == "Foso" then
-		floorTop -= Config.ParkourFoso.ExtraDepth -- foso hondo: se cae más allá de la línea de caída
+	local theme = pitDef.parkourTheme and THEMES[pitDef.parkourTheme]
+	if theme then
+		floorTop -= theme.depth -- abismo hondo: se cae más allá de la línea de caída
 	end
 	local top = WALL -- el techo va de la cara inferior de la capa 30 hacia arriba
 	local bottom = floorTop - WALL
@@ -260,8 +269,9 @@ function ParkourService.build(slot: number, ownerUserId: number, pit: number)
 	CollectionService:AddTag(restart, "ParkourRestart")
 
 	local box = buildCavern(slot, course, pitDef, folder)
-	if pitDef.parkourTheme == "Foso" then
-		ParkourFoso.dress(folder, origin, box, pieces, ServerStorage:FindFirstChild("KitFoso"))
+	local theme = pitDef.parkourTheme and THEMES[pitDef.parkourTheme]
+	if theme then
+		theme.dress(folder, origin, box, pieces, ServerStorage:FindFirstChild(theme.kit))
 	end
 	folder.Parent = root
 	for _, m in movers do

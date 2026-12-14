@@ -1,0 +1,155 @@
+--!nocheck
+-- Arma los kits de la caverna del parkour (ServerStorage.KitFoso, ServerStorage.KitGeoda) con lo que el importador 3D
+-- dejó en Workspace (Foso_Kit de tools/blender-foso.py, Geoda_Kit de tools/blender-geoda.py).
+-- Correr en Studio (modo edición) con la barra de comandos o execute_luau. Un kit que ya existe no se toca.
+-- Ver "Diseño técnico - Foso del parkour del Pozo 1" y "Diseño técnico - Geoda del Pozo 2".
+--
+-- El importador deja cada pieza como una MeshPart con hijas (una por material), sin colores y con el origen de Blender
+-- perdido. En Blender las piezas van en una grilla de 28 (5 por fila, en el orden de `order`); aquí la columna crece
+-- hacia -X y la fila hacia -Z. `base` da dónde quedó el origen de la pieza 0 a partir de una pieza centrada.
+-- Cada pieza queda como un Model con su pivote en el origen de Blender y su frente (-Y en Blender) hacia -Z.
+-- Las mallas de cristal llevan el atributo "Cristal" (el juego las pinta y les da el brillo).
+
+local CHS = game:GetService("ChangeHistoryService")
+local SS = game:GetService("ServerStorage")
+
+local SPACING = 28
+
+local KITS = {
+	{
+		imported = "Foso_Kit",
+		kit = "KitFoso",
+		order = {
+			"Foso_Tablon", "Foso_BloqueMusgo", "Foso_BloqueCobre", "Foso_BloqueHierro", "Foso_LosaMusgo",
+			"Foso_Cadena", "Foso_Raiz", "Foso_Escombros", "Foso_ParedTierra", "Foso_ParedPiedra",
+		},
+		-- la cadena (columna 0, fila 1) está centrada en su origen
+		base = function(imported)
+			return imported:FindFirstChild("Foso_Cadena").Position + Vector3.new(0, 0, SPACING)
+		end,
+		-- material de Blender → color y material de Roblox (los mismos que en tools/blender-foso.py)
+		materials = {
+			Stone = { Color3.fromRGB(122, 122, 128), Enum.Material.Slate },
+			StoneDark = { Color3.fromRGB(86, 86, 94), Enum.Material.Slate },
+			Moss = { Color3.fromRGB(92, 132, 62), Enum.Material.Grass },
+			Wood = { Color3.fromRGB(150, 104, 62), Enum.Material.Wood },
+			WoodDark = { Color3.fromRGB(98, 66, 40), Enum.Material.Wood },
+			Iron = { Color3.fromRGB(64, 66, 76), Enum.Material.Metal },
+			Copper = { Color3.fromRGB(214, 116, 52), Enum.Material.Metal },
+			Gold = { Color3.fromRGB(232, 182, 64), Enum.Material.Metal },
+			Shard = { Color3.fromRGB(156, 166, 182), Enum.Material.Metal },
+			Earth = { Color3.fromRGB(112, 80, 54), Enum.Material.Ground },
+			EarthDark = { Color3.fromRGB(80, 56, 38), Enum.Material.Ground },
+			Root = { Color3.fromRGB(92, 64, 42), Enum.Material.Wood },
+		},
+		-- material del objeto principal de cada pieza (el primero que usa en Blender)
+		main = {
+			Foso_Tablon = "Wood", Foso_BloqueMusgo = "Stone", Foso_BloqueCobre = "Stone", Foso_BloqueHierro = "Stone",
+			Foso_LosaMusgo = "Stone", Foso_Cadena = "Iron", Foso_Raiz = "Root", Foso_Escombros = "Stone",
+			Foso_ParedTierra = "EarthDark", Foso_ParedPiedra = "StoneDark",
+		},
+		noShadow = { Moss = true },
+		crystals = {},
+	},
+	{
+		imported = "Geoda_Kit",
+		kit = "KitGeoda",
+		order = {
+			"Geo_Marca", "Geo_RocaCuarzo", "Geo_RocaAmatista", "Geo_RocaEsmeralda", "Geo_LosaPizarra",
+			"Geo_RacimoPared", "Geo_RacimoTecho", "Geo_RacimoSueloA", "Geo_RacimoSueloB", "Geo_CristalGigante",
+			"Geo_ParedPizarra", "Geo_Arco",
+		},
+		-- la marca (pieza 0) es un cubo centrado en su origen; no queda en el kit
+		base = function(imported)
+			return imported:FindFirstChild("Geo_Marca").Position
+		end,
+		skip = { Geo_Marca = true },
+		materials = {
+			Slate = { Color3.fromRGB(62, 70, 88), Enum.Material.Slate },
+			SlateDark = { Color3.fromRGB(42, 48, 62), Enum.Material.Slate },
+			SlateLight = { Color3.fromRGB(88, 98, 118), Enum.Material.Slate },
+			Quartz = { Color3.fromRGB(214, 234, 246), Enum.Material.SmoothPlastic },
+			Amethyst = { Color3.fromRGB(156, 92, 220), Enum.Material.SmoothPlastic },
+			Emerald = { Color3.fromRGB(40, 196, 120), Enum.Material.SmoothPlastic },
+			CrystalA = { Color3.fromRGB(214, 234, 246), Enum.Material.SmoothPlastic },
+			CrystalB = { Color3.fromRGB(156, 92, 220), Enum.Material.SmoothPlastic },
+		},
+		main = {
+			Geo_Marca = "SlateDark", Geo_RocaCuarzo = "Slate", Geo_RocaAmatista = "Slate", Geo_RocaEsmeralda = "Slate",
+			Geo_LosaPizarra = "Slate", Geo_RacimoPared = "CrystalA", Geo_RacimoTecho = "CrystalA",
+			Geo_RacimoSueloA = "CrystalA", Geo_RacimoSueloB = "CrystalA", Geo_CristalGigante = "CrystalA",
+			Geo_ParedPizarra = "SlateDark", Geo_Arco = "Slate",
+		},
+		noShadow = {},
+		crystals = { Quartz = true, Amethyst = true, Emerald = true, CrystalA = true, CrystalB = true },
+	},
+}
+
+local function buildKit(spec)
+	if SS:FindFirstChild(spec.kit) then
+		return spec.kit .. " ya existe"
+	end
+	local imported = workspace:FindFirstChild(spec.imported)
+	if not imported then
+		return "falta Workspace." .. spec.imported
+	end
+	local base = spec.base(imported)
+	local kit = Instance.new("Folder")
+	kit.Name = spec.kit
+	local report = {}
+	for i, name in spec.order do
+		local main = imported:FindFirstChild(name)
+		assert(main, "falta " .. name)
+		local col, row = (i - 1) % 5, (i - 1) // 5
+		local origin = base + Vector3.new(-col * SPACING, 0, -row * SPACING)
+		local model = Instance.new("Model")
+		model.Name = name
+		local parts = { main }
+		for _, d in main:GetDescendants() do
+			if d:IsA("BasePart") then
+				table.insert(parts, d)
+			end
+		end
+		for _, p in parts do
+			local suffix = if p == main then spec.main[name] else string.sub(p.Name, #name + 2)
+			local look = spec.materials[suffix]
+			assert(look, "sin material: " .. p.Name)
+			p.Color = look[1]
+			p.Material = look[2]
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = not spec.noShadow[suffix]
+			if spec.crystals[suffix] then
+				p:SetAttribute("Cristal", true)
+			end
+			p.Parent = model
+		end
+		model.PrimaryPart = main
+		-- El importador deja la geometría girada media vuelta (el frente de Blender, -Y, queda en +Z). El pivote se pone
+		-- en el origen y girado igual, así al llevarlo a CFrame.new() el frente queda en -Z (el LookVector del pivote).
+		-- Con PrimaryPart, el pivote es su PivotOffset (asignar WorldPivot no lo cambia).
+		main.PivotOffset = main.CFrame:ToObjectSpace(CFrame.new(origin) * CFrame.Angles(0, math.pi, 0))
+		model:PivotTo(CFrame.new())
+		if spec.skip and spec.skip[name] then
+			model:Destroy()
+		else
+			model.Parent = kit
+			table.insert(report, name .. "=" .. #parts)
+		end
+	end
+	kit.Parent = SS
+	imported:Destroy()
+	return spec.kit .. ": " .. table.concat(report, " ")
+end
+
+local rec = CHS:TryBeginRecording("Armar kits del parkour")
+local out = {}
+for _, spec in KITS do
+	table.insert(out, buildKit(spec))
+end
+if rec then
+	CHS:FinishRecording(rec, Enum.FinishRecordingOperation.Commit)
+end
+return table.concat(out, " | ")
