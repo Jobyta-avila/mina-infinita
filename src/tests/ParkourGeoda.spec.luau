@@ -338,6 +338,9 @@ return {
 				local spot = PitLayout.portalSpot(SLOT, 2)
 				local pivot = arches[1]:GetPivot().Position
 				t.near((pivot - spot).Magnitude, 0, 0.01, "el arco no está en el portal")
+				local cf, size = arches[1]:GetBoundingBox()
+				local roomTop = spot.Y + Config.Pit.RoomLayers * Config.Pit.BlockSize
+				t.truthy(cf.Position.Y + size.Y / 2 <= roomTop - 0.5, "el arco atraviesa el techo de la sala")
 			end)
 		end)
 	end,
@@ -375,6 +378,23 @@ return {
 					end
 				end
 				t.truthy(n < 300, "piezas: " .. n)
+			end)
+		end)
+	end,
+	["las paredes y los racimos de pared tienen el relieve hacia adentro de la caverna"] = function(t)
+		withKit(function()
+			withPit(2, function(parkour)
+				local geoda = parkour:FindFirstChild("Geoda") :: Instance
+				for _, name in { "Geo_ParedPizarra", "Geo_RacimoPared" } do
+					local m = models(geoda, name)[1]
+					local pivot = m:GetPivot()
+					for _, p in m:GetDescendants() do
+						if p:IsA("BasePart") then
+							-- el frente de la pieza (-Z de su pivote) mira hacia adentro: nada queda detrás de la pared
+							t.truthy(pivot:PointToObjectSpace(p.Position).Z <= 0.05, name .. ": " .. p.Name .. " queda dentro de la pared")
+						end
+					end
+				end
 			end)
 		end)
 	end,

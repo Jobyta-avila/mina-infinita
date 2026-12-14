@@ -18,12 +18,13 @@ local SLAB = 24 -- huella de la losa del inicio
 local PANEL_H = 16
 local LIFT = 0.05 -- la pieza visible queda apenas sobre la caja: no parpadea con ella
 local CLUSTER_GAP = 6 -- ningún racimo más cerca que esto (en planta) de donde se pisa
-local WALL_STEP = 14 -- un racimo de pared cada tanto, a lo largo
-local ROOF_STEP = 22
+local WALL_STEP = 26 -- un racimo de pared cada tanto, a lo largo
+local ROOF_STEP = 30
 local SHAFT = 14 -- medio hueco del pozo en el techo, más un borde: ahí no cuelga nada
 local GIANTS = 5
 local LIGHT_RANGE = 14
 local LIGHT_BRIGHTNESS = 0.9
+local ARCH_SCALE = 0.8 -- el arco mide 18 y la sala 16 de alto
 
 -- Roca del kit para la plataforma i de n: cuarzo, amatista y esmeralda por tercios.
 function ParkourGeoda.tierOf(i: number, n: number): string
@@ -140,11 +141,11 @@ function ParkourGeoda.dress(parkour: Instance, origin: Vector3, box: Kit.Box, pi
 				end
 			end
 		end
-		-- paredes de pizarra: dos filas y una al doble hasta la niebla
+		-- paredes de pizarra: una fila al 1,5 desde el techo y otra al doble debajo (paneles grandes: pocas piezas)
 		local topY = origin.Y - P.StartDrop
-		Kit.panelRow(kit, "Geo_ParedPizarra", origin, box, topY + PANEL_H / 2 - 2, 1, folder)
-		Kit.panelRow(kit, "Geo_ParedPizarra", origin, box, topY - PANEL_H / 2 - 2, 1, folder)
-		Kit.panelRow(kit, "Geo_ParedPizarra", origin, box, topY - PANEL_H * 2 - 2, 2, folder)
+		local ceiling = origin.Y
+		Kit.panelRow(kit, "Geo_ParedPizarra", origin, box, ceiling - PANEL_H * 1.5 / 2, 1.5, folder)
+		Kit.panelRow(kit, "Geo_ParedPizarra", origin, box, ceiling - PANEL_H * 1.5 - PANEL_H, 2, folder)
 		local depth = box.maxZ - box.minZ
 		local function along(z: number): number
 			return (z - origin.Z - box.minZ) / depth
@@ -245,7 +246,7 @@ function ParkourGeoda.dressRoom(decor: Instance, portalSpot: Vector3?, kit: Inst
 		old:Destroy()
 	end
 	if portalSpot then
-		place(kit, "Geo_Arco", CFrame.new(portalSpot), 1, decor)
+		place(kit, "Geo_Arco", CFrame.new(portalSpot), ARCH_SCALE, decor)
 	end
 end
 

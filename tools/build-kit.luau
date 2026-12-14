@@ -7,7 +7,9 @@
 -- El importador deja cada pieza como una MeshPart con hijas (una por material), sin colores y con el origen de Blender
 -- perdido. En Blender las piezas van en una grilla de 28 (5 por fila, en el orden de `order`); aquí la columna crece
 -- hacia -X y la fila hacia -Z. `base` da dónde quedó el origen de la pieza 0 a partir de una pieza centrada.
--- Cada pieza queda como un Model con su pivote en el origen de Blender y su frente (-Y en Blender) hacia -Z.
+-- Cada pieza queda como un Model con su pivote en el origen de Blender y su frente (-Y en Blender) hacia -Z. El importador
+-- a veces deja todo girado media vuelta y a veces no: `probe` es un panel de pared (relieve delante de su base) que dice
+-- hacia dónde quedó el frente.
 -- Las mallas de cristal llevan el atributo "Cristal" (el juego las pinta y les da el brillo).
 
 local CHS = game:GetService("ChangeHistoryService")
@@ -19,6 +21,7 @@ local KITS = {
 	{
 		imported = "Foso_Kit",
 		kit = "KitFoso",
+		probe = "Foso_ParedPiedra",
 		order = {
 			"Foso_Tablon", "Foso_BloqueMusgo", "Foso_BloqueCobre", "Foso_BloqueHierro", "Foso_LosaMusgo",
 			"Foso_Cadena", "Foso_Raiz", "Foso_Escombros", "Foso_ParedTierra", "Foso_ParedPiedra",
@@ -54,6 +57,7 @@ local KITS = {
 	{
 		imported = "Geoda_Kit",
 		kit = "KitGeoda",
+		probe = "Geo_ParedPizarra",
 		order = {
 			"Geo_Marca", "Geo_RocaCuarzo", "Geo_RocaAmatista", "Geo_RocaEsmeralda", "Geo_LosaPizarra",
 			"Geo_RacimoPared", "Geo_RacimoTecho", "Geo_RacimoSueloA", "Geo_RacimoSueloB", "Geo_CristalGigante",
@@ -94,6 +98,11 @@ local function buildKit(spec)
 		return "falta Workspace." .. spec.imported
 	end
 	local base = spec.base(imported)
+	-- ¿el relieve del panel quedó hacia +Z? entonces el frente está girado media vuelta
+	local probe = imported:FindFirstChild(spec.probe)
+	local relief = probe:FindFirstChildWhichIsA("BasePart", true)
+	local turned = relief.Position.Z > probe.Position.Z
+	local turn = if turned then CFrame.Angles(0, math.pi, 0) else CFrame.new()
 	local kit = Instance.new("Folder")
 	kit.Name = spec.kit
 	local report = {}
@@ -127,10 +136,10 @@ local function buildKit(spec)
 			p.Parent = model
 		end
 		model.PrimaryPart = main
-		-- El importador deja la geometría girada media vuelta (el frente de Blender, -Y, queda en +Z). El pivote se pone
-		-- en el origen y girado igual, así al llevarlo a CFrame.new() el frente queda en -Z (el LookVector del pivote).
+		-- Si la geometría quedó girada media vuelta, el pivote se gira igual: al llevarlo a CFrame.new() el frente queda
+		-- en -Z (el LookVector del pivote).
 		-- Con PrimaryPart, el pivote es su PivotOffset (asignar WorldPivot no lo cambia).
-		main.PivotOffset = main.CFrame:ToObjectSpace(CFrame.new(origin) * CFrame.Angles(0, math.pi, 0))
+		main.PivotOffset = main.CFrame:ToObjectSpace(CFrame.new(origin) * turn)
 		model:PivotTo(CFrame.new())
 		if spec.skip and spec.skip[name] then
 			model:Destroy()
@@ -141,7 +150,7 @@ local function buildKit(spec)
 	end
 	kit.Parent = SS
 	imported:Destroy()
-	return spec.kit .. ": " .. table.concat(report, " ")
+	return spec.kit .. (if turned then " (girado)" else "") .. ": " .. table.concat(report, " ")
 end
 
 local rec = CHS:TryBeginRecording("Armar kits del parkour")
