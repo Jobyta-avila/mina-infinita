@@ -10,6 +10,7 @@ local RelicAlbum = require(script.Parent.RelicAlbum)
 local RelicToast = require(script.Parent.RelicToast)
 local TitleChat = require(script.Parent.TitleChat)
 
+require(script.Parent.Landing).start() -- primero: sin él, cada viaje espera de más
 Hud.start()
 UpgradeMenu.start()
 PrestigePanel.start()

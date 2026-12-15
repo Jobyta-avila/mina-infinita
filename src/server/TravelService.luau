@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
+local Remotes = require(Shared.Remotes)
 local PitMemory = require(script.Parent.PitMemory)
 local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
@@ -47,6 +48,50 @@ function TravelService.finish(state: PlayerState.State)
 	state.travelling = false
 end
 
+-- Deja quieto al jugador mientras viaja. Todos los pozos del jugador se arman en el mismo lugar: al armar el nuevo
+-- desaparece el suelo que pisa y, si la zona tarda en cargar, caería al vacío. Devuelve la función que lo suelta.
+local function hold(player: Player): () -> ()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") or root.Anchored then
+		return function() end
+	end
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.Anchored = true
+	return function()
+		root.Anchored = false
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+end
+
+-- Espera a que el dispositivo del jugador vea el suelo bajo "position" (client/Landing). Si ahí no hay suelo, no espera.
+local landingId = 0
+local function waitForLanding(player: Player, position: Vector3)
+	if typeof(player) ~= "Instance" then
+		return -- jugador falso de los tests: no hay dispositivo
+	end
+	local params = RaycastParams.new()
+	params.RespectCanCollide = true
+	params.FilterDescendantsInstances = { player.Character :: any }
+	if not workspace:Raycast(position, Vector3.new(0, -Config.Landing.FloorDistance, 0), params) then
+		return
+	end
+	landingId += 1
+	local id, landed = landingId, false
+	local remote = Remotes.get("Landing")
+	local connection = remote.OnServerEvent:Connect(function(sender: Player, value: any)
+		if sender == player and value == id then
+			landed = true
+		end
+	end)
+	remote:FireClient(player, id, position)
+	local giveUp = os.clock() + Config.Landing.Timeout
+	while not landed and player.Parent and os.clock() < giveUp do
+		task.wait()
+	end
+	connection:Disconnect()
+end
+
 local function moveTo(player: Player, target: CFrame)
 	pcall(function()
 		player:RequestStreamAroundAsync(target.Position)
@@ -54,6 +99,7 @@ local function moveTo(player: Player, target: CFrame)
 	local character = player.Character
 	if character then
 		character:PivotTo(target)
+		waitForLanding(player, target.Position)
 	end
 end
 
@@ -95,11 +141,13 @@ local function travel(player: Player, state: PlayerState.State, destination: () 
 	if not TravelService.tryBegin(state) then
 		return "Busy"
 	end
+	local release = hold(player) -- antes de armar el pozo: "destination" borra el suelo que pisa
 	local ok, err = pcall(function()
 		local position = destination()
 		moveTo(player, CFrame.new(position))
 		PlayerState.publish(player, state)
 	end)
+	release()
 	TravelService.finish(state) -- siempre, aunque falle, para no bloquear los viajes
 	if not ok then
 		warn("Fallo al entrar al pozo: " .. tostring(err))
@@ -247,10 +295,12 @@ function TravelService.toSpawn(player: Player, state: PlayerState.State): Travel
 	if not TravelService.tryBegin(state) then
 		return "Busy"
 	end
+	local release = hold(player)
 	local ok, err = pcall(function()
 		TravelService.leavePit(player, state)
 		moveTo(player, spawnTarget())
 	end)
+	release()
 	TravelService.finish(state)
 	if not ok then
 		warn("Fallo al volver al spawn: " .. tostring(err))

@@ -386,6 +386,8 @@ Config.Upgrades = {
 Config.UpgradeBaseCost = 10
 Config.UpgradeCostGrowth = 1.15
 Config.TeleportCooldown = 5
+-- Al viajar, el jugador queda quieto hasta que su dispositivo ve el suelo del destino (o pasan Timeout segundos).
+Config.Landing = { Timeout = 10, FloorDistance = 15 }
 Config.Reach = 12
 Config.HitTolerance = 0.8
 

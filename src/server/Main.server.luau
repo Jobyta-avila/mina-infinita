@@ -54,7 +54,7 @@ local Analytics = require(script.Parent.Analytics)
 local TxShop = Enum.AnalyticsEconomyTransactionType.Shop
 local TxGameplay = Enum.AnalyticsEconomyTransactionType.Gameplay
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined", "ToggleMusic" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined", "ToggleMusic", "Landing" } do
 	Remotes.get(name)
 end
 

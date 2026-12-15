@@ -182,6 +182,37 @@ return {
 		t.eq(s.pit, 2)
 		t.near((position - expected).Magnitude, 0, 0.01)
 	end,
+	["durante el viaje el jugador queda quieto en el aire y al llegar se suelta sin velocidad"] = function(t)
+		-- Los pozos comparten lugar: al armar el 2 desaparece el suelo del 1 mientras la zona todavía carga.
+		local player, model = fakePlayer()
+		local root = model.PrimaryPart :: BasePart
+		root.Anchored = false
+		local heldWhileLoading = false
+		player.RequestStreamAroundAsync = function()
+			heldWhileLoading = root.Anchored
+		end
+		local s = PlayerState.new(7011)
+		s.unlockedPit = 2
+		TravelService.toPit(player, s, 2, 1)
+		local anchored = root.Anchored
+		cleanup(s, model)
+		t.eq(heldWhileLoading, true, "cae mientras carga la zona")
+		t.eq(anchored, false, "quedó congelado")
+	end,
+	["si el viaje falla, el jugador no queda congelado"] = function(t)
+		local player, model = fakePlayer()
+		local root = model.PrimaryPart :: BasePart
+		root.Anchored = false
+		player.SetAttribute = function()
+			error("falla a propósito (prueba)")
+		end
+		local s = PlayerState.new(7012)
+		TravelService.toPit(player, s, 1, 1)
+		local anchored, travelling = root.Anchored, s.travelling
+		cleanup(s, model)
+		t.eq(anchored, false)
+		t.eq(travelling, false)
+	end,
 	["ir al spawn no borra el pozo"] = function(t)
 		local player, model = fakePlayer()
 		local s = PlayerState.new(7001)
