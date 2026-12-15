@@ -107,7 +107,7 @@ def geode(m, rnd, axes, opening, wobble, depth, floor_scale, wall, floor, lip=No
     outer = [square(a, EDGE) for a in angles]
     inner = []
     for k, a in enumerate(angles):
-        r = opening * (1 + rnd.uniform(-wobble, wobble)) * (1.1 if k % 3 == 0 else 1.0)
+        r = (opening(a) if callable(opening) else opening) * (1 + rnd.uniform(-wobble, wobble)) * (1.1 if k % 3 == 0 else 1.0)
         a += rnd.uniform(-0.07, 0.07)
         inner.append((math.cos(a) * r, math.sin(a) * r))
     drop = [rnd.uniform(0.02, 0.13) for _ in range(count)]
@@ -259,13 +259,13 @@ def export(ob, folder):
     return path
 
 
-def main(folder, do_export):
-    maps = (image("PaletaCaverna", lambda c: c[0], folder, False),
-            image("MascaraCaverna", lambda c: (c[1],) * 3, folder, True),
-            image("RugosidadCaverna", lambda c: (c[2],) * 3, folder, True))
+def main(folder, do_export, theme="Caverna", blocks=(("Block_Quartz_v2", quartz, 21), ("Block_Amethyst_v2", amethyst, 34),
+                                                     ("Block_Emerald_v2", emerald, 55))):
+    maps = (image("Paleta" + theme, lambda c: c[0], folder, False),
+            image("Mascara" + theme, lambda c: (c[1],) * 3, folder, True),
+            image("Rugosidad" + theme, lambda c: (c[2],) * 3, folder, True))
     col = bpy.data.collections["Bloques"]
-    for i, (name, fill, seed) in enumerate((("Block_Quartz_v2", quartz, 21), ("Block_Amethyst_v2", amethyst, 34),
-                                            ("Block_Emerald_v2", emerald, 55))):
+    for i, (name, fill, seed) in enumerate(blocks):
         rnd, m = random.Random(seed), Mesh()
         chamfers(m)
         for axes in AXES:
@@ -282,5 +282,6 @@ def main(folder, do_export):
             print("FBX", export(ob, folder))
 
 
-_args = sys.argv[sys.argv.index("--") + 1:]
-main(_args[0], "export" in _args)
+if __name__ == "__main__":  # blender-superficie.py importa este archivo
+    _args = sys.argv[sys.argv.index("--") + 1:]
+    main(_args[0], "export" in _args)
