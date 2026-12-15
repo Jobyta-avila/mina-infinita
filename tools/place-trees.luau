@@ -1,3 +1,5 @@
+-- NO CORRER tal cual: desde el 15 de diciembre de 2026 los árboles son los de blender-arboles.py (ServerStorage.KitArboles)
+-- y este script borra Spawn.Arboles entera. Ver "Diseño técnico - Rediseño de los árboles".
 -- Robles y árboles de cristales en el césped del spawn (ver "Diseño técnico - Árboles nuevos del spawn" en el vault).
 -- Uso: en Studio, modo edición (Studio MCP o barra de comandos). Edita el lugar abierto; Rojo no lo sincroniza.
 -- Se puede correr las veces que haga falta: rehace Spawn.Arboles con la misma semilla, así queda igual.
