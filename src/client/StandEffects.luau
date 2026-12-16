@@ -15,7 +15,6 @@ local DayNight = require(Shared.DayNight)
 local Remotes = require(Shared.Remotes)
 local StandFx = require(Shared.StandFx)
 
-local ACTIVE_DISTANCE = 150 -- más lejos no se anima (por ejemplo, dentro de un pozo)
 local LAMP_DAY, LAMP_NIGHT = 0, 1.4 -- luz del puesto de Vender
 local OVEN_DAY, OVEN_NIGHT = 0.35, 1.8 -- luz del horno
 local EMBER_GLOW = 1.3 -- brillo propio de las brasas
@@ -26,7 +25,9 @@ local GOLD = Color3.fromRGB(255, 190, 60)
 
 local StandEffects = {}
 
-local function setLight(stand: Instance, at: string, brightness: number)
+StandEffects.ActiveDistance = 150 -- más lejos no se anima (por ejemplo, dentro de un pozo)
+
+function StandEffects.setLight(stand: Instance, at: string, brightness: number)
 	local point = stand:FindFirstChild(at)
 	local light = point and point:FindFirstChildOfClass("PointLight")
 	if light then
@@ -101,10 +102,10 @@ function StandEffects.start()
 		local night = DayNight.nightFactor(Lighting.ClockTime)
 		-- Con el streaming, la balanza o las brasas pueden faltar un momento: se buscan en cada cuadro.
 		for _, stand in CollectionService:GetTagged("SellPoint") do
-			if not stand:IsA("BasePart") or (stand.Position - eye).Magnitude > ACTIVE_DISTANCE then
+			if not stand:IsA("BasePart") or (stand.Position - eye).Magnitude > StandEffects.ActiveDistance then
 				continue
 			end
-			setLight(stand, "LuzNoche", StandFx.mix(LAMP_DAY, LAMP_NIGHT, night))
+			StandEffects.setLight(stand, "LuzNoche", StandFx.mix(LAMP_DAY, LAMP_NIGHT, night))
 			local scale = stand:FindFirstChild("Balanza")
 			local center = stand:FindFirstChild("CentroBalanza")
 			if scale and scale:IsA("BasePart") and center and center:IsA("Attachment") then
@@ -115,7 +116,7 @@ function StandEffects.start()
 			if not stand:IsA("BasePart") then
 				continue
 			end
-			local near = (stand.Position - eye).Magnitude <= ACTIVE_DISTANCE
+			local near = (stand.Position - eye).Magnitude <= StandEffects.ActiveDistance
 			local chimney = stand:FindFirstChild("Chimenea")
 			local smoke = chimney and chimney:FindFirstChildOfClass("ParticleEmitter")
 			if smoke then
@@ -123,7 +124,7 @@ function StandEffects.start()
 			end
 			if near then
 				local glow = StandFx.glow(t)
-				setLight(stand, "Horno", StandFx.mix(OVEN_DAY, OVEN_NIGHT, night) * glow)
+				StandEffects.setLight(stand, "Horno", StandFx.mix(OVEN_DAY, OVEN_NIGHT, night) * glow)
 				local embers = stand:FindFirstChild("Brasas")
 				local surface = embers and embers:FindFirstChildOfClass("SurfaceAppearance")
 				if surface then

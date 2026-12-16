@@ -14,7 +14,7 @@ local StandSigns = {}
 -- hintAbove: cuánto sube el aviso sobre el panel, si el puesto tiene adornos encima del cartel.
 export type Spec = { title: string, hint: string, nominal: Vector3, face: Vector3, panel: Vector2, hintAbove: number? }
 
--- Vender y Mejoras: medidas de tools/blender-puestos.py (LETRERO y PANEL). El alto de la pieza va de 0 a nominal.Y.
+-- Medidas de tools/blender-puestos.py y blender-puesto-skins.py (LETRERO y PANEL). El alto de la pieza va de 0 a nominal.Y.
 StandSigns.Specs = {
 	SellPoint = {
 		title = "VENDER",
@@ -32,14 +32,13 @@ StandSigns.Specs = {
 		panel = Vector2.new(5.6, 1.3),
 		hintAbove = 3.1,
 	},
-	-- stand_skins (tools/blender-stand-skins.py): framed_sign(0, 1.65, 5.2, 6.8, 1.5); la pieza va de 0 a 7.4 de alto y de
-	-- -2.25 a 2.2 de fondo (centro en -0.025)
 	SkinStand = {
 		title = "SKINS",
 		hint = "Cascos y mochilas para tu minero",
-		nominal = Vector3.new(8.4, 7.4, 4.45),
-		face = Vector3.new(0, 5.95 - 3.7, 1.575 + 0.025),
-		panel = Vector2.new(6.6, 1.3),
+		nominal = Vector3.new(8.86, 8.89, 5.4),
+		face = Vector3.new(0, 7.35 - 8.89 / 2, -1.62),
+		panel = Vector2.new(5.6, 1.3),
+		hintAbove = 3.1,
 	},
 } :: { [string]: Spec }
 

@@ -36,6 +36,28 @@ return {
 		t.eq(StandFx.coins(math.huge), StandFx.MaxCoins)
 		t.eq(StandFx.MaxCoins, 24)
 	end,
+	["el maniquí no da brincos al cambiarse ni al usar el puesto"] = function(t)
+		local last = StandFx.turn(0, 0)
+		for i = 1, 1500 do
+			local now = StandFx.turn(i / 100, i / 100)
+			local step = (now - last) % (2 * math.pi)
+			t.truthy(step >= 0 and step < math.rad(15), "brinco en " .. i / 100)
+			last = now
+		end
+	end,
+	["el maniquí prueba todas las combinaciones de 3 cascos y 4 mochilas"] = function(t)
+		local seen, count = {}, 0
+		for k = 0, 11 do
+			local at = (k + 0.5) * StandFx.OutfitTime
+			local key = StandFx.outfit(at, 3) .. "-" .. StandFx.outfit(at, 4)
+			if not seen[key] then
+				seen[key] = true
+				count += 1
+			end
+		end
+		t.eq(count, 12)
+		t.eq(StandFx.outfit(5, 0), 1)
+	end,
 	["de noche alumbran más que de día"] = function(t)
 		t.eq(StandFx.mix(0.4, 2, 0), 0.4)
 		t.eq(StandFx.mix(0.4, 2, 1), 2)
