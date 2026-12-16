@@ -11,25 +11,26 @@ local StandSigns = {}
 -- nominal: tamaño del modelo en Blender (si el puesto está escalado, el cartel también).
 -- face: centro de la cara del panel del cartel, respecto del centro de la pieza (el frente del puesto es -Z).
 -- panel: ancho y alto del panel del cartel.
-export type Spec = { title: string, hint: string, nominal: Vector3, face: Vector3, panel: Vector2 }
+-- hintAbove: cuánto sube el aviso sobre el panel, si el puesto tiene adornos encima del cartel.
+export type Spec = { title: string, hint: string, nominal: Vector3, face: Vector3, panel: Vector2, hintAbove: number? }
 
--- Medidas de tools/blender-props.py (framed_sign): panel de w - 0.2 por h - 0.2 y 0.15 de grosor.
+-- Vender y Mejoras: medidas de tools/blender-puestos.py (LETRERO y PANEL). El alto de la pieza va de 0 a nominal.Y.
 StandSigns.Specs = {
-	-- sell_station: framed_sign(0, -0.35, 5.6, 5.6, 1.5); la pieza va de 0 a 7.1 de alto
 	SellPoint = {
 		title = "VENDER",
 		hint = "Vende los minerales de tu mochila",
-		nominal = Vector3.new(8.4, 7.1, 5),
-		face = Vector3.new(0, 6.35 - 3.55, -0.425),
-		panel = Vector2.new(5.4, 1.3),
+		nominal = Vector3.new(8.8, 8.977, 5.4),
+		face = Vector3.new(0, 7.35 - 8.977 / 2, -1.62),
+		panel = Vector2.new(5.6, 1.3),
+		hintAbove = 3.1,
 	},
-	-- upgrade_stand: framed_sign(0, 1.55, 5.3, 6.2, 1.5); la pieza va de 0 a 6.8 de alto
 	UpgradeStand = {
 		title = "MEJORAS",
 		hint = "Mejora tu poder, velocidad y mochila",
-		nominal = Vector3.new(8.45, 6.8, 4.4),
-		face = Vector3.new(0, 6.05 - 3.4, 1.475),
-		panel = Vector2.new(6, 1.3),
+		nominal = Vector3.new(9, 9.412, 5.4),
+		face = Vector3.new(0, 7.35 - 9.412 / 2, -1.62),
+		panel = Vector2.new(5.6, 1.3),
+		hintAbove = 3.1,
 	},
 	-- stand_skins (tools/blender-stand-skins.py): framed_sign(0, 1.65, 5.2, 6.8, 1.5); la pieza va de 0 a 7.4 de alto y de
 	-- -2.25 a 2.2 de fondo (centro en -0.025)
@@ -112,7 +113,7 @@ function StandSigns.apply(part: BasePart, spec: Spec)
 	board.Size = Vector3.new(spec.panel.X * scale.X, spec.panel.Y * scale.Y, 0.05)
 	board.CFrame = part.CFrame * CFrame.new(spec.face * scale - Vector3.new(0, 0, LIFT))
 	StandSigns.title(board, part.CFrame.LookVector, spec.title)
-	StandSigns.hint(board, spec.hint)
+	StandSigns.hint(board, spec.hint, spec.hintAbove)
 	board.Parent = part
 end
 
