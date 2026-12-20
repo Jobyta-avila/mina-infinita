@@ -140,6 +140,15 @@ return {
 		t.eq(ev, "Cancelled")
 		t.eq(run.phase, "Ready")
 	end,
+	["con bóveda, subir sobre la capa 30 no cancela; pasar la bóveda sí"] = function(t)
+		local run = newRun(1)
+		run.course.roof = 30
+		local _, _, t1 = walk(run, { at(0, 0), at(0, 15) }, 0.1)
+		t.eq(run.phase, "Running")
+		t.eq(ParkourRun.sample(run, ORIGIN + Vector3.new(0, 10, 16), t1), nil)
+		t.eq(run.phase, "Running")
+		t.eq(ParkourRun.sample(run, ORIGIN + Vector3.new(0, 31, 16), t1 + 0.1), "Cancelled")
+	end,
 	["seguir cayendo cuenta una sola caída"] = function(t)
 		local run = newRun(1)
 		local _, _, t1 = walk(run, { at(0, 0), at(0, 20) }, 0.1)

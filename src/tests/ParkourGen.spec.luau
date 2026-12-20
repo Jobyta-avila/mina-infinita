@@ -61,6 +61,19 @@ return {
 		-- unos 5 studs de personaje más lo que sube al saltar, con margen
 		t.truthy(Config.Parkour.Headroom >= 5 + Config.Parkour.JumpHeight + 0.5, "techo muy bajo")
 	end,
+	["con bóveda, lejos del pozo se puede subir más; bajo el pozo no"] = function(t)
+		local c = ParkourGen.generate(1, 1001)
+		c.platforms[#c.platforms].y = 2 -- muy por encima de la capa 30
+		t.eq((ParkourGen.validate(c)), false, "sin bóveda tendría que rechazarla")
+		c.roof = 40
+		local _, errs = ParkourGen.validate(c)
+		t.truthy(not string.find(table.concat(errs, "; "), "techo", 1, true), table.concat(errs, "; "))
+		local d = ParkourGen.generate(1, 1001)
+		d.roof = 40
+		d.platforms[1] = { x = 0, y = -12, z = 0, size = 4, kind = "Static", ax = 0, az = 0, period = 0 } -- bajo el hueco del pozo
+		local _, errs2 = ParkourGen.validate(d)
+		t.truthy(string.find(table.concat(errs2, "; "), "techo", 1, true), "bajo el pozo el techo sigue en 0")
+	end,
 	["el validador rechaza una plataforma pegada al techo"] = function(t)
 		local c = ParkourGen.generate(1, 1001)
 		c.platforms[#c.platforms].y = -Config.Parkour.Headroom + 1

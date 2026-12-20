@@ -18,6 +18,7 @@ export type Course = {
 	seed: number,
 	handTuned: boolean,
 	minTime: number,
+	roof: number?, -- alto del techo de la caverna sobre el origen (bóveda); nil = 0, el techo al ras de la capa 30
 	platforms: { Platform },
 	finish: { x: number, y: number, z: number },
 }
@@ -38,6 +39,7 @@ local TOP_MAX = -P.Headroom -- ninguna plataforma sube tanto que el personaje no
 local TOP_MIN = -P.StartDrop - 16 -- ni baja tanto que quede cerca de la zona de caída
 local MIN_GAP = 1.5 -- las plataformas nunca se tocan
 local SKIP_MARGIN = 0.5 -- dos plataformas no seguidas quedan al menos esto más lejos que el alcance
+local SHAFT_HALF = Config.Pit.Width * Config.Pit.BlockSize / 2 + 2 -- bajo el hueco del pozo (y sus paredes) el techo sigue en 0
 
 function ParkourGen.difficulty(pit: number): number
 	return 1 - 0.82 ^ pit
@@ -165,7 +167,11 @@ function ParkourGen.validate(course: Course): (boolean, { string })
 		if not inside(boxes[i]) then
 			table.insert(errs, string.format("la plataforma %d se sale de la caverna", i - 1))
 		end
-		if boxes[i].y > TOP_MAX + 1e-6 then
+		-- con bóveda (course.roof), lejos del hueco del pozo el techo está más arriba
+		local b = boxes[i]
+		local underShaft = math.abs(b.x) - b.size / 2 < SHAFT_HALF and math.abs(b.z) - b.size / 2 < SHAFT_HALF
+		local topMax = if course.roof and not underShaft then TOP_MAX + course.roof else TOP_MAX
+		if b.y > topMax + 1e-6 then
 			table.insert(errs, string.format("la plataforma %d queda pegada al techo", i - 1))
 		end
 	end

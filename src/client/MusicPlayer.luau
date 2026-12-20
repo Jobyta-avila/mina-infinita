@@ -12,8 +12,8 @@ local TweenService = game:GetService("TweenService")
 
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Soundscape = require(ReplicatedStorage.Shared.Soundscape)
-local UiStyle = require(ReplicatedStorage.Shared.UiStyle)
 local SideMenu = require(script.Parent.SideMenu)
+local AccessButton = require(script.Parent.AccessButton)
 
 local FADE = 2
 local MUTE_FADE = 0.4
@@ -62,6 +62,13 @@ local function fadeIn(track: Soundscape.Track, looping: boolean): AudioPlayer
 end
 
 -- Cruza a otra canción de la lista de la zona actual, distinta de la última.
+local boosted = false
+function MusicPlayer.frenzy(on: boolean)
+	boosted = on
+	local current = music.current
+	if current then current.PlaybackSpeed = if on then 1.08 else 1 end
+end
+
 local function nextSong()
 	local zone = music.zone or 0
 	local track = Soundscape.nextTrack(Soundscape.playlistFor(zone), music.lastId, rng)
@@ -69,6 +76,7 @@ local function nextSong()
 	fadeOut(music.current)
 	local player = fadeIn(track, false)
 	music.current = player
+	player.PlaybackSpeed = if boosted then 1.08 else 1
 	player.Ended:Connect(function()
 		if music.current == player then
 			nextSong()
@@ -99,61 +107,7 @@ local function refresh(player: Player)
 	end
 end
 
--- Icono provisional (nota sobre fondo) hasta que exista el de Figma en UiStyle.Icons.SideMusic.
-local function setIcon(button: ImageButton, muted: boolean)
-	local icons = UiStyle.Icons :: any
-	if icons.SideMusic then
-		button.Image = if muted then icons.SideMusicOff else icons.SideMusic
-		return
-	end
-	local slash = button:FindFirstChild("Tachado") :: Frame?
-	if slash then
-		slash.Visible = muted
-	end
-	UiStyle.setDimmed(button, muted)
-	button.BackgroundColor3 = if muted then Color3.fromRGB(120, 130, 145) else Color3.fromRGB(110, 200, 255)
-end
-
-local function makeButton(gui: ScreenGui): ImageButton
-	local button = UiStyle.sideButton("", "Música", 56)
-	button.Name = "Musica"
-	button.AnchorPoint = Vector2.new(1, 0.5)
-	button.Position = UDim2.new(1, -124, 0.3, 0) -- a la izquierda del Álbum
-	if not (UiStyle.Icons :: any).SideMusic then
-		button.BackgroundTransparency = 0
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.22, 0)
-		corner.Parent = button
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = UiStyle.Ink
-		stroke.Thickness = 3
-		stroke.Parent = button
-		local glyph = Instance.new("TextLabel")
-		glyph.Name = "Nota"
-		glyph.BackgroundTransparency = 1
-		glyph.Size = UDim2.fromScale(1, 0.85)
-		glyph.TextScaled = true
-		glyph.TextColor3 = Color3.new(1, 1, 1)
-		glyph.Text = "♪"
-		UiStyle.outline(glyph, 2)
-		glyph.Parent = button
-		local slash = Instance.new("Frame")
-		slash.Name = "Tachado"
-		slash.AnchorPoint = Vector2.new(0.5, 0.5)
-		slash.Position = UDim2.fromScale(0.5, 0.45)
-		slash.Size = UDim2.fromScale(0.95, 0.1)
-		slash.Rotation = -45
-		slash.BackgroundColor3 = Color3.fromRGB(230, 60, 60)
-		slash.BorderSizePixel = 0
-		slash.Visible = false
-		slash.Parent = button
-	end
-	button.Parent = gui
-	SideMenu.add(button, 4)
-	return button
-end
-
-function MusicPlayer.start(gui: ScreenGui)
+function MusicPlayer.start()
 	local player = Players.LocalPlayer
 	fader = Instance.new("AudioFader")
 	fader.Name = "Musica"
@@ -168,7 +122,8 @@ function MusicPlayer.start(gui: ScreenGui)
 	toOutput.Parent = fader
 
 	local toggle = Remotes.get("ToggleMusic")
-	local button = makeButton(gui)
+	local button = AccessButton.new("Musica", "ico_music", "Música")
+	SideMenu.add(button, 4)
 	button.Activated:Connect(function()
 		toggle:FireServer()
 	end)
@@ -176,7 +131,7 @@ function MusicPlayer.start(gui: ScreenGui)
 	local function applyMute()
 		local muted = player:GetAttribute("MusicMuted") == true
 		TweenService:Create(fader, TweenInfo.new(MUTE_FADE), { Volume = if muted then 0 else 1 }):Play()
-		setIcon(button, muted)
+		AccessButton.setOff(button, muted)
 	end
 	player:GetAttributeChangedSignal("MusicMuted"):Connect(applyMute)
 	player:GetAttributeChangedSignal("Pit"):Connect(function()

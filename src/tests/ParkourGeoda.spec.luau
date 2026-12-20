@@ -1,10 +1,13 @@
 -- Geoda del parkour y de la sala del fondo del Pozo 2 (ver "Diseño técnico - Geoda del Pozo 2").
+-- Desde 2026-12-18 el Pozo 2 usa la Geoda Encantada; este tema queda de respaldo. Las pruebas lo prueban igual: mientras
+-- corren, el Pozo 2 vuelve al tema "Geoda" con su recorrido de antes.
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local PitLayout = require(Shared.PitLayout)
 local PitService = require(ServerScriptService.Server.PitService)
+local ParkourCourses = require(Shared.ParkourCourses)
 
 local SLOT = 15
 local P = Config.Parkour
@@ -15,13 +18,36 @@ local function slotFolder(): Instance?
 	return root and root:FindFirstChild("Slot_" .. SLOT)
 end
 
--- Arma el Pozo `pit` en el espacio de prueba, corre fn(parkour, slot) y borra el espacio.
+-- El recorrido del Pozo 2 con el que se hizo la Geoda (generado, semilla 1002).
+local OLD_COURSE = {
+	pit = 2,
+	seed = 1002,
+	handTuned = false,
+	minTime = 3.05,
+	finish = { x = 3.81, y = -13, z = 143.07 },
+	platforms = {},
+}
+for _, p in {
+	{ 4.51, -15.87, 20 }, { 8.36, -15.41, 31.4 }, { 12.74, -14.92, 42.8 }, { 22.89, -14.23, 52.77 }, { 34.41, -14.64, 60.16 },
+	{ 30.83, -15.25, 71.73 }, { 23.9, -15.27, 83.21 }, { 12.56, -14.52, 90.49 }, { 2.2, -13.94, 100.25 }, { -0.6, -13.71, 111.69 },
+	{ 2.88, -13, 123.05 },
+} do
+	table.insert(OLD_COURSE.platforms, { x = p[1], y = p[2], z = p[3], size = 6.92, kind = "Static", ax = 0, az = 0, period = 0 })
+end
+
+-- Arma el Pozo `pit` en el espacio de prueba, corre fn(parkour, slot) y borra el espacio. El Pozo 2 se arma con la Geoda.
 local function withPit(pit: number, fn: (Instance, Instance) -> ())
+	local def = Config.Pits[2]
+	local theme, template, course = def.parkourTheme, def.decorTemplate, ParkourCourses[2]
+	def.parkourTheme, def.decorTemplate, ParkourCourses[2] = "Geoda", nil, OLD_COURSE :: any
 	PitService.clear(SLOT)
-	PitService.build(SLOT, 1, pit, 1, 1, nil)
-	local folder = slotFolder() :: Instance
-	local ok, err = pcall(fn, folder:FindFirstChild("Parkour") :: Instance, folder)
+	local ok, err = pcall(function()
+		PitService.build(SLOT, 1, pit, 1, 1, nil)
+		local folder = slotFolder() :: Instance
+		fn(folder:FindFirstChild("Parkour") :: Instance, folder)
+	end)
 	PitService.clear(SLOT)
+	def.parkourTheme, def.decorTemplate, ParkourCourses[2] = theme, template, course
 	if not ok then
 		error(err, 0)
 	end
@@ -161,12 +187,10 @@ local function pair(m: Model): (Color3, Color3)
 end
 
 return {
-	["solo el Pozo 2 tiene el tema Geoda"] = function(t)
-		t.eq(Config.Pits[2].parkourTheme, "Geoda")
+	["ningún pozo usa ya la Geoda: el Pozo 2 pasó a la Geoda Encantada"] = function(t)
+		t.eq(Config.Pits[2].parkourTheme, "Encantada")
 		for i, def in Config.Pits do
-			if i ~= 2 then
-				t.truthy(def.parkourTheme ~= "Geoda", "Pozo " .. i)
-			end
+			t.truthy(def.parkourTheme ~= "Geoda", "Pozo " .. i)
 		end
 	end,
 	["el abismo del Pozo 2 baja 60 más"] = function(t)

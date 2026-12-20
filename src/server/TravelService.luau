@@ -13,6 +13,8 @@ local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
 local PortalService = require(script.Parent.PortalService)
 local VeinService = require(script.Parent.VeinService)
+local Excavation = require(script.Parent.Excavation)
+local Rescue = require(script.Parent.MoleRescue)
 
 -- "Ok": viajó. "Busy": ya había un viaje en curso. "NoSlot": todos los pozos están ocupados.
 export type TravelResult = "Ok" | "Busy" | "NoSlot"
@@ -48,10 +50,29 @@ function TravelService.finish(state: PlayerState.State)
 	state.travelling = false
 end
 
+-- Levanta a quien está sentado en una banca. El asiento lo une con un Weld; si sigue ahí al moverlo, lo regresa.
+local function standUp(character: Model)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") and root:IsDescendantOf(workspace) then
+		for _, joint in root:GetJoints() do
+			if joint.Name == "SeatWeld" then
+				joint:Destroy()
+			end
+		end
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Sit = false
+	end
+end
+
 -- Deja quieto al jugador mientras viaja. Todos los pozos del jugador se arman en el mismo lugar: al armar el nuevo
 -- desaparece el suelo que pisa y, si la zona tarda en cargar, caería al vacío. Devuelve la función que lo suelta.
 local function hold(player: Player): () -> ()
 	local character = player.Character
+	if character then
+		standUp(character)
+	end
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not root or not root:IsA("BasePart") or root.Anchored then
 		return function() end
@@ -144,6 +165,8 @@ local function travel(player: Player, state: PlayerState.State, destination: () 
 	local release = hold(player) -- antes de armar el pozo: "destination" borra el suelo que pisa
 	local ok, err = pcall(function()
 		local position = destination()
+		Excavation.reveal(state,position)
+		Rescue.mark(state,position)
 		moveTo(player, CFrame.new(position))
 		PlayerState.publish(player, state)
 	end)

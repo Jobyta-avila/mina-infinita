@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -20,8 +21,11 @@ local FloatingText = require(script.Parent.FloatingText)
 local TravelMenu = require(script.Parent.TravelMenu)
 local MusicPlayer = require(script.Parent.MusicPlayer)
 local MiningController = require(script.Parent.MiningController)
-local UiStyle = require(Shared.UiStyle)
 local SideMenu = require(script.Parent.SideMenu)
+local AccessButton = require(script.Parent.AccessButton)
+local HudScreen = require(script.Parent.HudScreen)
+local HudView = require(script.Parent.HudView)
+local VetaArt = require(script.Parent.VetaArt)
 local Leaderboard = require(script.Parent.Leaderboard)
 
 local player = Players.LocalPlayer
@@ -83,36 +87,44 @@ local SELL_SOUND_ID = "rbxassetid://8807960350"
 -- Sonido al teletransportarse ("Roblox_UI_Whoosh_02", sonido oficial de Roblox, 0.5 s).
 local TELEPORT_SOUND_ID = "rbxassetid://15675028888"
 
+local CHAT_WIDTH = 483 -- px del chat de Roblox con WidthScale 1, con su margen
+
 local Hud = {}
 
-local function maxText(parent: Instance, size: number)
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = size
-	limit.Parent = parent
-end
-
--- Panel con imagen y un texto encima. Devuelve el panel y el texto.
-local function hudPanel(name: string, parent: Instance, order: number, width: number): (ImageLabel, TextLabel)
-	local panel = UiStyle.image("PanelHUD")
-	panel.Name = name
-	panel.LayoutOrder = order
-	panel.Size = UDim2.fromScale(width, 1)
-	panel.Parent = parent
-	local label = Instance.new("TextLabel")
-	label.Name = "Texto"
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextScaled = true
-	UiStyle.outline(label, 2)
-	maxText(label, 26)
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0.05, 0)
-	pad.PaddingRight = UDim.new(0.05, 0)
-	pad.Parent = label
-	label.Parent = panel
-	return panel, label
-end
+-- Avisos que van en rojo: algo quedó bloqueado o se puede perder.
+local ALERTS: { [string]: boolean } = { BackpackFull = true, LoadFailed = true, SaveFirstFailed = true }
+-- Dibujo de cada aviso (por defecto, la lámpara).
+local NOTICE_ICON: { [string]: string } = {
+	BackpackFull = "ico_backpack",
+	NothingToDeposit = "ico_backpack",
+	Sold = "ico_money",
+	NotEnoughMoney = "ico_money",
+	MaxLevel = "ico_money",
+	Cooldown = "ico_portal",
+	Busy = "ico_portal",
+	NoSlot = "ico_portal",
+	PitLocked = "ico_portal",
+	PortalFound = "ico_portal",
+	PortalUnlocked = "ico_portal",
+	NeedPrestiges = "ico_portal",
+	StartBought = "ico_portal",
+	ChestOpened = "ico_pick",
+	AlreadyHaveTier = "ico_pick",
+	TierTooLow = "ico_pick",
+	FinishUpper = "ico_pick",
+	BottomReached = "ico_pick",
+	VeinClaimed = "ico_pick",
+	VeinExpired = "ico_pick",
+	PitRegenerated = "ico_pick",
+	Prestiged = "ico_crystal",
+	PerkBought = "ico_crystal",
+	NotEnoughCrystals = "ico_crystal",
+	NotReady = "ico_crystal",
+	NotAtSpawn = "ico_crystal",
+	NeedBottom = "ico_crystal",
+	DailyReward = "ico_daily",
+	DailyClaimed = "ico_daily",
+}
 
 function Hud.start()
 	local gui = Instance.new("ScreenGui")
@@ -122,125 +134,37 @@ function Hud.start()
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Barra de estado (arriba al centro, horizontal).
-	local stats = Instance.new("Frame")
-	stats.Name = "Estado"
-	stats.AnchorPoint = Vector2.new(0.5, 0)
-	stats.Position = UDim2.fromScale(0.5, 0.01)
-	stats.Size = UDim2.fromScale(0.6, 0.1)
-	stats.BackgroundTransparency = 1
-	local statsList = Instance.new("UIListLayout")
-	statsList.FillDirection = Enum.FillDirection.Horizontal
-	statsList.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	statsList.SortOrder = Enum.SortOrder.LayoutOrder
-	statsList.Padding = UDim.new(0.02, 0)
-	statsList.Parent = stats
-	local statsSize = Instance.new("UISizeConstraint")
-	statsSize.MinSize = Vector2.new(360, 48)
-	statsSize.MaxSize = Vector2.new(720, 68)
-	statsSize.Parent = stats
-	stats.Parent = gui
+	gui.DisplayOrder = -1 -- las ventanas (mejoras, álbum, viajes…) se abren por encima
+	-- Los avisos van aparte y por encima de las ventanas: si no, en teléfono quedarían tapados.
+	local noticeGui = Instance.new("ScreenGui")
+	noticeGui.Name = "HudAvisos"
+	noticeGui.ResetOnSpawn = false
+	noticeGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	noticeGui.DisplayOrder = 4
+	noticeGui.Parent = gui.Parent
 
-	-- Ícono cuadrado a la izquierda de la cápsula; el texto empieza justo después.
-	local function withIcon(panel: ImageLabel, label: TextLabel, icon: GuiObject)
-		icon.AnchorPoint = Vector2.new(0, 0.5)
-		icon.Position = UDim2.fromScale(0.02, 0.5)
-		icon.Size = UDim2.fromScale(0.86, 0.86)
-		icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		icon.ZIndex = 2
-		icon.Parent = panel
-		local pad = label:FindFirstChildOfClass("UIPadding")
-		local function fit()
-			if pad then
-				pad.PaddingLeft = UDim.new(0, icon.AbsoluteSize.X + 4)
-			end
-		end
-		panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-		fit()
-	end
-	local function iconImage(id: string): ImageLabel
-		local icon = Instance.new("ImageLabel")
-		icon.BackgroundTransparency = 1
-		icon.Image = id
-		icon.ScaleType = Enum.ScaleType.Fit
-		return icon
-	end
-
-	local moneyPanel, money = hudPanel("Dinero", stats, 1, 0.19)
-	money.TextColor3 = Color3.fromRGB(255, 220, 90)
-	withIcon(moneyPanel, money, iconImage(UiStyle.Icons.Coin))
-	-- Cristales: ícono (o 💎) a la izquierda y la cantidad a la derecha.
-	local crystalPanel, crystals = hudPanel("Cristales", stats, 2, 0.15)
-	crystals.TextColor3 = Color3.fromRGB(200, 150, 255)
-	withIcon(crystalPanel, crystals, UiStyle.crystalIcon())
-	local backpackPanel, backpack = hudPanel("Mochila", stats, 3, 0.29)
-	local layerPanel, layerLabel = hudPanel("Capa", stats, 4, 0.29)
-	withIcon(backpackPanel, backpack, iconImage(UiStyle.Icons.Backpack))
-	withIcon(layerPanel, layerLabel, iconImage(UiStyle.Icons.Pin))
-
-	-- Barra de mochila bajo el texto: el relleno crece con lo que llevas.
-	backpack.Size = UDim2.fromScale(1, 0.58)
-	local barBg = UiStyle.image("BarBg")
-	barBg.Name = "Barra"
-	barBg.AnchorPoint = Vector2.new(1, 1)
-	barBg.Position = UDim2.fromScale(0.94, 0.86)
-	barBg.Size = UDim2.fromScale(0.68, 0.26) -- a la derecha del ícono de la mochila
-	barBg.Parent = backpackPanel
-	local barFill = UiStyle.image("BarFill")
-	barFill.Name = "Relleno"
-	barFill.Size = UDim2.fromScale(0, 1)
-	barFill.Visible = false
-	barFill.Parent = barBg
-
-	-- Botón que abre el menú de teletransporte (a la derecha, por encima del botón de saltar en móvil).
-	-- Botón lateral cuadrado con portal; el texto va debajo.
-	local openTravel = UiStyle.sideButton(UiStyle.Icons.SideTravel, "Teletransportar", 68)
-	openTravel.Name = "Teletransportar"
-	openTravel.AnchorPoint = Vector2.new(1, 0.5)
-	openTravel.Position = UDim2.new(1, -36, 0.5, 0)
-	openTravel.Parent = gui
+	-- Botón que abre el menú de teletransporte; SideMenu lo coloca con los demás accesos.
+	local openTravel = AccessButton.new("Teletransportar", "ico_portal", "Teletransportar", "Viajar")
 	SideMenu.add(openTravel, 1)
 	TravelMenu.start(openTravel)
-	MusicPlayer.start(gui)
-	MiningController.mountAutoButton(gui)
+	MusicPlayer.start()
+	MiningController.mountAutoButton()
 
-	-- Aviso central.
-	local notice = UiStyle.image("BannerWarning")
-	notice.Name = "Aviso"
-	notice.AnchorPoint = Vector2.new(0.5, 0)
-	notice.Position = UDim2.fromScale(0.5, 0.11)
-	notice.Size = UDim2.fromScale(0.45, 0.07)
-	notice.Visible = false
-	local noticeSize = Instance.new("UISizeConstraint")
-	noticeSize.MinSize = Vector2.new(220, 30)
-	noticeSize.MaxSize = Vector2.new(520, 56)
-	noticeSize.Parent = notice
-	local noticeText = Instance.new("TextLabel")
-	noticeText.Name = "Texto"
-	noticeText.Size = UDim2.fromScale(1, 1)
-	noticeText.BackgroundTransparency = 1
-	noticeText.TextColor3 = Color3.new(1, 1, 1)
-	noticeText.TextScaled = true
-	noticeText.Font = UiStyle.Font
-	maxText(noticeText, 24)
-	local noticePad = Instance.new("UIPadding")
-	noticePad.PaddingLeft = UDim.new(0.05, 0)
-	noticePad.PaddingRight = UDim.new(0.05, 0)
-	noticePad.PaddingTop = UDim.new(0.12, 0)
-	noticePad.PaddingBottom = UDim.new(0.12, 0)
-	noticePad.Parent = noticeText
-	noticeText.Parent = notice
-	notice.Parent = gui
+	-- La vista se arma de nuevo si cambia la pantalla (girar el teléfono, agrandar la ventana).
+	local view: any = nil
+	local drawNotice: (string, string, boolean) -> ()
+	local hideNotice: () -> ()
+	local noticePanel: Frame? = nil
 
 	local noticeToken = 0
-	local function showNotice(text: string, seconds: number?)
+	local function showNotice(text: string, seconds: number?, code: string?)
 		noticeToken += 1
 		local token = noticeToken
-		noticeText.Text = text
-		notice.Visible = true
+		local key = code or ""
+		drawNotice(text, NOTICE_ICON[key] or "ico_lantern", ALERTS[key] == true)
 		task.delay(seconds or 2, function()
 			if token == noticeToken then
-				notice.Visible = false
+				hideNotice()
 			end
 		end)
 	end
@@ -262,7 +186,7 @@ function Hud.start()
 	local function showLoadFailed()
 		if not loadFailedShown then
 			loadFailedShown = true
-			showNotice(NOTICES.LoadFailed, NOTICE_SECONDS.LoadFailed)
+			showNotice(NOTICES.LoadFailed, NOTICE_SECONDS.LoadFailed, "LoadFailed")
 		end
 	end
 
@@ -278,7 +202,8 @@ function Hud.start()
 		end
 		if code == "Sold" and typeof(amount) == "number" and amount > 0 then
 			sellSound:Play()
-			FloatingText.screen(moneyPanel, "+" .. Formulas.formatMoney(amount), Color3.fromRGB(255, 220, 90))
+			view:flyCoins()
+			FloatingText.screen(view.money, "+" .. Formulas.formatMoney(amount), Color3.fromRGB(255, 220, 90))
 		elseif code == "Teleported" then
 			teleportSound:Play()
 		end
@@ -294,17 +219,17 @@ function Hud.start()
 			return
 		end
 		if code == "PitRegenerated" and typeof(amount) == "number" then
-			showNotice(string.format("¡El Pozo %d está como nuevo!", amount))
+			showNotice(string.format("¡El Pozo %d está como nuevo!", amount), nil, code)
 			return
 		end
 		if code == "DailyReward" and typeof(amount) == "number" then
-			showNotice(string.format("¡Día %d de la racha: +%d Cristales!", amount, DailyReward.reward(amount)))
+			showNotice(string.format("¡Día %d de la racha: +%d Cristales!", amount, DailyReward.reward(amount)), nil, code)
 			return
 		end
 		if code == "ChestOpened" then
 			local def = if typeof(amount) == "number" then Config.Tiers[amount] else nil
 			if def then
-				showNotice(string.format(NOTICES.ChestOpened, def.name, Formulas.formatMult(def.powerMult)))
+				showNotice(string.format(NOTICES.ChestOpened, def.name, Formulas.formatMult(def.powerMult)), nil, code)
 			end
 			if typeof(extra) == "Instance" and extra:IsA("BasePart") then
 				ChestEffects.play(extra)
@@ -315,7 +240,7 @@ function Hud.start()
 			local def = Config.Tiers[amount]
 			local chestPit = Formulas.chestPitFor(amount)
 			if def and chestPit then
-				showNotice(string.format("Necesitas el %s: búscalo en el cofre del fondo del Pozo %d", def.name, chestPit))
+				showNotice(string.format("Necesitas el %s: búscalo en el cofre del fondo del Pozo %d", def.name, chestPit), nil, code)
 				return
 			end
 		end
@@ -334,59 +259,98 @@ function Hud.start()
 				local def = if typeof(amount) == "number" then Config.Pits[amount] else nil
 				if def then
 					local name = if code == "PortalFound" then Formulas.toPit(amount :: number) else Formulas.pitWithArticle(amount :: number)
-					showNotice(string.format(template, name))
+					showNotice(string.format(template, name), nil, code)
 				end
 			else
 				if code == "Sold" and amount then
-					showNotice(string.format(template, Formulas.formatMoney(amount)))
+					showNotice(string.format(template, Formulas.formatMoney(amount)), nil, code)
 				else
-					showNotice(if amount then string.format(template, amount) else template, NOTICE_SECONDS[code])
+					showNotice(if amount then string.format(template, amount) else template, NOTICE_SECONDS[code], code)
 				end
 			end
 		end
 	end)
 
+	-- Dónde está el jugador: spawn, superficie (0), capa 1-30 o sala del fondo (más de 30).
+	local lastLayer = 0
+	local function readPlace(): HudView.Place
+		if not player:GetAttribute("InPit") then
+			return { pit = nil, layer = 0 }
+		end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			lastLayer = math.clamp(PitLayout.layerAtY(root.Position.Y - 3.5), 0, Config.Pit.Layers + 1)
+		end
+		return { pit = player:GetAttribute("Pit") or 1, layer = lastLayer }
+	end
+
+	local shown: HudView.Place = readPlace()
+	local function refreshPlace()
+		local place = readPlace()
+		if place.pit ~= shown.pit then
+			SideMenu.setAccent(VetaArt.accent(place.pit))
+		end
+		shown = place
+		view.setPlace(place)
+	end
+
 	local function refreshStats()
-		money.Text = Formulas.formatMoney(player:GetAttribute("Money") or 0)
-		crystals.Text = tostring(player:GetAttribute("Crystals") or 0)
+		view.setMoney(player:GetAttribute("Money") or 0)
+		view.setCrystals(player:GetAttribute("Crystals") or 0)
+		view.setBag(player:GetAttribute("BackpackUsed") or 0, player:GetAttribute("BackpackCapacity") or 0)
 		if player:GetAttribute("SaveDisabled") == true then
 			showLoadFailed()
 		end
-		local used = player:GetAttribute("BackpackUsed") or 0
-		local capacity = player:GetAttribute("BackpackCapacity") or 0
-		backpack.Text = string.format("Mochila: %d / %d", used, capacity)
-		local isFull = used >= capacity and capacity > 0
-		backpack.TextColor3 = if isFull then Color3.fromRGB(255, 90, 90) else Color3.new(1, 1, 1)
-		UiStyle.setKind(backpackPanel, if isFull then "PanelHUDAlert" else "PanelHUD")
-		UiStyle.setKind(barFill, if isFull then "BarFillFull" else "BarFill")
-		local ratio = if capacity > 0 then math.clamp(used / capacity, 0, 1) else 0
-		barFill.Size = UDim2.fromScale(ratio, 1)
-		barFill.Visible = used > 0
 	end
+
+	-- En computadora, el dinero y el medidor van a la izquierda: el chat baja a la esquina de abajo
+	-- y el medidor se ajusta al alto que queda libre.
+	local chat = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+	local metrics = HudScreen.current()
+	local function fitChat()
+		if metrics.compact then
+			return
+		end
+		local bottom = gui.AbsoluteSize.Y
+		if chat and chat.Enabled and chat.AbsoluteSize.Y > 0 then -- mide 0 mientras nadie lo ha abierto
+			bottom = math.min(bottom, chat.AbsolutePosition.Y)
+		end
+		view:fitShaft(bottom, metrics.scale)
+	end
+
+	HudScreen.onChange(function(new)
+		metrics = new
+		if view then
+			view:destroy()
+		end
+		if noticePanel then
+			noticePanel:Destroy()
+		end
+		view = HudView.new(gui, new)
+		drawNotice, hideNotice, noticePanel = HudView.notice(noticeGui, new)
+		if chat then
+			chat.VerticalAlignment = if new.compact then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
+			-- En ventanas angostas se estrecha para no meterse debajo de la mochila.
+			local free = workspace.CurrentCamera.ViewportSize.X / 2 - HudView.BagWidth / 2 * new.scale - 24
+			chat.WidthScale = if new.compact then 1 else math.clamp(free / CHAT_WIDTH, 0.5, 1)
+		end
+		refreshStats()
+		view.setPlace(readPlace())
+		fitChat()
+	end)
+	SideMenu.setAccent(VetaArt.accent(shown.pit))
+	if chat then
+		chat:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitChat)
+		chat:GetPropertyChangedSignal("AbsolutePosition"):Connect(fitChat)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitChat)
 	player.AttributeChanged:Connect(refreshStats)
-	refreshStats()
 
 	RunService.Heartbeat:Connect(function()
-		-- Capa actual
-		if player:GetAttribute("InPit") then
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
-				local rawLayer = PitLayout.layerAtY(root.Position.Y - 3.5)
-				local pit = player:GetAttribute("Pit") or 1
-				if rawLayer < 1 then
-					layerLabel.Text = string.format("Pozo %d · Superficie", pit)
-				else
-					if rawLayer > Config.Pit.Layers then
-						layerLabel.Text = string.format("Pozo %d · Sala del fondo", pit)
-					else
-						local ore = Formulas.oreForLayer(pit, rawLayer)
-						layerLabel.Text = string.format("Pozo %d · Capa %d · %s", pit, rawLayer, if ore then ore.name else "")
-					end
-				end
-			end
-		else
-			layerLabel.Text = "Spawn"
+		local place = readPlace()
+		if place.pit ~= shown.pit or place.layer ~= shown.layer then
+			refreshPlace()
 		end
 	end)
 end

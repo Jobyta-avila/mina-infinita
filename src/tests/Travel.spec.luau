@@ -199,6 +199,34 @@ return {
 		t.eq(heldWhileLoading, true, "cae mientras carga la zona")
 		t.eq(anchored, false, "quedó congelado")
 	end,
+	["quien viaja sentado en una banca se levanta antes de moverse"] = function(t)
+		-- El asiento une al personaje con un Weld ("SeatWeld"): si sigue ahí al moverlo, lo regresa a la banca.
+		local player, model = fakePlayer()
+		local root = model.PrimaryPart :: BasePart
+		root.Anchored = false
+		local humanoid = Instance.new("Humanoid")
+		humanoid.Parent = model
+		model.Parent = workspace
+		local seat = Instance.new("Part")
+		seat.Anchored = true
+		seat.Parent = workspace
+		local weld = Instance.new("Weld")
+		weld.Name = "SeatWeld"
+		weld.Part0, weld.Part1 = seat, root
+		weld.Parent = seat
+		humanoid.Sit = true
+		local weldedWhileLoading = true
+		player.RequestStreamAroundAsync = function()
+			weldedWhileLoading = weld.Parent ~= nil
+		end
+		local s = PlayerState.new(7099)
+		TravelService.toSpawn(player, s)
+		local sitting = humanoid.Sit
+		cleanup(s, model)
+		seat:Destroy()
+		t.eq(weldedWhileLoading, false, "sigue unido a la banca")
+		t.eq(sitting, false, "sigue sentado")
+	end,
 	["si el viaje falla, el jugador no queda congelado"] = function(t)
 		local player, model = fakePlayer()
 		local root = model.PrimaryPart :: BasePart

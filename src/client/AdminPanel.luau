@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Remotes = require(Shared.Remotes)
 local UiStyle = require(Shared.UiStyle)
+local HudScreen = require(script.Parent.HudScreen)
 
 local player = Players.LocalPlayer
 
@@ -63,14 +64,18 @@ function AdminPanel.start()
 
 	local open = UiStyle.sideButton(UiStyle.Icons.SideAdmin, "Admin", 48)
 	open.Name = "Admin"
-	open.Position = UDim2.fromOffset(20, 12)
 	open.Parent = gui
 
 	local panel = UiStyle.image("ModalWindow")
 	panel.Name = "Panel"
-	panel.Position = UDim2.fromOffset(20, 70)
 	panel.Size = UDim2.fromOffset(340, 3 * ROW_HEIGHT + 2 * 8 + 2 * 14)
 	panel.Visible = false
+	-- A la derecha del dinero (computadora) o debajo (teléfono): la esquina es del HUD.
+	HudScreen.onChange(function(metrics)
+		local at = if metrics.compact then Vector2.new(20, 66 * metrics.scale) else Vector2.new((if metrics.tenFoot then 330 else 280) * metrics.scale, 20)
+		open.Position = UDim2.fromOffset(at.X, at.Y)
+		panel.Position = UDim2.fromOffset(at.X, at.Y + 66)
+	end)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 14)
 	pad.PaddingRight = UDim.new(0, 14)

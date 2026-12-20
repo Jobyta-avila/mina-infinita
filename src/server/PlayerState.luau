@@ -8,6 +8,9 @@ local Backpack = require(Shared.Backpack)
 local Config = require(Shared.Config)
 local Cosmetics = require(Shared.Cosmetics)
 local Formulas = require(Shared.Formulas)
+local Fever = require(Shared.Fever)
+local Goals = require(Shared.QuickGoals)
+local Mole = require(Shared.MoleProgress)
 local PitMemory = require(script.Parent.PitMemory)
 
 export type State = {
@@ -24,6 +27,8 @@ export type State = {
 	lampOn: boolean, -- la lámpara está en la mano (true) o guardada con su casilla (false)
 	slot: number?,
 	lastHit: number,
+	fever: Fever.Chain?,
+	rainbowUntil: number?,
 	lastTravel: number,
 	travelling: boolean, -- hay un viaje en curso (evita que dos se pisen)
 	memory: { [number]: PitMemory.Memory }, -- bloques rotos/dañados por pozo
@@ -43,6 +48,8 @@ export type State = {
 	parkour: { [number]: number }, -- permanente: pozo → mejor tiempo del parkour en ms (si no está, no lo venció)
 	maxDepth: number, -- permanente: récord de Formulas.depthScore (leaderboard)
 	blocksMined: number, -- permanente: bloques destruidos en toda la historia (leaderboard)
+	quests: Goals.Progress,
+	moleProgress: number,
 	musicMuted: boolean, -- permanente: el jugador apagó música y ambiente
 	dailyLast: number, -- permanente: día (desde 1970, UTC) del último reclamo de la recompensa diaria; 0 = nunca
 	dailyStreak: number, -- permanente: día de la racha reclamado ese día (0 a 7)
@@ -106,6 +113,8 @@ function PlayerState.new(userId: number): State
 		parkour = {},
 		maxDepth = 0,
 		blocksMined = 0,
+		quests = Goals.clean(nil),
+		moleProgress = Mole.Done,
 		musicMuted = false,
 		dailyLast = 0,
 		dailyStreak = 0,
@@ -177,6 +186,18 @@ end
 
 -- Copia el estado a atributos del Player para que el cliente lo muestre.
 function PlayerState.publish(player: Player, state: State)
+	local now = os.clock()
+	local chain = state.fever
+	local boost = state.rainbowUntil
+	if not state.pit or (boost and now >= boost) then state.rainbowUntil = nil end
+	player:SetAttribute("RainbowEnds", if state.rainbowUntil then workspace:GetServerTimeNow()+state.rainbowUntil-now else 0)
+	if chain and not (chain.paused and not state.pit) then
+		chain = Fever.active(chain, state.pit, now)
+		state.fever = chain
+	end
+	player:SetAttribute("ComboCount", if chain then chain.count else 0)
+	player:SetAttribute("ComboPaused", if chain then chain.paused else nil)
+	player:SetAttribute("ComboEnds", if chain and not chain.paused then workspace:GetServerTimeNow() + chain.deadline - now else 0)
 	player:SetAttribute("Money", state.money)
 	player:SetAttribute("BackpackUsed", state.backpack.used)
 	player:SetAttribute("BackpackCapacity", state.backpack.capacity)
@@ -205,16 +226,22 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("EquippedHat", state.equippedHat)
 	player:SetAttribute("EquippedBack", state.equippedBack)
 	player:SetAttribute("EquippedPet", state.equippedPet)
+	player:SetAttribute("MoleProgress", state.moleProgress)
 	player:SetAttribute("MusicMuted", state.musicMuted)
 	player:SetAttribute("DailyLast", state.dailyLast)
 	player:SetAttribute("DailyStreak", state.dailyStreak)
+	local q = state.quests
+	local goal = Goals.List[q.step]
+	player:SetAttribute("QuickStep",q.step)
+	player:SetAttribute("QuickProgress",q[goal.key])
+	player:SetAttribute("BuriedLeft",q.need-q.charge)
 	local parkour = {}
 	for pit, ms in state.parkour do
 		parkour[tostring(pit)] = ms
 	end
 	player:SetAttribute("Parkour", game:GetService("HttpService"):JSONEncode(parkour)) -- pozo → mejor ms
 	local owned = {}
-	for id in Cosmetics.owned(state.prestiges, state.bestPit, state.passes) do
+	for id in Cosmetics.owned(state.prestiges, state.bestPit, state.passes, state.moleProgress) do
 		table.insert(owned, id)
 	end
 	table.sort(owned)

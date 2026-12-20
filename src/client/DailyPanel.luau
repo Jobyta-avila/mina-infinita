@@ -1,189 +1,275 @@
 --!strict
 -- Recompensa diaria (ver "Diseño técnico - Recompensa diaria"): botón lateral "Diario" con "!" mientras haya premio
 -- y una ventana con los 7 días de la racha. Se abre sola al entrar si hay premio. El servidor decide el reclamo.
+-- El dibujo está en DailyView.luau; aquí quedan las reglas de siempre (DailyReward con el reloj del servidor),
+-- el pedido al servidor y su respuesta.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DailyReward = require(Shared.DailyReward)
 local Remotes = require(Shared.Remotes)
-local UiStyle = require(Shared.UiStyle)
-local SideMenu = require(script.Parent.SideMenu)
+local AccessButton = require(script.Parent.AccessButton)
+local DailyView = require(script.Parent.DailyView)
+local HudScreen = require(script.Parent.HudScreen)
+local HudView = require(script.Parent.HudView)
 
 local player = Players.LocalPlayer
 local AUTO_OPEN_DELAY = 4 -- segundos tras entrar antes de abrir la ventana sola
+local AUTO_OPEN_AFTER_MENU = 1.5 -- si había otro menú abierto, respiro tras cerrarlo
+local ANSWER_TIMEOUT = 6 -- si el servidor no contesta, el botón vuelve a Reclamar
+local ICONS = { "dia_poco", "dia_poco", "dia_medio", "dia_medio", "dia_mucho", "dia_mucho", "dia_geoda" }
+
+export type Status = {
+	last: number?, -- DailyLast (día UTC del último reclamo, 0 = nunca); nil = el perfil no llegó
+	streak: number?, -- DailyStreak
+	now: number, -- segundos Unix del servidor
+	crystals: number,
+}
 
 local DailyPanel = {}
 
-local function text(parent: Instance, name: string, value: string, size: number): TextLabel
-	local l = Instance.new("TextLabel")
-	l.Name = name
-	l.BackgroundTransparency = 1
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.Font = UiStyle.Font
-	l.TextScaled = true
-	l.Text = value
-	UiStyle.outline(l, 2)
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = size
-	limit.Parent = l
-	l.Parent = parent
-	return l
+-- "6 h 12 min", "12 min" o "menos de 1 min".
+function DailyPanel.timeLeft(seconds: number): string
+	local minutes = math.floor(math.max(0, seconds) / 60)
+	if minutes < 1 then
+		return "menos de 1 min"
+	elseif minutes < 60 then
+		return string.format("%d min", minutes)
+	end
+	return string.format("%d h %d min", minutes // 60, minutes % 60)
 end
 
--- Día de la racha que toca hoy (nil si ya se reclamó) y el día de hoy, con el reloj del servidor.
-local function status(): (number?, number)
-	local last = player:GetAttribute("DailyLast")
-	local streak = player:GetAttribute("DailyStreak")
-	local today = DailyReward.dayOf(workspace:GetServerTimeNow())
-	if typeof(last) ~= "number" or typeof(streak) ~= "number" then
-		return nil, today -- el perfil todavía no llegó
+-- Lo mismo que decidía la ventana anterior: hasta el día ya cobrado, "Reclamado"; el que toca hoy, brilla.
+function DailyPanel.read(s: Status): DailyView.Data
+	local today = DailyReward.dayOf(s.now)
+	local ready = typeof(s.last) == "number" and typeof(s.streak) == "number"
+	local last: number = if ready then s.last :: number else 0
+	local streak: number = if ready then s.streak :: number else 0
+	local nextDay = if ready then DailyReward.nextDay(last, streak, today) else nil
+	local claimedUpTo = if nextDay then nextDay - 1 else streak
+	local tomorrow = if ready and not nextDay then streak % #DailyReward.Rewards + 1 else nil
+	local days: { DailyView.Day } = {}
+	for day = 1, #DailyReward.Rewards do
+		table.insert(days, {
+			day = day,
+			amount = DailyReward.reward(day),
+			icon = ICONS[day] or "dia_geoda",
+			state = if day == nextDay then "today" elseif day <= claimedUpTo then "done" else "future",
+			isToday = day == nextDay or (ready and not nextDay and day == streak),
+			isTomorrow = day == tomorrow and day > claimedUpTo, -- tras el día 7, el 1 cobrado no dice "Mañana"
+		})
 	end
-	return DailyReward.nextDay(last, streak, today), today
+	return {
+		ready = ready,
+		days = days,
+		next = nextDay,
+		streak = streak,
+		tomorrow = tomorrow,
+		lost = nextDay == 1 and streak >= 1 and last > 0 and last < today - 1,
+		left = DailyPanel.timeLeft((today + 1) * DailyReward.DaySeconds - s.now),
+		crystals = s.crystals,
+	}
 end
 
 function DailyPanel.start()
+	local SideMenu = require(script.Parent.SideMenu) -- aquí: al cargarse arma el panel del jugador (las pruebas leen DailyPanel.read en el servidor)
+	local ClaimDaily = Remotes.get("ClaimDaily")
+
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Diario"
 	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	gui.ClipToDeviceSafeArea = false -- el velo llega hasta el borde
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 3 -- por delante del botón de saltar del teléfono; los avisos van en 4
+	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	-- Botón lateral a la izquierda de Teletransportar (icono provisional de texto hasta que exista el de Figma).
-	local open = UiStyle.sideButton("", "Diario", 56)
-	open.Name = "Btn_Diario"
-	open.AnchorPoint = Vector2.new(1, 0.5)
-	-- En la fila de Teletransportar (como Música en la del Álbum), 12 px más arriba para que los textos no choquen.
-	open.Position = UDim2.new(1, -124, 0.5, -12)
-	open.BackgroundTransparency = 0
-	open.BackgroundColor3 = Color3.fromRGB(255, 196, 70)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.22, 0)
-	corner.Parent = open
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = UiStyle.Ink
-	stroke.Thickness = 3
-	stroke.Parent = open
-	local glyph = text(open, "Regalo", "🎁", 40)
-	glyph.Size = UDim2.fromScale(1, 0.85)
-	local dot = UiStyle.badge()
-	dot.Visible = false
-	dot.Parent = open
-	open.Parent = gui
-	SideMenu.add(open, 3)
+	-- Botón del HUD (regalo); insignia "!" si hay premio. SideMenu lo coloca.
+	local openButton = AccessButton.new("Btn_Diario", "ico_daily", "Diario")
+	local dot = AccessButton.badge(openButton)
+	SideMenu.add(openButton, 3)
 
-	-- Ventana.
-	local panel = UiStyle.image("ModalWindow")
-	panel.Name = "Modal_Diario"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.52)
-	panel.Size = UDim2.fromScale(0.62, 0.5)
-	panel.Visible = false
-	local limit = Instance.new("UISizeConstraint")
-	limit.MinSize = Vector2.new(340, 220)
-	limit.MaxSize = Vector2.new(760, 340)
-	limit.Parent = panel
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0.03, 0)
-	pad.PaddingRight = UDim.new(0.03, 0)
-	pad.PaddingTop = UDim.new(0.04, 0)
-	pad.PaddingBottom = UDim.new(0.05, 0)
-	pad.Parent = panel
-	panel.Parent = gui
-
-	local heading = text(panel, "Titulo", "Recompensa diaria", 28)
-	heading.Font = UiStyle.TitleFont
-	heading.Size = UDim2.fromScale(0.8, 0.16)
-	heading.Position = UDim2.fromScale(0.1, 0)
-	local close = UiStyle.button("Close", "X")
-	close.Name = "Cerrar"
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.fromScale(1, 0)
-	close.Size = UDim2.fromScale(0.1, 0.16)
-	local closeRatio = Instance.new("UIAspectRatioConstraint")
-	closeRatio.Parent = close
-	close.Parent = panel
-
-	-- Los 7 días en fila.
-	local row = Instance.new("Frame")
-	row.Name = "Dias"
-	row.BackgroundTransparency = 1
-	row.Position = UDim2.fromScale(0, 0.22)
-	row.Size = UDim2.fromScale(1, 0.42)
-	row.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.Padding = UDim.new(0.01, 0)
-	layout.Parent = row
-	local tiles: { ImageLabel } = {}
-	for day = 1, #DailyReward.Rewards do
-		local tile = UiStyle.image("Disabled")
-		tile.Name = "Dia" .. day
-		tile.LayoutOrder = day
-		tile.Size = UDim2.fromScale(0.13, 1)
-		local caption = text(tile, "Texto", string.format("Día %d\n+%d 💎", day, DailyReward.reward(day)), 22)
-		caption.Size = UDim2.fromScale(0.9, 0.8)
-		caption.Position = UDim2.fromScale(0.05, 0.1)
-		tile.Parent = row
-		tiles[day] = tile
+	local function read(): DailyView.Data
+		local last, streak = player:GetAttribute("DailyLast"), player:GetAttribute("DailyStreak")
+		return DailyPanel.read({
+			last = if typeof(last) == "number" then last else nil,
+			streak = if typeof(streak) == "number" then streak else nil,
+			now = workspace:GetServerTimeNow(),
+			crystals = player:GetAttribute("Crystals") or 0,
+		})
 	end
 
-	local claim = UiStyle.button("Primary", "Reclamar")
-	claim.Name = "Reclamar"
-	claim.AnchorPoint = Vector2.new(0.5, 1)
-	claim.Position = UDim2.fromScale(0.5, 1)
-	claim.Size = UDim2.fromScale(0.4, 0.24)
-	claim.Parent = panel
+	local view: any = nil
+	local builtFor = Vector2.zero
+	local asked = 0
 
 	local function refresh()
-		local nextDay = status()
-		dot.Visible = nextDay ~= nil
-		local streak = player:GetAttribute("DailyStreak")
-		local claimedUpTo = if nextDay then nextDay - 1 elseif typeof(streak) == "number" then streak else 0
-		for day, tile in tiles do
-			UiStyle.setKind(tile, if day == nextDay then "Primary" elseif day <= claimedUpTo then "Bought" else "Disabled")
+		local data = read()
+		dot.Visible = data.next ~= nil
+		if view then
+			view:render(data)
 		end
-		if nextDay then
-			UiStyle.setText(claim, string.format("Reclamar +%d 💎", DailyReward.reward(nextDay)))
-			UiStyle.setKind(claim, "Primary")
+	end
+
+	local function closeMenu()
+		local old = view
+		view = nil
+		if not old then
+			return
+		end
+		HudView.setCovered(nil)
+		local selected = GuiService.SelectedObject
+		if selected and selected:IsDescendantOf(gui) then
+			GuiService.SelectedObject = nil
+		end
+		old:close(function()
+			if not view then
+				gui.Enabled = false
+			end
+		end)
+	end
+
+	-- Deja de esperar al servidor.
+	local function answered()
+		if view then
+			view:setWaiting(nil)
+			view:holdCrystals(false)
+		end
+	end
+
+	local function press(id: string)
+		if id ~= "claim" or not view or view.waiting then
+			return
+		end
+		local data = read()
+		if not data.next then
+			view:refuse("claim", false)
+			return
+		end
+		asked += 1
+		local mine, owner = asked, view
+		view:setWaiting("claim")
+		view:holdCrystals(true)
+		refresh()
+		ClaimDaily:FireServer()
+		task.delay(ANSWER_TIMEOUT, function()
+			if mine == asked and view == owner and view.waiting then
+				answered()
+				refresh()
+			end
+		end)
+	end
+
+	local function build()
+		builtFor = gui.AbsoluteSize
+		view = DailyView.new(gui, read(), { press = press, close = closeMenu })
+		refresh()
+	end
+
+	local function open()
+		if view then
+			return
+		end
+		gui.Enabled = true
+		HudView.setCovered("Cristales")
+		build()
+		view:open()
+		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then
+			view:focus()
+		end
+	end
+
+	openButton.Activated:Connect(function()
+		if view then
+			closeMenu()
 		else
-			UiStyle.setText(claim, "Vuelve mañana")
-			UiStyle.setKind(claim, "Disabled")
+			open()
 		end
-	end
+	end)
 
-	local function show(visible: boolean)
-		if visible then
+	-- La respuesta del servidor: el premio (con su día) o por qué no.
+	Remotes.get("Notify").OnClientEvent:Connect(function(code: string, detail: any)
+		if not view or not view.waiting then
+			return
+		end
+		if code == "DailyReward" and typeof(detail) == "number" then
+			local owner = view
+			owner:setWaiting(nil)
 			refresh()
+			owner:claimed(detail, function()
+				owner:holdCrystals(false)
+				if view == owner then
+					refresh()
+				end
+			end)
+		elseif code == "DailyClaimed" or code == "Loading" then
+			answered()
+			refresh()
+			view:refuse("claim", false)
 		end
-		panel.Visible = visible
+	end)
+
+	-- Racha, último reclamo y Cristales llegan como atributos; se redibuja una vez por tanda.
+	local queued = false
+	player.AttributeChanged:Connect(function(name)
+		if queued or not (name == "DailyLast" or name == "DailyStreak" or name == "Crystals") then
+			return
+		end
+		queued = true
+		task.defer(function()
+			queued = false
+			refresh()
+		end)
+	end)
+
+	-- Al girar el teléfono o cambiar el tamaño de la ventana, el menú se rehace.
+	local function rebuild()
+		if view and not view.waiting then
+			local focused = GuiService.SelectedObject ~= nil and GuiService.SelectedObject:IsDescendantOf(gui)
+			view:destroy()
+			build()
+			if focused then
+				view:focus()
+			end
+		end
 	end
-
-	open.Activated:Connect(function()
-		show(not panel.Visible)
-	end)
-	close.Activated:Connect(function()
-		show(false)
-	end)
-	claim.Activated:Connect(function()
-		if status() then
-			Remotes.get("ClaimDaily"):FireServer()
+	HudScreen.onChange(rebuild)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if gui.AbsoluteSize ~= builtFor then
+			rebuild()
 		end
 	end)
-	player:GetAttributeChangedSignal("DailyLast"):Connect(refresh)
-	player:GetAttributeChangedSignal("DailyStreak"):Connect(refresh)
-	refresh()
 
-	-- El día puede cambiar con el jugador conectado: se revisa cada minuto. Al entrar, si hay premio, se abre sola.
+	UserInputService.InputBegan:Connect(function(input)
+		if view and input.KeyCode == Enum.KeyCode.ButtonB then
+			closeMenu()
+		end
+	end)
+
+	refresh()
+	-- El día puede cambiar con el jugador conectado: se revisa cada 30 s (también el "Vuelve en").
+	-- Al entrar, si hay premio, se abre sola.
 	task.spawn(function()
 		task.wait(AUTO_OPEN_DELAY)
-		if status() then
-			show(true)
+		-- Si el jugador ya abrió otro menú, espera a que lo cierre (la ventana quedaba debajo y se tragaba los clics).
+		if HudView.covered() ~= nil then
+			repeat
+				task.wait(0.5)
+			until HudView.covered() == nil
+			task.wait(AUTO_OPEN_AFTER_MENU)
 		end
+		if read().next and HudView.covered() == nil then
+			open()
+		end
+	end)
+	task.spawn(function()
 		while true do
-			task.wait(60)
+			task.wait(30)
 			refresh()
 		end
 	end)

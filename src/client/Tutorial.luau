@@ -13,6 +13,7 @@ local Config = require(Shared.Config)
 local Tutorial = require(Shared.Tutorial)
 local UiStyle = require(Shared.UiStyle)
 local SideMenu = require(script.Parent.SideMenu)
+local HudScreen = require(script.Parent.HudScreen)
 
 local player = Players.LocalPlayer
 local GOLD = Color3.fromRGB(255, 205, 80)
@@ -106,7 +107,9 @@ function TutorialView.start()
 	banner.BackgroundTransparency = 0.3
 	banner.ZIndex = 2 -- encima de la flecha cuando coinciden
 	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Position = UDim2.fromScale(0.5, 0.2)
+	HudScreen.onChange(function(metrics)
+		banner.Position = UDim2.new(0.5, 0, 0, metrics.belowNotice) -- bajo la ubicación y los avisos
+	end)
 	banner.Size = UDim2.fromScale(0.32, 0.065)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)
@@ -250,7 +253,10 @@ function TutorialView.start()
 		end
 		local p = UiStyle.pulse(now, 1)
 		if goal and goal.Parent then
-			pin(arrow, goal.Position + Vector3.new(0, goal.Size.Y / 2 + 1 + p * 1.2, 0))
+			-- El altar lleva la corona flotando encima: su altura real viene en el atributo "AlturaFlecha".
+			local custom = goal:GetAttribute("AlturaFlecha")
+			local top = if typeof(custom) == "number" then custom else goal.Size.Y / 2
+			pin(arrow, goal.Position + Vector3.new(0, top + 1 + p * 1.2, 0))
 			a1.WorldPosition = goal.Position - Vector3.new(0, goal.Size.Y / 2 - 0.4, 0)
 			if root and root:IsA("BasePart") then
 				-- vive en el terreno (no en el personaje) para no destruirse al reaparecer

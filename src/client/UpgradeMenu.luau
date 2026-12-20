@@ -1,285 +1,271 @@
 --!strict
--- Menú del stand de mejoras. Solo muestra precios; la compra la valida el servidor.
+-- Menú del stand de mejoras. Solo muestra precios; la compra la valida el servidor. El dibujo está en UpgradeView.luau.
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Formulas = require(Shared.Formulas)
 local Config = require(Shared.Config)
 local Remotes = require(Shared.Remotes)
-local UiStyle = require(Shared.UiStyle)
+local HudScreen = require(script.Parent.HudScreen)
+local HudView = require(script.Parent.HudView)
+local UpgradeView = require(script.Parent.UpgradeView)
 
 local player = Players.LocalPlayer
 
-local STATS = {
-	{ id = "Power", name = "Poder" },
-	{ id = "Speed", name = "Velocidad" },
-	{ id = "Value", name = "Valor" },
-	{ id = "Capacity", name = "Capacidad" },
-}
-
 local CLOSE_DISTANCE = 16
+local ANSWER_TIMEOUT = 1.5 -- si el servidor no contesta, los botones vuelven a servir
 
 -- Sonido de forja al comprar una mejora ("Metal Impact Sledge Hammer Hits On 5 Ft I-Beam 14", Pro Sound Effects).
 local UPGRADE_SOUND_ID = "rbxassetid://9125672731"
 
-local function corner(parent: Instance, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
+local UpgradeMenu = {}
+
+-- Lo que enseña el menú, a partir de los atributos del jugador (`get`) y el pozo elegido para regenerar.
+function UpgradeMenu.read(get: (string) -> any, pit: number): UpgradeView.Data
+	local money = get("Money") or 0
+	local stats: { [string]: UpgradeView.Stat } = {}
+	for _, stat in UpgradeView.Stats do
+		local level = get("Level_" .. stat.id) or 0
+		local current = Formulas.statValue(stat.id, level)
+		local nextValue = Formulas.statValue(stat.id, level + 1)
+		if stat.id == "Power" then
+			-- El Poder se muestra con el multiplicador del pico, la mejora permanente Fuerza y el ritmo (igual que el servidor).
+			local mult = Formulas.tierPowerMult(get("Tier") or 1)
+				* Formulas.perkEffect("Fuerza", get("Perk_Fuerza") or 0)
+				* Config.MiningSpeed
+			current *= mult
+			nextValue *= mult
+		elseif stat.id == "Value" then
+			-- El Valor se muestra con Ojo de tasador.
+			local mult = Formulas.perkEffect("Tasador", get("Perk_Tasador") or 0)
+			current *= mult
+			nextValue *= mult
+		elseif stat.id == "Capacity" then
+			-- La Capacidad se muestra con la Mochila de cristal (redondeada como en el servidor).
+			local mult = Formulas.perkEffect("Mochila", get("Perk_Mochila") or 0)
+			current = math.floor(current * mult + 1e-9)
+			nextValue = math.floor(nextValue * mult + 1e-9)
+		end
+		local count, total = Formulas.maxAffordable(stat.id, level, money)
+		stats[stat.id] = {
+			level = level,
+			now = Formulas.formatStat(stat.id, current),
+			next = if nextValue == current then nil else Formulas.formatStat(stat.id, nextValue),
+			cost = Formulas.upgradeCost(level),
+			maxCount = count,
+			maxTotal = total,
+		}
+	end
+	-- El pico se gana en el cofre del fondo, no se compra.
+	local tier = get("Tier") or 1
+	local tierDef, nextDef, chestPit = Config.Tiers[tier], Config.Tiers[tier + 1], Formulas.chestPitFor(tier + 1)
+	return {
+		money = money,
+		stats = stats,
+		tier = tier,
+		tierName = tierDef.name,
+		tierMult = Formulas.formatMult(tierDef.powerMult),
+		nextPick = if nextDef and chestPit
+			then { name = nextDef.name, mult = Formulas.formatMult(nextDef.powerMult), pit = chestPit }
+			else nil,
+		lampOwned = get("HasLamp") == true,
+		lampPrice = Config.Lamp.Price,
+		pit = pit,
+		regenCost = Formulas.regenCost(pit) or 0,
+	}
 end
 
-local UpgradeMenu = {}
+-- Respuestas del servidor a lo que se pide desde aquí.
+local ANSWERS = {
+	Upgraded = true,
+	LampBought = true,
+	PitRegenerated = true,
+	NotEnoughMoney = true,
+	MaxLevel = true,
+	AlreadyOwned = true,
+	Rejected = true,
+	Busy = true,
+	Loading = true,
+}
 
 function UpgradeMenu.start()
 	local BuyUpgrade = Remotes.get("BuyUpgrade")
 	local BuyLamp = Remotes.get("BuyLamp")
 	local RegenPit = Remotes.get("RegenPit")
 
-	-- Suena solo cuando el servidor confirma la compra.
 	local upgradeSound = Instance.new("Sound")
 	upgradeSound.Name = "Mejora"
 	upgradeSound.SoundId = UPGRADE_SOUND_ID
 	upgradeSound.Volume = 0.6
 	upgradeSound.Parent = SoundService
-	Remotes.get("Notify").OnClientEvent:Connect(function(code: string)
-		if code == "Upgraded" or code == "LampBought" then
-			upgradeSound:Play()
-		end
-	end)
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "MenuMejoras"
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	gui.ClipToDeviceSafeArea = false -- el velo llega hasta el borde
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 3 -- por delante del botón de saltar del teléfono; los avisos van en 4
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = UiStyle.image("ModalWindow")
-	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.5, 0.8)
-	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MinSize = Vector2.new(300, 220)
-	sizeLimit.MaxSize = Vector2.new(640, 500) -- más ancho por el botón Max
-	sizeLimit.Parent = panel
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0.04, 0)
-	pad.PaddingRight = UDim.new(0.04, 0)
-	pad.PaddingTop = UDim.new(0.04, 0)
-	pad.PaddingBottom = UDim.new(0.04, 0)
-	pad.Parent = panel
-	local list = Instance.new("UIListLayout")
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0.015, 0)
-	list.Parent = panel
-	panel.Parent = gui
+	local view: any = nil
+	local openedAt: BasePart? = nil
+	local regenPit = 1
+	local asked = 0 -- número de la última petición
+	local levelBefore = 0
+	local builtFor = Vector2.zero
 
-	local header = Instance.new("Frame")
-	header.Name = "Cabecera"
-	header.LayoutOrder = 0
-	header.Size = UDim2.fromScale(1, 0.12)
-	header.BackgroundTransparency = 1
-	header.Parent = panel
-
-	local title = Instance.new("TextLabel")
-	title.Size = UDim2.fromScale(0.7, 1)
-	title.BackgroundTransparency = 1
-	title.Text = "Mejoras"
-	title.TextColor3 = Color3.new(1, 1, 1)
-	title.TextScaled = true
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Font = UiStyle.TitleFont
-	title.Parent = header
-
-	local close = UiStyle.button("Close", "Cerrar")
-	close.Name = "Cerrar"
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.fromScale(1, 0)
-	close.Size = UDim2.fromScale(0.26, 1)
-	close.Parent = header
-
-	type Row = { info: TextLabel, buy: ImageButton, max: ImageButton? }
-
-	-- Fila con texto a la izquierda y botón de compra a la derecha; con `onMax`, además un botón Max más angosto.
-	local function makeRow(name: string, order: number, onBuy: () -> (), onMax: (() -> ())?): Row
-		local row = Instance.new("Frame")
-		row.Name = name
-		row.LayoutOrder = order
-		row.Size = UDim2.fromScale(1, 0.105) -- 7 filas + cabecera caben en el panel
-		row.BackgroundColor3 = Color3.fromRGB(40, 44, 58)
-		corner(row, 8)
-		row.Parent = panel
-
-		local info = Instance.new("TextLabel")
-		info.Name = "Info"
-		info.Position = UDim2.fromScale(0.03, 0.1)
-		info.Size = UDim2.fromScale(if onMax then 0.5 else 0.62, 0.8)
-		info.BackgroundTransparency = 1
-		info.TextColor3 = Color3.new(1, 1, 1)
-		info.TextScaled = true
-		info.TextXAlignment = Enum.TextXAlignment.Left
-		info.Font = UiStyle.Font
-		local infoLimit = Instance.new("UITextSizeConstraint")
-		infoLimit.MaxTextSize = 20
-		infoLimit.Parent = info
-		info.Parent = row
-
-		local buy = UiStyle.button("Primary", "")
-		buy.Name = "Comprar"
-		buy.AnchorPoint = Vector2.new(1, 0.5)
-		buy.Position = UDim2.fromScale(if onMax then 0.79 else 0.97, 0.5)
-		buy.Size = UDim2.fromScale(if onMax then 0.26 else 0.3, 0.8)
-		buy.Parent = row
-		buy.Activated:Connect(onBuy)
-
-		local max: ImageButton? = nil
-		if onMax then
-			local m = UiStyle.button("Max", "Max")
-			m.Name = "Max"
-			m.AnchorPoint = Vector2.new(1, 0.5)
-			m.Position = UDim2.fromScale(0.97, 0.5)
-			m.Size = UDim2.fromScale(0.17, 0.8)
-			m.Parent = row
-			m.Activated:Connect(onMax)
-			max = m
+	local function get(name: string): any
+		return player:GetAttribute(name)
+	end
+	local function refresh()
+		if view then
+			regenPit = math.clamp(regenPit, 1, get("UnlockedPit") or 1)
+			view:render(UpgradeMenu.read(get, regenPit))
 		end
-		return { info = info, buy = buy, max = max }
 	end
 
-	local rows: { [string]: Row } = {}
-	for index, stat in STATS do
-		rows[stat.id] = makeRow(stat.id, index, function()
-			BuyUpgrade:FireServer(stat.id)
-		end, function()
-			BuyUpgrade:FireServer(stat.id, true) -- compra max: el servidor recalcula con el dinero real
+	local function closeMenu()
+		local old = view
+		openedAt, view = nil, nil
+		if not old then
+			return
+		end
+		HudView.setCovered(nil)
+		local selected = GuiService.SelectedObject
+		if selected and selected:IsDescendantOf(gui) then
+			GuiService.SelectedObject = nil
+		end
+		old:close(function()
+			if not view then
+				gui.Enabled = false
+			end
 		end)
 	end
-	local tierRow = makeRow("Tier", #STATS + 1, function() end)
-	tierRow.buy.Visible = false
-	local lampRow = makeRow("Lampara", #STATS + 2, function()
-		if not player:GetAttribute("HasLamp") then
-			BuyLamp:FireServer()
-		end
-	end)
-	-- Regenerar un pozo ya picado (para volver a sacar sus minerales). "Pozo N" va pasando por los desbloqueados.
-	local regenPit = 1
-	local refreshRegen: () -> () = function() end
-	local regenRow = makeRow("Regenerar", #STATS + 3, function()
-		RegenPit:FireServer(regenPit)
-	end, function()
-		local unlocked = player:GetAttribute("UnlockedPit") or 1
-		regenPit = if regenPit >= unlocked then 1 else regenPit + 1
-		refreshRegen()
-	end)
-	refreshRegen = function()
-		local unlocked = player:GetAttribute("UnlockedPit") or 1
-		regenPit = math.clamp(regenPit, 1, unlocked)
-		local cost = Formulas.regenCost(regenPit) or 0
-		local money = player:GetAttribute("Money") or 0
-		regenRow.info.Text = "Regenerar pozo  ·  Vuelve a llenarlo de minerales"
-		UiStyle.setText(regenRow.buy, "Regenerar " .. Formulas.formatMoney(cost))
-		UiStyle.setKind(regenRow.buy, if money >= cost then "Primary" else "Disabled")
-		local selector = regenRow.max :: ImageButton
-		UiStyle.setText(selector, "Pozo " .. regenPit)
-		UiStyle.setKind(selector, "Tab")
+
+	-- Pide algo al servidor; hasta que conteste, el menú no manda otra petición.
+	local function ask(id: string, send: () -> ())
+		asked += 1
+		local mine = asked
+		view:setWaiting(id)
+		send()
+		task.delay(ANSWER_TIMEOUT, function()
+			if mine == asked and view then
+				view:setWaiting(nil)
+			end
+		end)
 	end
 
-	local function refresh()
-		local money = player:GetAttribute("Money") or 0
-		for _, stat in STATS do
-			local level = player:GetAttribute("Level_" .. stat.id) or 0
-			local current = Formulas.statValue(stat.id, level)
-			local nextValue = Formulas.statValue(stat.id, level + 1)
-			local row = rows[stat.id]
-			if stat.id == "Power" then
-				-- El Poder se muestra con el multiplicador del pico, la mejora permanente Fuerza y el ritmo (igual que el servidor).
-				local mult = Formulas.tierPowerMult(player:GetAttribute("Tier") or 1)
-					* Formulas.perkEffect("Fuerza", player:GetAttribute("Perk_Fuerza") or 0)
-					* Config.MiningSpeed
-				current *= mult
-				nextValue *= mult
-			elseif stat.id == "Value" then
-				-- El Valor se muestra con Ojo de tasador.
-				local mult = Formulas.perkEffect("Tasador", player:GetAttribute("Perk_Tasador") or 0)
-				current *= mult
-				nextValue *= mult
-			elseif stat.id == "Capacity" then
-				-- La Capacidad se muestra con la Mochila de cristal (redondeada como en el servidor).
-				local mult = Formulas.perkEffect("Mochila", player:GetAttribute("Perk_Mochila") or 0)
-				current = math.floor(current * mult + 1e-9)
-				nextValue = math.floor(nextValue * mult + 1e-9)
-			end
-			if nextValue == current then
-				row.info.Text = string.format("%s  Nv %d  ·  %s", stat.name, level, Formulas.formatStat(stat.id, current))
-				UiStyle.setText(row.buy, "Máximo")
-				UiStyle.setKind(row.buy, "Disabled")
-				if row.max then
-					row.max.Visible = false
-				end
-			else
-				local cost = Formulas.upgradeCost(level)
-				row.info.Text = string.format(
-					"%s  Nv %d  ·  %s → %s",
-					stat.name,
-					level,
-					Formulas.formatStat(stat.id, current),
-					Formulas.formatStat(stat.id, nextValue)
-				)
-				UiStyle.setText(row.buy, "Comprar " .. Formulas.formatMoney(cost))
-				UiStyle.setKind(row.buy, if money >= cost then "Primary" else "Disabled")
-				local maxButton = row.max
-				if maxButton then
-					local n = Formulas.maxAffordable(stat.id, level, money)
-					maxButton.Visible = true
-					UiStyle.setText(maxButton, if n > 0 then "Max ×" .. n else "Max")
-					UiStyle.setKind(maxButton, if n > 0 then "Max" else "Disabled")
-				end
-			end
+	local function press(id: string)
+		if not view or view.waiting then
+			return
 		end
-		-- Fila informativa: el pico se gana en el cofre del fondo, ya no se compra.
-		local tier = player:GetAttribute("Tier") or 1
-		local tierDef = Config.Tiers[tier]
-		local text = string.format("%s  ·  Poder %s", tierDef.name, Formulas.formatMult(tierDef.powerMult))
-		local chestPit = Formulas.chestPitFor(tier + 1)
-		if chestPit then
-			text ..= string.format("  ·  Siguiente pico: cofre del fondo del Pozo %d", chestPit)
-		end
-		tierRow.info.Text = text
-		-- Lámpara de minero: compra única por ronda.
-		lampRow.info.Text = "Lámpara de minero  ·  Ilumina las profundidades de la mina"
-		if player:GetAttribute("HasLamp") then
-			UiStyle.setText(lampRow.buy, "Comprada")
-			UiStyle.setKind(lampRow.buy, "Bought")
-		else
-			UiStyle.setText(lampRow.buy, "Comprar " .. Formulas.formatMoney(Config.Lamp.Price))
-			UiStyle.setKind(lampRow.buy, if money >= Config.Lamp.Price then "Primary" else "Disabled")
-		end
-		refreshRegen()
-	end
-	player.AttributeChanged:Connect(function()
-		if gui.Enabled then
+		if id == "pit" then
+			-- "Pozo N" va pasando por los desbloqueados.
+			regenPit = if regenPit >= (get("UnlockedPit") or 1) then 1 else regenPit + 1
 			refresh()
+			return
 		end
-	end)
+		local kind = view:kind(id)
+		if kind == "Gris" then
+			view:refuse(id, true)
+			return
+		elseif kind == "Hecho" then
+			return
+		end
+		if id == "lamp" then
+			ask(id, function()
+				BuyLamp:FireServer()
+			end)
+		elseif id == "regen" then
+			ask(id, function()
+				RegenPit:FireServer(regenPit)
+			end)
+		else
+			local action, stat = string.match(id, "^(%a+)-(%a+)$")
+			levelBefore = get("Level_" .. tostring(stat)) or 0
+			ask(id, function()
+				if action == "max" then
+					BuyUpgrade:FireServer(stat, true) -- compra max: el servidor recalcula con el dinero real
+				else
+					BuyUpgrade:FireServer(stat)
+				end
+			end)
+		end
+	end
 
-	local openedAt: BasePart? = nil
+	local function build()
+		builtFor = gui.AbsoluteSize
+		view = UpgradeView.new(gui, { press = press, close = closeMenu })
+		refresh()
+	end
 	local function open(stand: BasePart)
 		openedAt = stand
-		refresh()
+		if view then
+			return
+		end
 		gui.Enabled = true
+		HudView.setCovered("Dinero")
+		build()
+		view:open()
+		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then
+			view:focus()
+		end
 	end
-	local function closeMenu()
-		openedAt = nil
-		gui.Enabled = false
+
+	-- El sonido y la celebración esperan a que el servidor confirme.
+	Remotes.get("Notify").OnClientEvent:Connect(function(code: string, detail: any)
+		if code == "Upgraded" or code == "LampBought" then
+			upgradeSound:Play()
+		end
+		if not view or not ANSWERS[code] then
+			return
+		end
+		view:setWaiting(nil)
+		refresh()
+		if code == "Upgraded" and typeof(detail) == "string" then
+			view:celebrate(detail, (get("Level_" .. detail) or 0) - levelBefore)
+		elseif code == "LampBought" then
+			view:celebrate("lamp", 0)
+		elseif code == "PitRegenerated" then
+			view:celebrate("regen", 0)
+		end
+	end)
+
+	player.AttributeChanged:Connect(refresh)
+
+	-- Al girar el teléfono o cambiar el tamaño de la ventana, el menú se rehace.
+	local function rebuild()
+		if view then
+			local focused = GuiService.SelectedObject ~= nil
+			view:destroy()
+			build()
+			if focused then
+				view:focus()
+			end
+		end
 	end
-	close.Activated:Connect(closeMenu)
+	HudScreen.onChange(rebuild)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if gui.AbsoluteSize ~= builtFor then
+			rebuild()
+		end
+	end)
+
+	UserInputService.InputBegan:Connect(function(input)
+		if view and input.KeyCode == Enum.KeyCode.ButtonB then
+			closeMenu()
+		end
+	end)
 
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local stand = prompt.Parent

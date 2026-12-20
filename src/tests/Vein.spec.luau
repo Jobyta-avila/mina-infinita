@@ -65,6 +65,50 @@ local function withRoll(value: number, fn: () -> ())
 end
 
 return {
+	["primera rotura garantiza veta vecina y el doble no cuenta dos veces"] = function(t)
+		withRoll(1, function()
+			local state = setup()
+			local first = layerBlocks(1)[1]
+			local pos = first.Position
+			breakBlock(state, first, 100)
+			local nextBlock = VeinService.active(SLOT) :: BasePart
+			t.truthy(nextBlock and hasEffects(nextBlock))
+			t.near((nextBlock.Position - pos).Magnitude, Config.Pit.BlockSize, 0.01)
+			local _, units = breakBlock(state, nextBlock, 103)
+			t.eq(units, 2)
+			t.eq(state.backpack.used, 3)
+			t.eq(state.fever.count, 2)
+			t.eq(VeinService.active(SLOT), nil)
+		end)
+	end,
+	["un veterano no obtiene la garantía otra vez"] = function(t)
+		withRoll(1, function()
+			local state = setup()
+			state.blocksMined = 40
+			breakBlock(state, layerBlocks(1)[1], 100)
+			t.eq(VeinService.active(SLOT), nil)
+		end)
+	end,
+	["onda solo debilita vecinos ortogonales sin regalar minerales"] = function(t)
+		withRoll(1, function()
+			local state = setup()
+			state.blocksMined = 14
+			state.fever = {pit = 1, count = 14, deadline = 104}
+			for _, part in layerBlocks(1) do
+				if part:GetAttribute("X") == 3 and part:GetAttribute("Z") == 3 then
+					breakBlock(state, part, 100)
+					break
+				end
+			end
+			local weakened = 0
+			for _, part in layerBlocks(1) do
+				if part:GetAttribute("HP") == 1 then weakened += 1 end
+			end
+			t.eq(weakened, 4)
+			t.eq(state.blocksMined, 15)
+			t.eq(state.backpack.used, 1)
+		end)
+	end,
 	["addMany añade hasta llenar y dice cuántas entraron"] = function(t)
 		local bp = Backpack.new(5)
 		bp.used = 4

@@ -11,9 +11,11 @@ local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
 local PitMemory = require(script.Parent.PitMemory)
 local VeinService = require(script.Parent.VeinService)
+local Special = require(script.Parent.SpecialBlocks)
 local RoomDecor = require(Shared.RoomDecor)
 local ParkourService = require(script.Parent.ParkourService)
 local ParkourGeoda = require(script.Parent.ParkourGeoda)
+local PlatformRoom = require(script.Parent.PlatformRoom)
 
 local Pit = Config.Pit
 
@@ -235,6 +237,11 @@ local function buildStructure(slot: number, slotFolder: Instance)
 	wallPart("ParedOeste", Vector3.new(wallThick, height, span), Vector3.new(origin.X - offset, centerY, origin.Z), structure)
 	wallPart("ParedEste", Vector3.new(wallThick, height, span), Vector3.new(origin.X + offset, centerY, origin.Z), structure)
 	buildPlatform(slot, structure)
+	local models = ServerStorage:FindFirstChild("Modelos")
+	local panel = models and models:FindFirstChild("Wall_Panel")
+	local lantern = models and models:FindFirstChild("Prop_WallLantern")
+	PlatformRoom.build(slot, structure, if panel and panel:IsA("BasePart") then panel else nil,
+		if lantern and lantern:IsA("BasePart") then lantern else nil)
 	structure.Parent = slotFolder
 end
 
@@ -250,6 +257,7 @@ local function paint(slotFolder: Instance, pitDef: Config.PitDef)
 			part.Material = pitDef.wallMaterial
 		end
 	end
+	PlatformRoom.paint(structure, pitDef)
 	local panels = structure:FindFirstChild("Paneles")
 	if panels then
 		local trimColor = pitDef.wallColor:Lerp(Color3.new(0, 0, 0), TRIM_SHADE)
@@ -300,6 +308,7 @@ local function createLayer(slot: number, ownerUserId: number, pit: number, layer
 	end
 	local layerFolder = Instance.new("Folder")
 	layerFolder.Name = "Layer_" .. layer
+	local specials = Special.layout(ownerUserId, pit, layer)
 	for x = 1, Pit.Width do
 		for z = 1, Pit.Width do
 			local remembered = if mem then PitMemory.hpAt(mem, layer, x, z) else nil
@@ -321,6 +330,11 @@ local function createLayer(slot: number, ownerUserId: number, pit: number, layer
 			block:SetAttribute("Layer", layer)
 			block:SetAttribute("Owner", ownerUserId)
 			block:SetAttribute("Slot", slot)
+			local special = specials[(x-1)*Pit.Width + z]
+			if special then
+				block:SetAttribute("Special", special)
+				CollectionService:AddTag(block, "MineralEspecial")
+			end
 			block:SetAttribute("Pit", pit)
 			block.Parent = layerFolder
 		end

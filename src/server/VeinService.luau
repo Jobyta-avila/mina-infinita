@@ -108,7 +108,7 @@ end
 
 -- Llamar con la capa activa del espacio (nil si no hay). Solo tira el azar cuando la capa cambia.
 -- Devuelve el bloque que se encendió, si alguno.
-function VeinService.refresh(slot: number, layer: number?, now: number): BasePart?
+function VeinService.refresh(slot: number, layer: number?, now: number, firstAt: Vector3?): BasePart?
 	if layer == nil then
 		if lastLayer[slot] ~= nil then
 			VeinService.clear(slot)
@@ -123,7 +123,7 @@ function VeinService.refresh(slot: number, layer: number?, now: number): BasePar
 	if vein and vein.layer ~= layer then
 		dropVein(slot)
 	end
-	if veins[slot] or VeinService.roll() >= Config.Vein.Chance then
+	if veins[slot] or (not firstAt and VeinService.roll() >= Config.Vein.Chance) then
 		return nil
 	end
 	local root = workspace:FindFirstChild("Pits")
@@ -135,7 +135,7 @@ function VeinService.refresh(slot: number, layer: number?, now: number): BasePar
 	end
 	local candidates: { BasePart } = {}
 	for _, child in layerFolder:GetChildren() do
-		if child:IsA("BasePart") and child:GetAttribute("Ore") ~= nil then
+		if child:IsA("BasePart") and child:GetAttribute("Ore") ~= nil and not child:GetAttribute("Special") and not child:GetAttribute("Buried") and not child:GetAttribute("MoleRock") then
 			table.insert(candidates, child)
 		end
 	end
@@ -143,6 +143,13 @@ function VeinService.refresh(slot: number, layer: number?, now: number): BasePar
 		return nil
 	end
 	local block = candidates[rng:NextInteger(1, #candidates)]
+	if firstAt then
+		for _, other in candidates do
+			if (other.Position - firstAt).Magnitude < (block.Position - firstAt).Magnitude then
+				block = other
+			end
+		end
+	end
 	VeinService.spawn(slot, block, now)
 	return block
 end

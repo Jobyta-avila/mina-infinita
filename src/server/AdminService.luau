@@ -13,6 +13,8 @@ local AdminService = {}
 
 -- Campos que se copian al prender y se restauran al apagar: la ronda, los bloques rotos y lo permanente.
 local SNAPSHOT_FIELDS = {
+	"quests",
+	"moleProgress",
 	"money", "levels", "backpack", "unlockedPit", "tier", "deepest", "chestsClaimed", "hasLamp", "lampOn",
 	"roundEarned", "memory", "crystals", "perks", "prestiges", "startPit", "bestPit", "equippedHat", "equippedBack", "equippedPet", "permDirty",
 	"relics", "titles", "equippedTitle", "museum", "maxDepth", "blocksMined", "dailyLast", "dailyStreak", "parkour",
@@ -67,6 +69,8 @@ function AdminService.enable(state: PlayerState.State): (boolean, string?)
 	end
 	state.tier = #Config.Tiers
 	state.testMode = true
+	state.rainbowUntil = nil
+	state.fever = nil
 	return true, nil
 end
 
@@ -83,6 +87,8 @@ function AdminService.disable(state: PlayerState.State): (boolean, string?)
 		raw[field] = deepCopy(state.testSnapshot[field])
 	end
 	state.testMode = false
+	state.rainbowUntil = nil
+	state.fever = nil
 	state.testSnapshot = nil
 	return true, nil
 end

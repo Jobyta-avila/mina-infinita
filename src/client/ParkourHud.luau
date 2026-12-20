@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
 local UiStyle = require(Shared.UiStyle)
 local Leaderboard = require(script.Parent.Leaderboard)
+local HudScreen = require(script.Parent.HudScreen)
 
 local player = Players.LocalPlayer
 
@@ -61,7 +62,9 @@ local function startClock()
 	local panel = UiStyle.image("PanelHUD")
 	panel.Name = "Reloj"
 	panel.AnchorPoint = Vector2.new(0.5, 0)
-	panel.Position = UDim2.fromScale(0.5, 0.19)
+	HudScreen.onChange(function(metrics)
+		panel.Position = UDim2.new(0.5, 0, 0, metrics.belowNotice)
+	end)
 	panel.Size = UDim2.fromScale(0.14, 0.065)
 	panel.Visible = false
 	local limit = Instance.new("UISizeConstraint")

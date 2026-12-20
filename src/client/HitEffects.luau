@@ -152,8 +152,10 @@ function HitEffects.swing(tool: Tool)
 end
 
 -- Cada golpe: polvo y esquirlas desde el punto donde pega el pico, y el bloque tiembla.
-function HitEffects.hit(block: BasePart, position: Vector3, normal: Vector3)
-	playAt(dust(position, normal, block.Color, 8, 1), SOUNDS.hit)
+function HitEffects.hit(block: BasePart, position: Vector3, normal: Vector3, hot: boolean?)
+	local color = if hot then Color3.fromRGB(255, 162, 37) else block.Color
+	local puff = dust(position, normal, color, if hot then 16 else 8, 1)
+	playAt(puff, if hot then { id = SOUNDS.hit.id, volume = 0.6, speed = 1.33 } else SOUNDS.hit)
 	chips(position, normal, block.Color, block.Material, 2, 0.35)
 	shake(block)
 end
@@ -194,6 +196,58 @@ function HitEffects.broken(color: Color3, material: Enum.Material, center: Vecto
 		light.Brightness = 4
 		light.Parent = attachment
 		TweenService:Create(light, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
+	end
+end
+
+function HitEffects.wave(position: Vector3)
+	local origin = dust(position, Vector3.yAxis, Color3.fromRGB(255, 199, 70), 14, 1)
+	playAt(origin, SOUNDS.shine)
+	local ring = Instance.new("Part")
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide, ring.CanTouch, ring.CanQuery, ring.CastShadow = false, false, false, false
+	ring.Material = Enum.Material.Neon
+	ring.Color = Color3.fromRGB(255, 176, 47)
+	ring.Transparency = 0.38
+	ring.Size = Vector3.new(0.1, 1, 1)
+	ring.CFrame = CFrame.new(position + Vector3.yAxis * 2.08) * CFrame.Angles(0, 0, math.pi/2)
+	ring.Parent = workspace
+	TweenService:Create(ring, TweenInfo.new(0.38), {Size = Vector3.new(0.1, 12, 12), Transparency = 1}):Play()
+	Debris:AddItem(ring, 0.45)
+end
+
+function HitEffects.special(pos: Vector3, kind: string, color: Color3, hits: {Vector3})
+	local bomb = kind == "Bomb"
+	local origin = dust(pos,Vector3.yAxis,color,if bomb then 36 else 9,if bomb then 3 else 1)
+	sparkles(origin,color,24,1.1)
+	playAt(origin,if bomb then {id=SOUNDS.broken.id,volume=1,speed=.62} else SOUNDS.shine)
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = color, 14, 4
+	light.Parent = origin
+	TweenService:Create(light,TweenInfo.new(.4),{Brightness=0}):Play()
+	local prev = pos
+	for i,center in hits do
+		local start = prev
+		task.delay(if bomb then 0 else (i-1)*.065,function()
+			local puff = dust(center,Vector3.yAxis,color,6,1.55)
+			if bomb then
+				chips(center,Vector3.yAxis,color,Enum.Material.Rock,3,.56)
+			else
+				local a = Instance.new("Attachment")
+				a.Position = start
+				a.Parent = workspace.Terrain
+				local bolt = Instance.new("Beam")
+				bolt.Attachment0, bolt.Attachment1 = a,puff
+				bolt.FaceCamera = true
+				bolt.Width0, bolt.Width1 = .45,.19
+				bolt.LightEmission = 1
+				bolt.Color = ColorSequence.new(Color3.new(1,1,1),color)
+				bolt.Parent = a
+				Debris:AddItem(a,.28)
+				sparkles(puff,color,8,.8)
+			end
+		end)
+		prev = center
 	end
 end
 

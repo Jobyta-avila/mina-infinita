@@ -6,7 +6,7 @@
     "ServerScriptService": { "Server": { "$path": "src/server" } },
     "ServerStorage": {
       "Tests": { "$path": "src/tests" },
-      "Modelos": { "$path": "assets/models/Modelos.rbxm" }
+      "Modelos": { "$path": "assets/models/Modelos.rbxm", "$ignoreUnknownInstances": true }
     },
     "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "src/client" } } }
   }

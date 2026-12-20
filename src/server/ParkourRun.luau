@@ -113,7 +113,7 @@ function ParkourRun.sample(run: Run, pos: Vector3, t: number): (Event?, number?)
 	end
 
 	-- Running
-	if pos.Y > run.origin.Y then
+	if pos.Y > run.origin.Y + (run.course.roof or 0) then -- subió por el pozo (con bóveda, por encima de ella)
 		return finish(run, "Cancelled")
 	end
 	if jumped and last then

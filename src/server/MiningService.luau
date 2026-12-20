@@ -7,6 +7,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Backpack = require(Shared.Backpack)
 local Formulas = require(Shared.Formulas)
 local Config = require(Shared.Config)
+local Fever = require(Shared.Fever)
+local Special = require(script.Parent.SpecialBlocks)
 local PitService = require(script.Parent.PitService)
 local PitMemory = require(script.Parent.PitMemory)
 local PortalService = require(script.Parent.PortalService)
@@ -20,9 +22,24 @@ export type HitResult = "Rejected" | "Hit" | "Broken" | "BrokenNoOre" | "Backpac
 
 local MiningService = {}
 
+-- La onda deja los cuatro vecinos de la misma capa a un golpe. Solo romperlos da botín.
+local function shockwave(folder: Instance, state: PlayerState.State, pit: number, layer: number, x: number, z: number)
+	local mem = if state.slot then PitService.memoryOf(state.slot) else nil
+	for _, part in folder:GetChildren() do
+		if not part:IsA("BasePart") or part:GetAttribute("Owner") ~= state.userId
+			or part:GetAttribute("Pit") ~= pit or part:GetAttribute("Layer") ~= layer then continue end
+		local i, j, hp = part:GetAttribute("X"), part:GetAttribute("Z"), part:GetAttribute("HP")
+		if typeof(i) == "number" and typeof(j) == "number" and typeof(hp) == "number"
+			and hp > 1 and math.abs(i-x) + math.abs(j-z) == 1 then
+			part:SetAttribute("HP", 1)
+			if mem then PitMemory.record(mem, layer, i, j, 1) end
+		end
+	end
+end
+
 -- El segundo valor es true solo si este golpe creó el portal (primera vez por pozo construido).
 -- El tercero son las unidades que entraron por romper una Veta Sobrecargada a tiempo (0 si no).
-function MiningService.applyHit(state: PlayerState.State, block: Instance, now: number): (HitResult, boolean, number)
+function MiningService.applyHit(state: PlayerState.State, block: Instance, now: number, output: Special.Report?): (HitResult, boolean, number)
 	if typeof(block) ~= "Instance" or not block:IsA("BasePart") or block.Parent == nil then
 		return "Rejected", false, 0
 	end
@@ -45,7 +62,9 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	if topOpen and not Formulas.canDigLayer(layer, topOpen) then
 		return "TooDeep", false, 0
 	end
-	if now - state.lastHit < Formulas.minHitInterval(PlayerState.stat(state, "Speed")) * Formulas.slowdown(state.tier, pit) then
+	local chain = Fever.active(state.fever, pit, now)
+	local speed = PlayerState.stat(state, "Speed") * Fever.speed(if chain then chain.count else 0)
+	if now - state.lastHit < Formulas.minHitInterval(speed) * Formulas.slowdown(state.tier, pit) then
 		return "Rejected", false, 0
 	end
 	state.lastHit = now
@@ -56,14 +75,18 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 
 	-- Cada golpe queda en la memoria del pozo (si el espacio tiene una).
 	local mem = if state.slot then PitService.memoryOf(state.slot) else nil
-	local remaining = hp - PlayerState.power(state)
+	local boost = if state.rainbowUntil and now < state.rainbowUntil then Config.Special.Power else 1
+	local remaining = hp - PlayerState.power(state)*boost
 	if remaining > 0 then
 		block:SetAttribute("HP", remaining)
 		if mem then
 			PitMemory.record(mem, layer, bx, bz, remaining)
 		end
-		-- La capa activa puede haber cambiado (primer golpe en el pozo): tira el azar de la veta.
-		if state.slot then
+		if Formulas.canExtract(state.tier, pit) then
+			state.fever = Fever.hit(chain, pit, now, false, false)
+		end
+		-- Reservar la primera tirada hasta que haya un hueco junto al jugador.
+		if state.slot and (state.blocksMined > 0 or pit ~= 1) then
 			VeinService.refresh(state.slot, topOpen, now)
 		end
 		return "Hit", false, 0
@@ -75,12 +98,40 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	end
 	-- Antes de destruirlo: la veta se cobra (o se apaga) con el bloque todavía vivo.
 	local units = if state.slot then VeinService.claim(state.slot, block, now) else 1
-	block:Destroy()
+	local parent, position = block.Parent, block.Position
 	local extracted = Formulas.canExtract(state.tier, pit)
+	local first = pit == 1 and state.blocksMined == 0
+	local report: Special.Report = output or {hits={}}
+	local kind = block:GetAttribute("Special")
+	local others: {BasePart} = {}
+	if extracted and typeof(kind) == "string" then
+		others = Special.targets(block,kind,state.backpack.capacity-state.backpack.used-units)
+		Special.reward(state,oreId,kind,now,report)
+	end
+	block:Destroy()
 	local veinUnits = 0
 	if extracted then
 		-- Hay al menos un hueco (se comprobó arriba); el bonus para justo en la capacidad.
 		local added = Backpack.addMany(state.backpack, oreId, units)
+		local nextChain, wave = Fever.hit(chain, pit, now, true, state.backpack.used >= state.backpack.capacity)
+		state.fever = nextChain
+		if wave and parent then
+			report.wave = position
+			shockwave(parent, state, pit, layer, bx, bz)
+		end
+		for _, other in others do
+			local x,z = other:GetAttribute("X"),other:GetAttribute("Z")
+			if Backpack.addMany(state.backpack,oreId,1) ~= 1 then break end
+			if mem then PitMemory.record(mem,layer,x,z,0) end
+			table.insert(report.hits,other.Position)
+			other:Destroy()
+			local c, pulse = Fever.hit(state.fever,pit,now,true,state.backpack.used >= state.backpack.capacity)
+			state.fever = c
+			if pulse and parent then
+				report.wave = other.Position
+				shockwave(parent,state,pit,layer,x,z)
+			end
+		end
 		if units > 1 then
 			veinUnits = added
 		end
@@ -89,12 +140,12 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 		state.deepest[pit] = layer
 	end
 	-- Métricas históricas del leaderboard (permanentes: el prestigio no las toca).
-	state.blocksMined += 1
+	state.blocksMined += 1 + #report.hits
 	state.maxDepth = math.max(state.maxDepth, Formulas.depthScore(pit, layer))
 	-- Siempre, no solo al superar la profundidad: quien vuelve por la entrada también necesita capas nuevas.
 	if state.slot then
 		PitService.ensureLayers(state.slot, state.userId, layer)
-		VeinService.refresh(state.slot, PitService.topOpenLayer(state.slot), now)
+		VeinService.refresh(state.slot, PitService.topOpenLayer(state.slot), now, if first then position else nil)
 	end
 	local opened = false
 	-- Al romper el fondo de un pozo con salida, aparece el portal.

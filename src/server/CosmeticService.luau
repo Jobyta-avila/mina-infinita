@@ -15,7 +15,7 @@ export type Worn = { Hat: string, Back: string, Pet: string }
 local CosmeticService = {}
 
 function CosmeticService.owned(state: PlayerState.State): { [string]: boolean }
-	return Cosmetics.owned(state.prestiges, state.bestPit, state.passes)
+	return Cosmetics.owned(state.prestiges, state.bestPit, state.passes, state.moleProgress)
 end
 
 -- Equipa (o quita, con id "") una pieza en su ranura. Acepta cualquier valor; devuelve si cambió algo válido.
@@ -146,6 +146,24 @@ function CosmeticService.apply(character: Model, worn: Worn, source: Instance?)
 		if template and template:IsA("Accessory") then
 			local clone = template:Clone()
 			clone:SetAttribute("Cosmetic", true)
+			-- Deja espacio al cabello visible sin separar la mochila al llevar casco.
+			if slot == "Back" and worn.Hat == "" and clone:GetAttribute("Revision") == "V2" then
+				local handle = clone:FindFirstChild("Handle")
+				local mount = handle and handle:FindFirstChild("BodyBackAttachment")
+				local clearance = clone:GetAttribute("HairClearance")
+				if mount and mount:IsA("Attachment") and typeof(clearance) == "number" then
+					for _, own in character:GetChildren() do
+						if own:IsA("Accessory") and own:GetAttribute("Cosmetic") ~= true then
+							local hair = own:FindFirstChild("Handle")
+							if hair and hair:IsA("BasePart") and hair:FindFirstChild("HairAttachment") then
+								local depth = math.clamp((hair.Size.Z - 1.1) / 1.5, 0, 1)
+								mount.Position -= Vector3.new(0, 0, clearance * depth)
+								break
+							end
+						end
+					end
+				end
+			end
 			humanoid:AddAccessory(clone)
 			used[slot] = true
 		end

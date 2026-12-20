@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
+local Goals = require(Shared.QuickGoals)
+local Mole = require(Shared.MoleProgress)
 local RelicConfig = require(Shared.RelicConfig)
 local Relics = require(Shared.Relics)
 local Museum = require(Shared.Museum)
@@ -28,12 +30,14 @@ export type PermData = {
 	equippedHat: string,
 	equippedBack: string,
 	equippedPet: string,
+	moleProgress: number,
 	relics: { [string]: boolean },
 	titles: { [string]: boolean },
 	equippedTitle: string,
 	museum: { [string]: { [string]: number } },
 	maxDepth: number,
 	blocksMined: number,
+	quests: Goals.Progress,
 	musicMuted: boolean,
 	dailyLast: number,
 	dailyStreak: number,
@@ -283,6 +287,7 @@ function SaveService.clean(raw: any): PermData
 		equippedBack = if source.equippedBack ~= "" and Cosmetics.validEquip("Back", source.equippedBack)
 			then source.equippedBack
 			else "",
+		moleProgress = Mole.read(source),
 		equippedPet = if source.equippedPet ~= "" and Cosmetics.validEquip("Pet", source.equippedPet)
 			then source.equippedPet
 			else "",
@@ -292,6 +297,7 @@ function SaveService.clean(raw: any): PermData
 		museum = Museum.sanitize(source.museum),
 		maxDepth = math.min(count(source.maxDepth), Formulas.depthScore(LAST_PIT, Config.Pit.Layers)),
 		blocksMined = count(source.blocksMined),
+		quests = Goals.clean(source.quests),
 		musicMuted = source.musicMuted == true,
 		dailyLast = count(source.dailyLast),
 		dailyStreak = math.min(count(source.dailyStreak), #DailyReward.Rewards),
@@ -310,11 +316,13 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		equippedHat = state.equippedHat,
 		equippedBack = state.equippedBack,
 		equippedPet = state.equippedPet,
+		moleProgress = state.moleProgress,
 		relics = state.relics,
 		equippedTitle = state.equippedTitle,
 		museum = state.museum,
 		maxDepth = state.maxDepth,
 		blocksMined = state.blocksMined,
+		quests = table.clone(state.quests),
 		musicMuted = state.musicMuted,
 		dailyLast = state.dailyLast,
 		dailyStreak = state.dailyStreak,
@@ -380,6 +388,10 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 					return nil -- nil cancela: se vuelve a mirar después
 				end
 				local profile = if typeof(old) == "table" then old else {}
+				if old == nil then
+					profile.moleProgress = 0
+					raw = profile
+				end
 				profile.lock = { id = SaveService.session.id, at = now }
 				return profile
 			end)
@@ -408,6 +420,7 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	state.equippedHat = data.equippedHat
 	state.equippedBack = data.equippedBack
 	state.equippedPet = data.equippedPet
+	state.moleProgress = data.moleProgress
 	if data.round then
 		applyRound(state, data.round) -- se sigue la ronda guardada: sin dinero de arranque otra vez
 	else
@@ -416,6 +429,7 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	end
 	PlayerState.refreshCapacity(state) -- la Mochila de cristal recién cargada
 	state.blocksMined = data.blocksMined
+	state.quests = Goals.clean(data.quests)
 	state.musicMuted = data.musicMuted
 	state.dailyLast = data.dailyLast
 	state.dailyStreak = data.dailyStreak

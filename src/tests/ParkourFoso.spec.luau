@@ -1,8 +1,10 @@
--- Foso del parkour del Pozo 1 (ver "Diseño técnico - Foso del parkour del Pozo 1").
+-- Mina abandonada del parkour del Pozo 1 (ver "Diseño técnico - Vía rota del parkour del Pozo 1").
 local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local PitLayout = require(Shared.PitLayout)
+local ParkourCourses = require(Shared.ParkourCourses)
 local PitService = require(ServerScriptService.Server.PitService)
 
 local SLOT = 15
@@ -30,104 +32,92 @@ local function floorTop(parkour: Instance): number
 	return floor.Position.Y + floor.Size.Y / 2
 end
 
--- Tamaño de cada pieza del kit y dónde queda su pivote respecto del centro de su caja.
-local FAKE = {
-	Foso_Tablon = { Vector3.new(8, 1.6, 8), Vector3.new(0, -0.8, 0) },
-	Foso_BloqueMusgo = { Vector3.new(8, 4, 8), Vector3.new(0, -2, 0) },
-	Foso_BloqueCobre = { Vector3.new(8, 4, 8), Vector3.new(0, -2, 0) },
-	Foso_BloqueHierro = { Vector3.new(8, 4, 8), Vector3.new(0, -2, 0) },
-	Foso_LosaMusgo = { Vector3.new(24, 4, 24), Vector3.new(0, -2, 0) },
-	Foso_Cadena = { Vector3.new(0.6, 4, 0.6), Vector3.new(0, 0, 0) },
-	Foso_Raiz = { Vector3.new(3.6, 8.6, 1.2), Vector3.new(0, -4.3, -0.6) },
-	Foso_Escombros = { Vector3.new(10, 4, 8), Vector3.new(0, 2, 0) },
-	Foso_ParedTierra = { Vector3.new(24, 16, 1.2), Vector3.new(0, 0, -0.6) },
-	Foso_ParedPiedra = { Vector3.new(24, 16, 2.4), Vector3.new(0, 0, -1.2) },
-}
-
--- Corre fn con ServerStorage.KitFoso: el del place si ya está importado; si no, uno de bloques que se borra al final.
-local function withKit(fn: () -> ())
-	local ServerStorage = game:GetService("ServerStorage")
-	local kit = ServerStorage:FindFirstChild("KitFoso")
-	local fake = nil
-	if not kit then
-		fake = Instance.new("Folder")
-		fake.Name = "KitFoso"
-		for name, spec in FAKE do
-			local model = Instance.new("Model")
-			model.Name = name
-			local part = Instance.new("Part")
-			part.Name = name
-			part.Anchored = true
-			part.Size = spec[1]
-			part.CFrame = CFrame.new(spec[2])
-			part.Parent = model
-			model.PrimaryPart = part
-			model.WorldPivot = CFrame.new()
-			model.Parent = fake
+-- Kit de bloques a la medida del recorrido del Pozo 1. `shift` corre la caja de la plataforma 4, como si el recorrido
+-- hubiera cambiado después de hacer los modelos.
+local function fakeKit(shift: number?): Instance
+	local course = ParkourCourses[1]
+	local kit = Instance.new("Folder")
+	kit.Name = "KitVia"
+	local function piece(name: string, spot: Vector3, size: Vector3, stop: { any }?)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = size
+		part:SetAttribute("Lugar", spot)
+		if stop then
+			part:SetAttribute("Para", stop[1])
+			part:SetAttribute("Caja", stop[2])
+			part:SetAttribute("Lado", stop[3])
 		end
-		fake.Parent = ServerStorage
+		part.Parent = kit
 	end
-	local ok, err = pcall(fn)
-	if fake then
-		fake:Destroy()
+	local function stop(name: string, index: number, top: Vector3, side: number)
+		piece(name, top + Vector3.new(0, 0.05 - 5, 0), Vector3.new(side, 10, side), { index, top, side })
 	end
-	if not ok then
-		error(err, 0)
+	stop("Via_Inicio", 0, Vector3.new(0, -P.StartDrop, 0), P.EndSize)
+	for i, p in course.platforms do
+		stop("Via_P" .. i, i, Vector3.new(p.x + (if i == 4 then shift or 0 else 0), p.y, p.z), p.size)
 	end
+	stop("Via_Meta", #course.platforms + 1, Vector3.new(course.finish.x, course.finish.y, course.finish.z), P.EndSize)
+	piece("Via_Pared_01", Vector3.new(-50, -41, 40), Vector3.new(4, 84, 40))
+	piece("Via_Faroles", Vector3.new(0, -6, 50), Vector3.new(4, 4, 4))
+	kit:SetAttribute("Farol1", Vector3.new(0, -8, 34))
+	kit:SetAttribute("Farol2", Vector3.new(0, -8, 70))
+	return kit
 end
 
--- Corre fn sin KitFoso en el place y lo devuelve a su lugar.
-local function withoutKit(fn: () -> ())
-	local ServerStorage = game:GetService("ServerStorage")
-	local kit = ServerStorage:FindFirstChild("KitFoso")
-	if kit then
-		kit.Parent = nil
+-- Corre fn con `kit` como único ServerStorage.KitVia (nil = sin kit) y deja el del place como estaba.
+local function swapKit(kit: Instance?, fn: () -> ())
+	local own = ServerStorage:FindFirstChild("KitVia")
+	if own then
+		own.Parent = nil
 	end
-	local ok, err = pcall(fn)
 	if kit then
 		kit.Parent = ServerStorage
 	end
+	local ok, err = pcall(fn)
+	if kit then
+		kit:Destroy()
+	end
+	if own then
+		own.Parent = ServerStorage
+	end
 	if not ok then
 		error(err, 0)
 	end
 end
 
-local function models(foso: Instance, name: string): { Model }
-	local out = {}
-	for _, m in foso:GetChildren() do
-		if m:IsA("Model") and m.Name == name then
-			table.insert(out, m)
-		end
+-- Corre fn con el kit del place; si no está, con uno de bloques.
+local function withKit(fn: () -> ())
+	if ServerStorage:FindFirstChild("KitVia") then
+		fn()
+	else
+		swapKit(fakeKit(), fn)
 	end
+end
+
+-- Las cajas donde se pisa, con su índice: 0 = inicio, 1..n = plataformas, n + 1 = meta.
+local function boxes(parkour: Instance): { [number]: BasePart }
+	local out = { [0] = (parkour :: any).Inicio }
+	local n = #ParkourCourses[1].platforms
+	for i = 1, n do
+		out[i] = (parkour :: any).Plataformas["P" .. i]
+	end
+	out[n + 1] = (parkour :: any).Meta
 	return out
 end
 
-local function tierName(i: number): string
-	if i == 1 or i == 3 then
-		return "Foso_Tablon"
-	elseif i == 2 then
-		return "Foso_BloqueMusgo"
-	elseif i <= 6 then
-		return "Foso_BloqueCobre"
-	end
-	return "Foso_BloqueHierro"
+local function foso(parkour: Instance): Instance
+	return parkour:FindFirstChild("Foso") :: Instance
 end
 
--- Distancia en planta de un punto al rectángulo de una caja.
-local function flatGap(point: Vector3, box: BasePart): number
-	local dx = math.max(math.abs(point.X - box.Position.X) - box.Size.X / 2, 0)
-	local dz = math.max(math.abs(point.Z - box.Position.Z) - box.Size.Z / 2, 0)
-	return math.sqrt(dx * dx + dz * dz)
-end
-
-local function boxes(parkour: Instance): { BasePart }
-	local out = { parkour:FindFirstChild("Inicio") :: BasePart, parkour:FindFirstChild("Meta") :: BasePart }
-	for _, p in (parkour:FindFirstChild("Plataformas") :: Instance):GetChildren() do
-		if p:IsA("BasePart") then
-			table.insert(out, p)
-		end
+local function plain(t: any, parkour: Instance)
+	for i, box in boxes(parkour) do
+		t.eq(box.Transparency, 0, "la caja " .. i .. " no se ve")
+		t.eq(box.CanCollide, true)
 	end
-	return out
+	for _, d in foso(parkour):GetChildren() do
+		t.eq(d.Name, "Niebla", "pieza de más")
+	end
 end
 
 return {
@@ -144,70 +134,61 @@ return {
 			t.near(floorTop(parkour), base, 0.01, "Pozo 3")
 		end)
 	end,
-	["cada plataforma lleva la pieza de su tramo y la caja queda igual pero invisible"] = function(t)
+	-- Las demás pruebas usan un kit de bloques si falta el del place; esta no: el 2026-12-19 el KitVia se perdió del place
+	-- y el parkour volvió a las plataformas lisas sin que ninguna prueba fallara.
+	["el place tiene el KitVia de la vía rota y calza con el recorrido del Pozo 1"] = function(t)
+		local kit = ServerStorage:FindFirstChild("KitVia")
+		t.truthy(kit ~= nil, "falta ServerStorage.KitVia: rearmarlo con tools/build-via.luau (ver la nota de la Vía rota)")
+		t.truthy((kit :: Instance).Name == "KitVia" and (kit :: Instance):FindFirstChild("Via_Techo") ~= nil, "el KitVia del place no es el de la vía rota")
+		withPit(1, function(parkour)
+			for i, box in boxes(parkour) do
+				t.eq(box.Transparency, 1, "el kit del place no calza: la caja " .. i .. " se ve")
+			end
+		end)
+	end,
+	["las cajas donde se pisa no cambian de lugar ni de tamaño, solo dejan de verse"] = function(t)
 		withKit(function()
 			withPit(1, function(parkour)
-				local course = require(Shared.ParkourCourses)[1]
+				local course = ParkourCourses[1]
 				local origin = PitLayout.courseOrigin(SLOT)
-				local foso = parkour:FindFirstChild("Foso") :: Instance
-				t.truthy(foso, "no hay Foso")
+				local all = boxes(parkour)
 				for i, p in course.platforms do
-					local box = (parkour :: any).Plataformas["P" .. i] :: BasePart
-					t.near((box.Position - (origin + Vector3.new(p.x, p.y - P.Thickness / 2, p.z))).Magnitude, 0, 0.01, "P" .. i .. " se movió")
-					t.near((box.Size - Vector3.new(p.size, P.Thickness, p.size)).Magnitude, 0, 0.01, "P" .. i .. " cambió de tamaño")
-					t.eq(box.Transparency, 1, "P" .. i .. " se ve")
-					t.eq(box.CanCollide, true)
-					local found = nil
-					for _, m in foso:GetChildren() do
-						if m:IsA("Model") and m:GetAttribute("Para") == i then
-							found = m
-						end
-					end
-					t.truthy(found, "P" .. i .. " sin pieza")
-					t.eq((found :: Model).Name, tierName(i), "P" .. i)
-					t.near((found :: Model):GetPivot().Y, box.Position.Y + box.Size.Y / 2 + 0.05, 0.01, "P" .. i .. " a otra altura")
+					t.near((all[i].Position - (origin + Vector3.new(p.x, p.y - P.Thickness / 2, p.z))).Magnitude, 0, 0.01, "P" .. i .. " se movió")
+					t.near((all[i].Size - Vector3.new(p.size, P.Thickness, p.size)).Magnitude, 0, 0.01, "P" .. i .. " cambió de tamaño")
 				end
-				local start = (parkour :: any).Inicio :: BasePart
-				t.eq(start.Transparency, 1)
-				t.eq(#models(foso, "Foso_LosaMusgo"), 1)
-				t.eq(((parkour :: any).Meta :: BasePart).Transparency, 0, "la meta no cambia")
-			end)
-		end)
-	end,
-	["los tablones cuelgan de dos cadenas que llegan al techo"] = function(t)
-		withKit(function()
-			withPit(1, function(parkour)
-				local foso = parkour:FindFirstChild("Foso") :: Instance
-				local ceiling = PitLayout.courseOrigin(SLOT).Y
-				for _, i in { 1, 3 } do
-					local spots, top = {}, -math.huge
-					for _, m in models(foso, "Foso_Cadena") do
-						if m:GetAttribute("Cadena") == i then
-							local pos = m:GetPivot().Position
-							spots[string.format("%.1f,%.1f", pos.X, pos.Z)] = true
-							top = math.max(top, pos.Y + 2)
-						end
-					end
-					local n = 0
-					for _ in spots do
-						n += 1
-					end
-					t.eq(n, 2, "P" .. i .. " no tiene dos cadenas")
-					t.truthy(top >= ceiling - 0.5, "P" .. i .. ": la cadena no llega al techo")
+				for i, box in all do
+					t.eq(box.Transparency, 1, "la caja " .. i .. " se ve")
+					t.eq(box.CanCollide, true, "la caja " .. i .. " no sostiene")
 				end
 			end)
 		end)
 	end,
-	["el foso lleva paredes, raíces, escombros y niebla, y nada choca"] = function(t)
+	["cada caja lleva su pieza encima, centrada y sin taparla"] = function(t)
 		withKit(function()
 			withPit(1, function(parkour)
-				local foso = parkour:FindFirstChild("Foso") :: Instance
-				t.truthy(#models(foso, "Foso_ParedTierra") > 0, "sin pared de tierra")
-				t.truthy(#models(foso, "Foso_ParedPiedra") > 0, "sin pared de piedra")
-				t.truthy(#models(foso, "Foso_Raiz") > 0, "sin raíces")
-				t.truthy(#models(foso, "Foso_Escombros") > 0, "sin escombros")
-				t.truthy(foso:FindFirstChild("Niebla", true) ~= nil, "sin niebla")
-				for _, d in foso:GetDescendants() do
+				for i, box in boxes(parkour) do
+					local found: BasePart? = nil
+					for _, piece in foso(parkour):GetChildren() do
+						if piece:GetAttribute("Para") == i then
+							t.eq(found, nil, "la caja " .. i .. " tiene dos piezas")
+							found = piece
+						end
+					end
+					t.truthy(found, "la caja " .. i .. " no tiene pieza")
+					local piece = found :: BasePart
+					t.truthy(math.abs(piece.Position.X - box.Position.X) < 1 and math.abs(piece.Position.Z - box.Position.Z) < 1, piece.Name .. " corrida")
+					t.truthy(piece.Size.X >= box.Size.X and piece.Size.Z >= box.Size.Z, piece.Name .. " más chica que su caja")
+					-- rieles y tablas asoman menos de medio stud; las cadenas de la tercera sí suben al techo
+					local over = piece.Position.Y + piece.Size.Y / 2 - (box.Position.Y + box.Size.Y / 2)
+					t.truthy(over > 0 and (i == 3 or over < 0.5), piece.Name .. " asoma " .. over)
+				end
+			end)
+		end)
+	end,
+	["nada del foso choca, se toca ni tapa la cámara"] = function(t)
+		withKit(function()
+			withPit(1, function(parkour)
+				for _, d in foso(parkour):GetDescendants() do
 					if d:IsA("BasePart") then
 						t.eq(d.CanCollide, false, d.Name)
 						t.eq(d.CanQuery, false, d.Name)
@@ -215,34 +196,48 @@ return {
 						t.eq(d.Anchored, true, d.Name)
 					end
 				end
-				local tierra = models(foso, "Foso_ParedTierra")[1]:GetPivot().Y
-				local piedra = models(foso, "Foso_ParedPiedra")[1]:GetPivot().Y
-				t.truthy(tierra > piedra, "la tierra va arriba de la piedra")
-				t.truthy(models(foso, "Foso_Escombros")[1]:GetPivot().Y < floorTop(parkour) + 0.5, "escombros en el aire")
+				t.truthy(foso(parkour):FindFirstChild("Niebla") ~= nil, "sin niebla")
 			end)
 		end)
 	end,
-	["ninguna raíz queda a menos de 6 studs de una plataforma"] = function(t)
+	["el foso es liviano: menos de 60 piezas y no más de 8 luces"] = function(t)
 		withKit(function()
 			withPit(1, function(parkour)
-				local foso = parkour:FindFirstChild("Foso") :: Instance
-				for _, root in models(foso, "Foso_Raiz") do
-					for _, box in boxes(parkour) do
-						t.truthy(flatGap(root:GetPivot().Position, box) >= 6, "raíz junto a " .. box.Name)
+				local parts, lights = 0, 0
+				for _, d in parkour:GetDescendants() do
+					if d:IsA("PointLight") then
+						lights += 1
+					elseif d:IsA("BasePart") and d:IsDescendantOf(foso(parkour)) then
+						parts += 1
 					end
 				end
+				t.truthy(parts < 60, "son " .. parts .. " piezas")
+				t.truthy(lights > 2 and lights <= 8, "son " .. lights .. " luces")
 			end)
 		end)
 	end,
-	["sin kit, solo cambia la hondura: las plataformas se ven como siempre"] = function(t)
-		withoutKit(function()
+	["cada farol alumbra donde está el farol"] = function(t)
+		withKit(function()
 			withPit(1, function(parkour)
-				t.eq(((parkour :: any).Plataformas.P1 :: BasePart).Transparency, 0)
-				t.eq(((parkour :: any).Inicio :: BasePart).Transparency, 0)
-				local foso = parkour:FindFirstChild("Foso")
-				for _, m in (if foso then foso:GetChildren() else {}) do
-					t.truthy(not m:IsA("Model"), "pieza del kit sin kit: " .. m.Name)
-				end
+				local kit = ServerStorage:FindFirstChild("KitVia") :: Instance
+				local holder = foso(parkour):FindFirstChild("Via_Faroles") :: BasePart
+				local at = holder:FindFirstChild("Farol1") :: Attachment
+				t.truthy(at:FindFirstChildOfClass("PointLight") ~= nil, "farol sin luz")
+				t.near((at.WorldPosition - PitLayout.courseOrigin(SLOT) - kit:GetAttribute("Farol1")).Magnitude, 0, 0.05)
+			end)
+		end)
+	end,
+	["sin kit, las plataformas se ven como siempre"] = function(t)
+		swapKit(nil, function()
+			withPit(1, function(parkour)
+				plain(t, parkour)
+			end)
+		end)
+	end,
+	["si el recorrido cambió y el kit ya no calza, no se pone nada encima"] = function(t)
+		swapKit(fakeKit(1), function()
+			withPit(1, function(parkour)
+				plain(t, parkour)
 			end)
 		end)
 	end,
@@ -259,66 +254,9 @@ return {
 			PitService.build(SLOT, 1, 1, 1, 1, nil)
 			PitService.build(SLOT, 1, 2, 1, 1, nil)
 			local parkour = parkourOf()
-			local foso = parkour and parkour:FindFirstChild("Foso")
+			local left = parkour and parkour:FindFirstChild("Foso")
 			PitService.clear(SLOT)
-			t.eq(foso, nil)
-		end)
-	end,
-	["el foso entero tiene menos de 250 piezas"] = function(t)
-		withKit(function()
-			withPit(1, function(parkour)
-				local n = 0
-				for _, d in (parkour:FindFirstChild("Foso") :: Instance):GetDescendants() do
-					if d:IsA("BasePart") then
-						n += 1
-					end
-				end
-				t.truthy(n < 250, "son " .. n)
-			end)
-		end)
-	end,
-	["las paredes y raíces del foso tienen el relieve hacia adentro de la caverna"] = function(t)
-		withKit(function()
-			withPit(1, function(parkour)
-				local foso = parkour:FindFirstChild("Foso") :: Instance
-				for _, name in { "Foso_ParedTierra", "Foso_ParedPiedra", "Foso_Raiz" } do
-					local m = models(foso, name)[1]
-					local pivot = m:GetPivot()
-					for _, p in m:GetDescendants() do
-						if p:IsA("BasePart") then
-							-- el frente de la pieza (-Z de su pivote) mira hacia adentro: nada queda detrás de la pared
-							t.truthy(pivot:PointToObjectSpace(p.Position).Z <= 0.05, name .. ": " .. p.Name .. " queda dentro de la pared")
-						end
-					end
-				end
-			end)
-		end)
-	end,
-	["las raíces se reparten por las cuatro paredes"] = function(t)
-		withKit(function()
-			withPit(1, function(parkour)
-				local cavern = parkour:FindFirstChild("Caverna") :: Instance
-				local sides = {}
-				for _, root in models(parkour:FindFirstChild("Foso") :: Instance, "Foso_Raiz") do
-					local pos = root:GetPivot().Position
-					local best, bestGap = nil, math.huge
-					for _, wall in cavern:GetChildren() do
-						if wall:IsA("BasePart") and string.sub(wall.Name, 1, 5) == "Pared" then
-							local local_ = wall.CFrame:PointToObjectSpace(pos)
-							local gap = math.max(math.abs(local_.X) - wall.Size.X / 2, 0) + math.max(math.abs(local_.Z) - wall.Size.Z / 2, 0)
-							if gap < bestGap then
-								best, bestGap = wall.Name, gap
-							end
-						end
-					end
-					sides[best :: string] = true
-				end
-				local n = 0
-				for _ in sides do
-					n += 1
-				end
-				t.eq(n, 4, "raíces solo en " .. n .. " paredes")
-			end)
+			t.eq(left, nil)
 		end)
 	end,
 }

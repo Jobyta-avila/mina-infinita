@@ -43,6 +43,17 @@ local function show(block: Instance)
 	corner:Clone().Parent = fill
 	fill.Parent = back
 	back.Parent = gui
+	local hint = Instance.new("TextLabel")
+	hint.Name = "Premio"
+	hint.BackgroundTransparency = 1
+	hint.Size = UDim2.fromOffset(146, 22)
+	hint.Position = UDim2.new(0.5, -73, 0, -23)
+	hint.Font = Enum.Font.FredokaOne
+	hint.TextSize = 17
+	hint.TextColor3 = Config.Vein.OutlineColor
+	hint.TextStrokeTransparency = 0.1
+	hint.Text = "¡VETA x" .. Config.Vein.Multiplier .. "!"
+	hint.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local step = RunService.RenderStepped:Connect(function()

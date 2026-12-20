@@ -338,7 +338,7 @@ return {
 			local structure = workspace.Pits["Slot_" .. SLOT].Structure
 			local platform = structure:FindFirstChild("Plataforma") :: BasePart?
 			found = platform ~= nil
-			count = #structure:GetChildren() - (structure:FindFirstChild("Paneles") and 1 or 0)
+			count = #structure:GetChildren() - (structure:FindFirstChild("Paneles") and 1 or 0) - (structure:FindFirstChild("Recinto") and 1 or 0)
 			if platform then
 				className = platform.ClassName
 				anchored = platform.Anchored

@@ -1,6 +1,7 @@
 --!strict
 -- Picar desde el cliente: apuntar, resaltar el bloque, mostrar su vida y pedir golpes al ritmo de la Velocidad.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,11 +12,15 @@ local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local MiningInput = require(Shared.MiningInput)
 local Remotes = require(Shared.Remotes)
-local UiStyle = require(Shared.UiStyle)
 local SideMenu = require(script.Parent.SideMenu)
+local AccessButton = require(script.Parent.AccessButton)
+local HudView = require(script.Parent.HudView)
+local VetaArt = require(script.Parent.VetaArt)
 
 local FloatingText = require(script.Parent.FloatingText)
 local HitEffects = require(script.Parent.HitEffects)
+local FeverView = require(script.Parent.FeverView)
+local SpecialView = require(script.Parent.SpecialView)
 
 local player = Players.LocalPlayer
 local HitBlock = Remotes.get("HitBlock")
@@ -23,11 +28,6 @@ local HitBlock = Remotes.get("HitBlock")
 local MiningController = {}
 
 local MAX_RAY = 100
-
-local function maxHpOf(oreId: string): number?
-	local ore = Formulas.oreById(oreId)
-	return if ore then ore.hp else nil
-end
 
 local press = MiningInput.new()
 local autoOn = false -- botón "Auto" (mejora permanente Minado automático): golpea sin mantener el clic
@@ -47,18 +47,7 @@ highlight.FillTransparency = 0.7
 highlight.OutlineColor = Color3.fromRGB(255, 230, 120)
 highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 
-local billboard = Instance.new("BillboardGui")
-billboard.Size = UDim2.fromOffset(140, 36)
-billboard.StudsOffset = Vector3.new(0, 3, 0)
-billboard.AlwaysOnTop = true
-local label = Instance.new("TextLabel")
-label.Size = UDim2.fromScale(1, 1)
-label.BackgroundTransparency = 0.35
-label.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-label.TextColor3 = Color3.new(1, 1, 1)
-label.TextScaled = true
-label.Font = Enum.Font.GothamBold
-label.Parent = billboard
+local health = HudView.target()
 
 local function pickaxeEquipped(): boolean
 	local character = player.Character
@@ -82,7 +71,10 @@ local function aimTarget(): BasePart?
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
+	-- con la cámara alejada, la barrera invisible de la plataforma queda entre la mira y los bloques
+	local ignored: { Instance } = CollectionService:GetTagged(Config.PlatformRoom.BarrierTag)
+	table.insert(ignored, character)
+	params.FilterDescendantsInstances = ignored
 	local result = workspace:Raycast(ray.Origin, ray.Direction * MAX_RAY, params)
 	local hit = result and result.Instance
 	if hit and hit:IsA("BasePart") and hit:GetAttribute("Ore") ~= nil then
@@ -97,14 +89,16 @@ local function updateVisuals()
 	if target and target.Parent then
 		highlight.Adornee = target
 		highlight.Parent = target
-		billboard.Adornee = target
-		billboard.Parent = player:FindFirstChildOfClass("PlayerGui")
+		health.gui.Adornee = target
+		health.gui.Parent = player:FindFirstChildOfClass("PlayerGui")
 		local oreId = target:GetAttribute("Ore") :: string
 		local hp = target:GetAttribute("HP") :: number
-		label.Text = string.format("%s · %d/%d", oreId, hp, maxHpOf(oreId) or hp)
+		local ore = Formulas.oreById(oreId)
+		local pit = player:GetAttribute("Pit")
+		health.set(SpecialView.name(target, if ore then ore.name else oreId), hp, if ore then ore.hp else hp, VetaArt.accent(if typeof(pit) == "number" then pit else nil))
 	else
 		highlight.Parent = nil
-		billboard.Parent = nil
+		health.gui.Parent = nil
 	end
 end
 
@@ -145,7 +139,7 @@ local function backpackFull(): boolean
 	return typeof(used) == "number" and typeof(capacity) == "number" and capacity > 0 and used >= capacity
 end
 
-local function strike(block: BasePart)
+local function strike(block: BasePart, hot: boolean)
 	-- Mochila llena: no se pica (ni brazo, ni polvo, ni sonido). El servidor responde con el aviso.
 	if backpackFull() then
 		HitBlock:FireServer(block)
@@ -157,18 +151,22 @@ local function strike(block: BasePart)
 		HitEffects.swing(tool)
 	end
 	watchForBreak(block) -- antes del temblor, para guardar la posición real del bloque
-	HitEffects.hit(block, aimPoint, aimNormal)
+	HitEffects.hit(block, aimPoint, aimNormal, hot)
 	HitBlock:FireServer(block)
 end
 
 function MiningController.start()
+	SpecialView.start()
+	require(script.Parent.QuickView).start()
 	-- El servidor avisa solo cuando el mineral entró en la mochila.
-	Remotes.get("OreMined").OnClientEvent:Connect(function(oreId: any, position: any, count: any)
+	Remotes.get("OreMined").OnClientEvent:Connect(function(oreId: any, position: any, count: any, wave: any, report: any)
 		local ore = if typeof(oreId) == "string" then Formulas.oreById(oreId) else nil
 		if not ore or typeof(position) ~= "Vector3" then
 			return
 		end
 		local n = if typeof(count) == "number" and count > 1 then math.floor(count) else 1
+		if typeof(wave) == "Vector3" then HitEffects.wave(wave) end
+		if report then SpecialView.show(position, report) end
 		-- Una veta rota a tiempo da más de una unidad y se resalta igual que los minerales raros.
 		FloatingText.world(position, "+" .. n .. " " .. ore.name, ore.color, n > 1 or Formulas.oreRank(ore.id) == 3)
 		table.clear(refused)
@@ -189,6 +187,7 @@ function MiningController.start()
 	end)
 
 	RunService.RenderStepped:Connect(function()
+		local hot = FeverView.update()
 		if not pickaxeEquipped() then
 			target = nil
 			updateVisuals()
@@ -204,49 +203,24 @@ function MiningController.start()
 			local slowdown = if typeof(tier) == "number" and typeof(pit) == "number" and pit > 0
 				then Formulas.slowdown(tier, pit)
 				else 1
-			local interval = slowdown / (if typeof(speed) == "number" and speed > 0 then speed else 1)
+			local interval = slowdown / FeverView.speed() / (if typeof(speed) == "number" and speed > 0 then speed else 1)
 			local now = os.clock()
 			if now - lastSent >= interval then
 				lastSent = now
 				lastAutoBlock = if auto then target else nil
-				strike(target)
+				strike(target, hot)
 			end
 		end
 	end)
 end
 
--- Botón lateral "Auto", bajo "Música". Solo se ve con el Minado automático comprado; empieza apagado.
--- Icono provisional (dos picos de texto) hasta que exista el de Figma en UiStyle.Icons.SideAuto.
-function MiningController.mountAutoButton(gui: ScreenGui)
-	local button = UiStyle.sideButton("", "Auto", 56)
-	button.Name = "Auto"
-	button.AnchorPoint = Vector2.new(1, 0.5)
-	button.Position = UDim2.new(1, -224, 0.3, 0) -- a la izquierda de Música; su texto no toca el de Música
-	button.BackgroundTransparency = 0
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.22, 0)
-	corner.Parent = button
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = UiStyle.Ink
-	stroke.Thickness = 3
-	stroke.Parent = button
-	local glyph = Instance.new("TextLabel")
-	glyph.Name = "Picos"
-	glyph.BackgroundTransparency = 1
-	glyph.Size = UDim2.fromScale(1, 0.85)
-	glyph.TextScaled = true
-	glyph.TextColor3 = Color3.new(1, 1, 1)
-	glyph.Text = "⚒"
-	UiStyle.outline(glyph, 2)
-	glyph.Parent = button
+-- Botón "Auto" del HUD. Solo se ve con el Minado automático comprado; empieza apagado.
+function MiningController.mountAutoButton()
+	local button = AccessButton.new("Auto", "ico_pick", "Auto: no")
 
 	local function paint()
-		button.BackgroundColor3 = if autoOn then Color3.fromRGB(90, 200, 110) else Color3.fromRGB(120, 130, 145)
-		UiStyle.setDimmed(button, not autoOn)
-		local text = button:FindFirstChild("Texto")
-		if text and text:IsA("TextLabel") then
-			text.Text = if autoOn then "Auto: sí" else "Auto: no"
-		end
+		AccessButton.setText(button, if autoOn then "Auto: sí" else "Auto: no")
+		AccessButton.setOn(button, autoOn)
 	end
 	local function refresh()
 		local owned = Formulas.perkEffect("Auto", player:GetAttribute("Perk_Auto") or 0) > 0
@@ -262,7 +236,6 @@ function MiningController.mountAutoButton(gui: ScreenGui)
 	end)
 	player:GetAttributeChangedSignal("Perk_Auto"):Connect(refresh)
 	refresh()
-	button.Parent = gui
 	SideMenu.add(button, 5)
 end
 

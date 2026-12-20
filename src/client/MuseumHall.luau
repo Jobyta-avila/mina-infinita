@@ -91,11 +91,12 @@ end
 
 type Slot = { pedestal: BasePart, mon: MuseumConfig.Monument, model: MeshPart?, texture: string, color: Color3, scaffold: BasePart?, title: TextLabel, sub: TextLabel, bar: Frame }
 
+-- Se coloca y gira por el pivote (centro de la base): las estatuas que no son simétricas no se descentran.
 local function place(part: BasePart, pedestal: BasePart)
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
-	part.CFrame = pedestal.CFrame * CFrame.new(0, pedestal.Size.Y / 2 + part.Size.Y / 2, 0)
+	part:PivotTo(pedestal.CFrame * CFrame.new(0, pedestal.Size.Y / 2, 0))
 end
 
 local function paint(slot: Slot, progress: { [string]: number }?)
@@ -196,7 +197,7 @@ function MuseumHall.start()
 		center += slot.pedestal.Position / #slots
 		local model = slot.model
 		if model then
-			table.insert(spinning, { model = model, base = model.CFrame, index = i })
+			table.insert(spinning, { model = model, base = model:GetPivot(), index = i })
 		end
 	end
 	RunService.RenderStepped:Connect(function()
@@ -205,7 +206,7 @@ function MuseumHall.start()
 		end
 		local t = os.clock()
 		for _, s in spinning do
-			s.model.CFrame = s.base * Museum.displayOffset(t, s.index)
+			s.model:PivotTo(s.base * Museum.displayOffset(t, s.index))
 		end
 	end)
 end

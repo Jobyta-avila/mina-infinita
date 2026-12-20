@@ -29,4 +29,10 @@ return {
 		t.eq(DayNight.lampsOn(6.5), true)
 		t.eq(DayNight.lampsOn(6.6), false)
 	end,
+	["la lámpara de mano solo se apaga de día en la superficie"] = function(t)
+		t.eq(DayNight.handLampOn(12, false), false)
+		t.eq(DayNight.handLampOn(22, false), true)
+		t.eq(DayNight.handLampOn(12, true), true)
+		t.eq(DayNight.handLampOn(22, true), true)
+	end,
 }

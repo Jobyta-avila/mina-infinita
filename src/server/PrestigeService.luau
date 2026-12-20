@@ -32,6 +32,8 @@ function PrestigeService.prestige(state: PlayerState.State): (number?, string?)
 	state.money = Formulas.perkEffect("Capital", state.perks.Capital or 0)
 	state.levels = fresh.levels
 	state.backpack = fresh.backpack
+	state.rainbowUntil = nil
+	state.fever = nil
 	state.unlockedPit = fresh.unlockedPit
 	state.tier = fresh.tier
 	state.deepest = fresh.deepest

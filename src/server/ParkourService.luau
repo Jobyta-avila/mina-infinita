@@ -15,12 +15,21 @@ local ParkourGen = require(Shared.ParkourGen)
 local ParkourRun = require(script.Parent.ParkourRun)
 local ParkourFoso = require(script.Parent.ParkourFoso)
 local ParkourGeoda = require(script.Parent.ParkourGeoda)
+local ParkourEncantada = require(script.Parent.ParkourEncantada)
 local ParkourKit = require(script.Parent.ParkourKit)
 
--- Temas de la caverna: cuánto más hondo queda el suelo, qué módulo la viste y con qué kit del place.
-local THEMES = {
-	Foso = { depth = Config.ParkourFoso.ExtraDepth, dress = ParkourFoso.dress, kit = "KitFoso" },
+-- Temas de la caverna: cuánto más hondo queda el suelo, qué módulo la viste y con qué kit del place; margin (opcional):
+-- distancia de la caja del recorrido a las paredes.
+type Theme = { depth: number, dress: (Instance, Vector3, ParkourKit.Box, { [number]: BasePart }, Instance?) -> (), kit: string, margin: number? }
+local THEMES: { [string]: Theme } = {
+	Foso = { depth = Config.ParkourFoso.ExtraDepth, dress = ParkourFoso.dress, kit = "KitVia" },
 	Geoda = { depth = Config.ParkourGeoda.ExtraDepth, dress = ParkourGeoda.dress, kit = "KitGeoda" },
+	Encantada = {
+		depth = Config.ParkourEncantada.ExtraDepth,
+		dress = ParkourEncantada.dress,
+		kit = "KitGeodaEncantada",
+		margin = Config.ParkourEncantada.Margin,
+	},
 }
 local PlayerState = require(script.Parent.PlayerState)
 
@@ -162,7 +171,9 @@ end
 -- Paredes, techo con el hueco del pozo y suelo de caída alrededor de la caja del recorrido.
 local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Config.PitDef, parent: Instance): ParkourKit.Box
 	local origin = PitLayout.courseOrigin(slot)
-	local limit = P.HalfWidthX + MARGIN
+	local limit = P.HalfWidthX + MARGIN -- nunca más lejos: los pozos están a SlotSpacing
+	local theme = pitDef.parkourTheme and THEMES[pitDef.parkourTheme]
+	local margin = theme and theme.margin or MARGIN
 	local minX, maxX = -P.EndSize / 2, P.EndSize / 2
 	local minZ, maxZ = -P.EndSize / 2, P.EndSize / 2
 	local function grow(x: number, z: number, half: number)
@@ -173,15 +184,15 @@ local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Conf
 		grow(p.x, p.z, p.size / 2 + math.max(math.abs(p.ax), math.abs(p.az)))
 	end
 	grow(course.finish.x, course.finish.z, P.EndSize / 2)
-	minX, maxX = math.max(minX - MARGIN, -limit), math.min(maxX + MARGIN, limit)
-	minZ, maxZ = minZ - MARGIN, maxZ + MARGIN
+	minX, maxX = math.max(minX - margin, -limit), math.min(maxX + margin, limit)
+	minZ, maxZ = minZ - margin, maxZ + margin
 	local killY = -P.StartDrop - P.KillDepth
 	local floorTop = killY - 4 -- el torso de quien pisa el suelo queda bajo la línea de caída
-	local theme = pitDef.parkourTheme and THEMES[pitDef.parkourTheme]
 	if theme then
 		floorTop -= theme.depth -- abismo hondo: se cae más allá de la línea de caída
 	end
-	local top = WALL -- el techo va de la cara inferior de la capa 30 hacia arriba
+	local roof = course.roof or 0 -- con bóveda, el techo sube tanto (el tubo del pozo baja hasta 0 por el hueco)
+	local top = roof + WALL -- el techo va de la cara inferior de la capa 30 (o de la bóveda) hacia arriba
 	local bottom = floorTop - WALL
 	local height = top - bottom
 	local cx, cz = (minX + maxX) / 2, (minZ + maxZ) / 2
@@ -199,7 +210,7 @@ local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Conf
 	block("ParedSur", Vector3.new(w, height, WALL), at(cx, (top + bottom) / 2, maxZ - WALL / 2), color, material, cavern)
 	-- techo en cuatro losas alrededor del hueco del pozo (24 × 24 en el centro)
 	local h = SHAFT / 2
-	local ty = WALL / 2
+	local ty = roof + WALL / 2
 	block("TechoNorte", Vector3.new(w, WALL, -h - minZ), at(cx, ty, (minZ - h) / 2), color, material, cavern)
 	block("TechoSur", Vector3.new(w, WALL, maxZ - h), at(cx, ty, (maxZ + h) / 2), color, material, cavern)
 	block("TechoOeste", Vector3.new(-h - minX, WALL, SHAFT), at((minX - h) / 2, ty, 0), color, material, cavern)

@@ -3,18 +3,19 @@
 -- Lo que se tiene no se guarda: sale de los prestigios, del pozo más hondo alcanzado y de los pases comprados.
 
 local CosmeticConfig = require(script.Parent.CosmeticConfig)
+local Mole = require(script.Parent.MoleProgress)
 
 local Cosmetics = {}
 
 -- Piezas que tiene el jugador. `passes` tiene true por id de pieza con su pase comprado.
-function Cosmetics.owned(prestiges: number, bestPit: number, passes: { [string]: boolean }): { [string]: boolean }
+function Cosmetics.owned(prestiges: number, bestPit: number, passes: { [string]: boolean }, progress: number?): { [string]: boolean }
 	local owned: { [string]: boolean } = {}
 	for _, item in CosmeticConfig.items do
 		local has = (item.unlock == "Free")
 			or (item.unlock == "Prestige" and prestiges >= 1)
 			or (item.unlock == "Pit10" and bestPit >= 10)
 			or (item.unlock == "Pass" and passes[item.id] == true)
-		if has then
+		if has and not (item.id == Mole.Id and progress and progress < Mole.Done) then
 			owned[item.id] = true
 		end
 	end
@@ -46,6 +47,7 @@ end
 
 -- Qué falta para una pieza que se gana jugando; nil para las demás.
 function Cosmetics.lockText(id: string): string?
+	if id == Mole.Id then return "Rescátalo en la mina" end
 	local item = CosmeticConfig.byId[id]
 	if item and item.unlock == "Prestige" then
 		return "Haz tu primer prestigio"

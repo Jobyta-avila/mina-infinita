@@ -1,28 +1,99 @@
 --!strict
--- Menú "Teletransportar": una fila para el spawn y una por pozo. El servidor valida el viaje.
+-- Menú "Teletransportar": una tarjeta para el spawn y una por pozo. El servidor valida el viaje.
+-- El dibujo está en TravelView.luau; aquí quedan las reglas de siempre: qué destino está abierto, la espera
+-- entre viajes (Config.TeleportCooldown) con su cuenta atrás en el botón, y el pedido al servidor.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Remotes = require(Shared.Remotes)
-local UiStyle = require(Shared.UiStyle)
+local AccessButton = require(script.Parent.AccessButton)
+local HudScreen = require(script.Parent.HudScreen)
+local HudView = require(script.Parent.HudView)
+local TravelView = require(script.Parent.TravelView)
+local VetaArt = require(script.Parent.VetaArt)
 
 local player = Players.LocalPlayer
 
-local BUTTON_TEXT = "Teletransportar"
+-- Emblema de cada pozo: su mineral más raro (los dibujos de Blender del HUD).
+local EMBLEM = {
+	"min_Iron",
+	"min_Emerald",
+	"min_Platinum",
+	"min_Magma",
+	"min_Cryocrystal",
+	"min_AncientRelic",
+	"min_Plutonium",
+	"min_DarkMatter",
+	"min_StellarCore",
+	"min_Singularity",
+}
 
-type Row = {
-	button: ImageButton,
-	dest: TextLabel,
-	lock: GuiObject?,
-	pit: number?, -- nil = spawn
+export type Status = {
+	unlocked: number, -- UnlockedPit
+	prestiges: number,
+	tier: number,
+	pit: number, -- pozo donde estás (0 = fuera de los pozos)
+	deepest: { [number]: number },
+	wait: number, -- segundos que faltan para poder viajar
 }
 
 local TravelMenu = {}
+
+-- Lo mismo que decidía el menú anterior: el spawn siempre se puede; un pozo sin minerales es "Próximamente";
+-- uno más hondo que UnlockedPit está cerrado (el siguiente dice qué falta).
+function TravelMenu.read(s: Status): TravelView.Data
+	local dests: { TravelView.Dest } = {
+		{
+			id = "go-spawn",
+			pit = 0,
+			name = "Spawn",
+			color = VetaArt.Color.Spawn,
+			emblem = "esp_spawn",
+			state = "go",
+			here = s.pit == 0,
+			deepest = 0,
+			layers = Config.Pit.Layers,
+			need = 0,
+			price = "",
+			tier = nil,
+		},
+	}
+	local opened = 0
+	for index, def in Config.Pits do
+		local state
+		if not Formulas.pitAvailable(index) then
+			state = "soon"
+		elseif index > s.unlocked then
+			state = if index == s.unlocked + 1 then "next" else "locked"
+		else
+			state = "go"
+			opened += 1
+		end
+		local soon = state == "soon"
+		table.insert(dests, {
+			id = "go-" .. index,
+			pit = index,
+			name = def.name,
+			color = if soon then Color3.fromHex("857AA3") else VetaArt.accent(index),
+			emblem = if soon then nil else EMBLEM[index],
+			state = state,
+			here = s.pit == index,
+			deepest = math.max(1, s.deepest[index] or 1),
+			layers = Config.Pit.Layers,
+			need = def.minPrestiges or 0,
+			price = Formulas.formatMoney(def.portalPrice),
+			tier = if state == "go" and s.tier < def.minTier then def.minTier else nil, -- aviso: se puede entrar igual
+		})
+	end
+	return { dests = dests, opened = math.min(10, opened), unlocked = s.unlocked, prestiges = s.prestiges, wait = s.wait }
+end
 
 function TravelMenu.start(openButton: ImageButton)
 	local Travel = Remotes.get("Travel")
@@ -31,218 +102,173 @@ function TravelMenu.start(openButton: ImageButton)
 	gui.Name = "MenuTeletransporte"
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	gui.ClipToDeviceSafeArea = false -- el velo llega hasta el borde
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 3 -- por delante del botón de saltar del teléfono; los avisos van en 4
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = UiStyle.image("ModalWindow")
-	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.6, 0.8)
-	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MinSize = Vector2.new(300, 220)
-	sizeLimit.MaxSize = Vector2.new(560, 440)
-	sizeLimit.Parent = panel
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0.04, 0)
-	pad.PaddingRight = UDim.new(0.04, 0)
-	pad.PaddingTop = UDim.new(0.04, 0)
-	pad.PaddingBottom = UDim.new(0.04, 0)
-	pad.Parent = panel
-	local list = Instance.new("UIListLayout")
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0.02, 0)
-	list.Parent = panel
-	panel.Parent = gui
-
-	local header = Instance.new("Frame")
-	header.Name = "Cabecera"
-	header.LayoutOrder = 0
-	header.Size = UDim2.fromScale(1, 0.14)
-	header.BackgroundTransparency = 1
-	header.Parent = panel
-
-	local title = Instance.new("TextLabel")
-	title.Size = UDim2.fromScale(0.7, 1)
-	title.BackgroundTransparency = 1
-	title.Text = BUTTON_TEXT
-	title.TextColor3 = Color3.new(1, 1, 1)
-	title.TextScaled = true
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Font = UiStyle.TitleFont
-	title.Parent = header
-
-	local close = UiStyle.button("Close", "Cerrar")
-	close.Name = "Cerrar"
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.fromScale(1, 0)
-	close.Size = UDim2.fromScale(0.26, 1)
-	close.Parent = header
-
-	-- Las filas van en una lista con scroll: caben todos los pozos; la cabecera queda fija.
-	local scroll = Instance.new("ScrollingFrame")
-	scroll.Name = "Lista"
-	scroll.LayoutOrder = 1
-	scroll.Size = UDim2.fromScale(1, 0.84)
-	scroll.BackgroundTransparency = 1
-	scroll.BorderSizePixel = 0
-	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
-	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.CanvasSize = UDim2.new()
-	scroll.ScrollBarThickness = 6
-	scroll.Parent = panel
-	local rowList = Instance.new("UIListLayout")
-	rowList.SortOrder = Enum.SortOrder.LayoutOrder
-	rowList.Padding = UDim.new(0, 6)
-	rowList.Parent = scroll
-
 	local lastTravel = -math.huge
-
 	local function remaining(): number
 		return Config.TeleportCooldown - (os.clock() - lastTravel)
 	end
-
-	local rows: { Row } = {}
-	local function makeRow(name: string, order: number, pit: number?): Row
-		local button = UiStyle.button("RowUnlocked", "")
-		button.Name = name
-		button.LayoutOrder = order
-		button.Size = UDim2.new(1, -10, 0, 52) -- alto fijo: la escala no sirve con el lienzo automático
-		button.Parent = scroll
-		local text = button:FindFirstChild("Texto") :: TextLabel
-		text.Size = UDim2.fromScale(0.64, 1)
-		text.TextXAlignment = Enum.TextXAlignment.Left
-		text.Font = UiStyle.TitleFont -- nombre del lugar, como un portal
-
-		local dest = Instance.new("TextLabel")
-		dest.Name = "Destino"
-		dest.AnchorPoint = Vector2.new(1, 0.5)
-		dest.Position = UDim2.fromScale(0.97, 0.5)
-		dest.Size = UDim2.fromScale(0.3, 0.6)
-		dest.BackgroundTransparency = 1
-		dest.TextColor3 = Color3.fromRGB(255, 220, 90)
-		dest.TextScaled = true
-		dest.TextXAlignment = Enum.TextXAlignment.Right
-		dest.Font = UiStyle.Font
-		local limit = Instance.new("UITextSizeConstraint")
-		limit.MaxTextSize = 18
-		limit.Parent = dest
-		dest.Parent = button
-
-		local row: Row = { button = button, dest = dest, lock = nil, pit = pit }
-		table.insert(rows, row)
-		return row
+	local function waitSeconds(): number
+		local left = remaining()
+		return if left > 0 then math.ceil(left) else 0
 	end
 
-	local function setLock(row: Row, locked: boolean)
-		if locked and not row.lock then
-			local icon = UiStyle.lockIcon()
-			icon.AnchorPoint = Vector2.new(1, 0.5)
-			icon.Position = UDim2.fromScale(0.97, 0.5)
-			icon.Size = UDim2.fromScale(0.12, 0.6)
-			icon.Parent = row.button
-			row.lock = icon
-		elseif not locked and row.lock then
-			row.lock:Destroy()
-			row.lock = nil
+	local function read(): TravelView.Data
+		local deepest = {}
+		for index in Config.Pits do
+			deepest[index] = player:GetAttribute("Deepest_" .. index) or 1
+		end
+		return TravelMenu.read({
+			unlocked = player:GetAttribute("UnlockedPit") or 1,
+			prestiges = player:GetAttribute("Prestiges") or 0,
+			tier = player:GetAttribute("Tier") or 1,
+			pit = if player:GetAttribute("InPit") then player:GetAttribute("Pit") or 0 else 0,
+			deepest = deepest,
+			wait = waitSeconds(),
+		})
+	end
+
+	local view: any = nil
+	local builtFor = Vector2.zero
+
+	local function refresh()
+		if view then
+			view:render(read())
 		end
 	end
 
 	local function closeMenu()
-		gui.Enabled = false
-	end
-
-	local function rowState(row: Row): string
-		local pit = row.pit
-		if pit == nil then
-			return "Unlocked"
+		local old = view
+		view = nil
+		if not old then
+			return
 		end
-		if not Formulas.pitAvailable(pit) then
-			return "Soon"
+		HudView.setCovered(nil)
+		local selected = GuiService.SelectedObject
+		if selected and selected:IsDescendantOf(gui) then
+			GuiService.SelectedObject = nil
 		end
-		if pit > (player:GetAttribute("UnlockedPit") or 1) then
-			return "Locked"
-		end
-		return "Unlocked"
-	end
-
-	local function refresh()
-		local waiting = remaining() > 0
-		for _, row in rows do
-			local pit = row.pit
-			local state = rowState(row)
-			if state == "Unlocked" then
-				UiStyle.setKind(row.button, if waiting then "Disabled" else "RowUnlocked")
-				setLock(row, false)
-				row.dest.Position = UDim2.fromScale(0.97, 0.5)
-				if pit == nil then
-					row.dest.Text = ""
-				else
-					local deepest = player:GetAttribute("Deepest_" .. pit) or 1
-					row.dest.Text = string.format("Capa %d", math.max(1, deepest))
-				end
-			elseif state == "Locked" then
-				UiStyle.setKind(row.button, "RowLocked")
-				setLock(row, true)
-				-- Si el portal pide prestigios que todavía no tiene, la fila lo dice (el candado queda a la derecha).
-				local need = if pit then Config.Pits[pit].minPrestiges else nil
-				local have = player:GetAttribute("Prestiges") or 0
-				row.dest.Text = if need and have < need then string.format("Pide %d prestigios", need) else ""
-				row.dest.Position = UDim2.fromScale(0.85, 0.5)
-			else
-				UiStyle.setKind(row.button, "RowSoon")
-				setLock(row, true)
-				row.dest.Text = "Próximamente"
-				row.dest.Position = UDim2.fromScale(0.85, 0.5)
+		old:close(function()
+			if not view then
+				gui.Enabled = false
 			end
-		end
-	end
-
-	local spawnRow = makeRow("Spawn", 1, nil)
-	UiStyle.setText(spawnRow.button, "Spawn")
-	for index, def in Config.Pits do
-		local row = makeRow("Pozo" .. index, index + 1, index)
-		UiStyle.setText(row.button, string.format("Pozo %d · %s", index, def.name))
-	end
-
-	for _, row in rows do
-		row.button.Activated:Connect(function()
-			if rowState(row) ~= "Unlocked" or remaining() > 0 then
-				return
-			end
-			lastTravel = os.clock()
-			Travel:FireServer(if row.pit == nil then "Spawn" else row.pit)
-			closeMenu()
-			refresh()
 		end)
 	end
 
-	player.AttributeChanged:Connect(function()
-		if gui.Enabled then
-			refresh()
+	local function press(id: string)
+		if not view or not view.alive then
+			return
+		end
+		local data = read()
+		local dest
+		for _, d in data.dests do
+			if d.id == id then
+				dest = d
+			end
+		end
+		if not dest then
+			return
+		end
+		if dest.state ~= "go" or data.wait > 0 then
+			view:refuse(id, false)
+			return
+		end
+		lastTravel = os.clock()
+		Travel:FireServer(if dest.pit == 0 then "Spawn" else dest.pit)
+		local owner = view
+		owner:travelled(id)
+		task.delay(if VetaArt.reducedMotion() then 0 else 0.26, function()
+			if view == owner then
+				closeMenu()
+			end
+		end)
+	end
+
+	local function deepestOpen(): string
+		return "go-" .. math.clamp(player:GetAttribute("UnlockedPit") or 1, 1, #Config.Pits)
+	end
+
+	local function build()
+		builtFor = gui.AbsoluteSize
+		view = TravelView.new(gui, read(), { press = press, close = closeMenu })
+		refresh()
+	end
+
+	local function open()
+		if view then
+			return
+		end
+		gui.Enabled = true
+		-- Sin contador propio: solo se esconden la barra de objetos y la lámpara, que tapaban la última fila.
+		HudView.setCovered("Viajar")
+		build()
+		view:open()
+		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then
+			view:focus(deepestOpen())
+		end
+	end
+
+	openButton.Activated:Connect(function()
+		if view then
+			closeMenu()
+		else
+			open()
 		end
 	end)
 
-	close.Activated:Connect(closeMenu)
-	openButton.Activated:Connect(function()
-		refresh()
-		gui.Enabled = not gui.Enabled
+	-- Prestigios, pozos, capas y Tier llegan como atributos; se redibuja una vez por tanda.
+	local queued = false
+	player.AttributeChanged:Connect(function()
+		if not view or queued then
+			return
+		end
+		queued = true
+		task.defer(function()
+			queued = false
+			refresh()
+		end)
 	end)
 
-	-- Cuenta atrás de la espera, en el botón y en las filas.
+	-- Al girar el teléfono o cambiar el tamaño de la ventana, el menú se rehace.
+	local function rebuild()
+		if view then
+			local selected = GuiService.SelectedObject
+			local focused = if selected and selected:IsDescendantOf(gui) then selected.Name else nil
+			view:destroy()
+			build()
+			if focused then
+				view:focus(focused)
+			end
+		end
+	end
+	HudScreen.onChange(rebuild)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if gui.AbsoluteSize ~= builtFor then
+			rebuild()
+		end
+	end)
+
+	UserInputService.InputBegan:Connect(function(input)
+		if view and input.KeyCode == Enum.KeyCode.ButtonB then
+			closeMenu()
+		end
+	end)
+
+	-- Cuenta atrás de la espera, en el botón y en el menú.
 	local shown = -1
 	RunService.Heartbeat:Connect(function()
-		local left = remaining()
-		local seconds = if left > 0 then math.ceil(left) else 0
+		local seconds = waitSeconds()
 		if seconds == shown then
 			return
 		end
 		shown = seconds
-		UiStyle.setText(openButton, if seconds > 0 then string.format("%s (%d)", BUTTON_TEXT, seconds) else BUTTON_TEXT)
-		UiStyle.setDimmed(openButton, seconds > 0)
+		AccessButton.setWait(openButton, seconds, Config.TeleportCooldown)
 		refresh()
 	end)
-	refresh()
 end
 
 return TravelMenu

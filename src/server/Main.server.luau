@@ -26,8 +26,12 @@ local ParkourService = require(script.Parent.ParkourService)
 local ParkourRun = require(script.Parent.ParkourRun)
 local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
 local MiningService = require(script.Parent.MiningService)
+local SpecialBlocks = require(script.Parent.SpecialBlocks)
+local Excavation = require(script.Parent.Excavation)
+local Rescue = require(script.Parent.MoleRescue)
 local ShopService = require(script.Parent.ShopService)
 local Prompts = require(script.Parent.Prompts)
+local BenchService = require(script.Parent.BenchService)
 local TravelService = require(script.Parent.TravelService)
 local PortalService = require(script.Parent.PortalService)
 local ChestService = require(script.Parent.ChestService)
@@ -64,6 +68,20 @@ local MythicAnnounce = Remotes.get("MythicAnnounce")
 local OreMined = Remotes.get("OreMined")
 local relicRng = Random.new()
 
+local models = ServerStorage:FindFirstChild("Modelos")
+local chestModel = models and models:FindFirstChild("Prop_Chest")
+if chestModel and chestModel:IsA("Model") and not ReplicatedStorage:FindFirstChild("BuriedArt") then
+	local art = chestModel:Clone()
+	art.Name = "BuriedArt"
+	art.Parent = ReplicatedStorage
+end
+
+local function announce(player: Player, pay: Excavation.Pay?, pos: Vector3?)
+	if pay and (pay.completed > 0 or pay.chest) then
+		Notify:FireClient(player,"QuickReward",pay,pos)
+	end
+end
+
 -- Una Veta Sobrecargada se agotó sin romperse: aviso solo a su dueño.
 VeinService.onExpired = function(userId: number)
 	local owner = Players:GetPlayerByUserId(userId)
@@ -93,17 +111,28 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	local layer = block:GetAttribute("Layer")
 	-- Se leen antes: applyHit destruye el bloque al romperlo.
 	local oreId, position = block:GetAttribute("Ore"), block.Position
-	local result, portalOpened, veinUnits = MiningService.applyHit(state, block, os.clock())
+	local buried = block:GetAttribute("Buried") == true
+	local marked = block:GetAttribute("MoleRock") == true
+	local report: SpecialBlocks.Report = {hits={}}
+	local result, portalOpened, veinUnits = MiningService.applyHit(state, block, os.clock(), report)
 	if result == "Rejected" then
 		return
 	elseif result == "TooDeep" then
 		Notify:FireClient(player, "FinishUpper")
 		return
 	end
+	if result == "Broken" then
+		announce(player, Excavation.mined(state,position,oreId,buried,1+#report.hits,report.kind~=nil), position)
+		if Rescue.mined(state,position,marked,1+#report.hits) then
+			Notify:FireClient(player,"MoleFreed",state.equippedPet=="Pet_Mole",position)
+		end
+	elseif result == "Hit" then
+		Excavation.reveal(state,position)
+	end
 	PlayerState.publish(player, state)
 	-- Solo si el mineral entró en la mochila: el cliente muestra "+1 <mineral>".
 	if result == "Broken" then
-		OreMined:FireClient(player, oreId, position, math.max(veinUnits, 1))
+		OreMined:FireClient(player, oreId, position, math.max(veinUnits, 1) + #report.hits, report.wave, if report.kind then report else nil)
 		Analytics.onboard(player, state, Analytics.Step.FirstOre)
 	end
 	-- Veta Sobrecargada rota a tiempo: aviso con las unidades que entraron.
@@ -113,17 +142,19 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	end
 	-- Cualquier bloque roto tira reliquia en el pozo donde está el jugador (el azar es del servidor).
 	if (result == "Broken" or result == "BrokenNoOre") and state.pit then
-		local relicId, newTitles = RelicService.onBlockBroken(state, state.pit, relicRng:NextNumber())
-		if relicId then
-			Analytics.relicFound(player, state, relicId)
-			if player.Parent then
-				RelicFound:FireClient(player, relicId, newTitles)
+		for _ = 1, 1 + #report.hits do
+			local relicId, newTitles = RelicService.onBlockBroken(state, state.pit, relicRng:NextNumber())
+			if relicId then
+				Analytics.relicFound(player, state, relicId)
+				if player.Parent then
+					RelicFound:FireClient(player, relicId, newTitles)
+				end
+				local relic = RelicConfig.byId[relicId]
+				if relic and relic.rarity == "Mitica" then
+					MythicAnnounce:FireAllClients(player.DisplayName, relicId)
+				end
+				TitleService.apply(player, state) -- RelicCount y la lista de reliquias cambian siempre
 			end
-			local relic = RelicConfig.byId[relicId]
-			if relic and relic.rarity == "Mitica" then
-				MythicAnnounce:FireAllClients(player.DisplayName, relicId)
-			end
-			TitleService.apply(player, state) -- RelicCount y la lista de reliquias cambian siempre
 		end
 	end
 	if result == "BrokenNoOre" then
@@ -165,6 +196,7 @@ Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: a
 	if ok then
 		Analytics.moneyOut(player, state, moneyBefore - state.money, TxShop, "Mejora_" .. tostring(stat))
 		Analytics.onboard(player, state, Analytics.Step.FirstUpgrade)
+		announce(player, Excavation.action(state,"upgrade"),nil)
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Upgraded", stat)
 	else
@@ -365,7 +397,7 @@ local lastCosmetic: { [Player]: number } = {}
 Remotes.get("EquipCosmetic").OnServerEvent:Connect(function(player: Player, slot: any, id: any)
 	local state = PlayerState.get(player)
 	local now = os.clock()
-	if not state or now - (lastCosmetic[player] or -math.huge) < 0.5 then
+	if not state or not (state.saveEnabled or state.loadFailed) or now - (lastCosmetic[player] or -math.huge) < 0.5 then
 		return
 	end
 	lastCosmetic[player] = now
@@ -443,7 +475,9 @@ end)
 
 ParkourService.start() -- mueve las plataformas móviles de los espacios armados
 
+BenchService.start()
 Prompts.setup({
+	BenchSeat = BenchService.sit,
 	MineEntrance = function(player: Player)
 		local state = PlayerState.get(player)
 		if not state then
@@ -560,6 +594,7 @@ Prompts.setup({
 		end
 		local earned = ShopService.sell(state)
 		Analytics.sold(player, state, earned)
+		if earned > 0 then announce(player, Excavation.action(state,"sold"),nil) end
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Sold", earned)
 	end,

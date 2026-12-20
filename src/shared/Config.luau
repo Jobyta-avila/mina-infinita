@@ -32,7 +32,7 @@ export type PitDef = {
 	roomDecor: boolean?, -- copia ServerStorage.Modelos.SalaDecor en la sala del fondo; nil = sala lisa
 	decorColors: { Color3 }?, -- dos colores para cristales y grietas de la decoración
 	decorTemplate: string?, -- plantilla en ServerStorage.Modelos; nil = "SalaDecor"
-	parkourTheme: string?, -- aspecto de la caverna del parkour: "Foso" (ParkourFoso) o "Geoda" (ParkourGeoda); nil = bloques lisos
+	parkourTheme: string?, -- aspecto de la caverna del parkour: "Foso" (ParkourFoso), "Geoda" (ParkourGeoda) o "Encantada" (ParkourEncantada); nil = bloques lisos
 }
 
 export type UpgradeDef = {
@@ -64,13 +64,13 @@ Config.Pits = {
 		wallColor = Color3.fromRGB(60, 50, 45),
 		wallMaterial = Enum.Material.Basalt,
 		roomDecor = true,
-		decorTemplate = "SalaDecor3", -- la del Pozo 3: con marco del portal y barriles
+		decorTemplate = "SalaMina", -- estación de la mina abandonada (tools/blender-meta-mina.py)
 		decorColors = { Color3.fromRGB(225, 125, 55), Color3.fromRGB(60, 200, 180) }, -- cobre y pátina
 	},
 	{
 		id = 2,
 		name = "Caverna Cristalina",
-		parkourTheme = "Geoda",
+		parkourTheme = "Encantada", -- antes "Geoda" (kit y sala viejos en ServerStorage.Respaldo_Geoda)
 		ores = {
 			{ id = "Cuarzo", name = "Cuarzo", hp = 800, reward = 270, firstLayer = 1, lastLayer = 10, color = Color3.fromRGB(240, 215, 225), material = Enum.Material.Glass, model = "Block_Quartz" },
 			{ id = "Amatista", name = "Amatista", hp = 2000, reward = 800, firstLayer = 11, lastLayer = 20, color = Color3.fromRGB(150, 80, 200), material = Enum.Material.Glass, model = "Block_Amethyst" },
@@ -86,6 +86,7 @@ Config.Pits = {
 		wallColor = Color3.fromRGB(56, 66, 98),
 		wallMaterial = Enum.Material.Slate,
 		roomDecor = true,
+		decorTemplate = "SalaSantuario", -- santuario perdido de la Geoda Encantada (tools/build-encantada.luau)
 		decorColors = { Color3.fromRGB(30, 190, 95), Color3.fromRGB(168, 85, 247) }, -- esmeralda y amatista
 	},
 	{
@@ -289,6 +290,20 @@ Config.LowTierSlowdown = 2 -- factor de lentitud al picar un pozo que pide más 
 -- (tools/curva-10-pozos.luau, 12 de diciembre de 2026: Pozo 10 en 5.2 h en vez de 10.75 h, con 4 bloques por capa).
 Config.MiningSpeed = 2.2
 
+Config.Special = {
+	GoldBonus = 2, -- dos valores extra al romper + el mineral normal al vender
+	ChainLength = 5,
+	Power = 2, Seconds = 12,
+	CrystalFrom = 8, CrystalTo = 15, -- una aparición por pozo generado
+}
+
+Config.Fever = {
+	Window = 5, -- entre golpes válidos, también en bloques resistentes
+	First = 5, Second = 10, Wave = 15, Goal = 20,
+	FirstSpeed = 1.10, SecondSpeed = 1.20,
+	Duration = 8, FrenzySpeed = 1.75,
+}
+
 -- Vetas Sobrecargadas: al activarse una capa (la primera sin terminar) puede encenderse un bloque.
 Config.Vein = {
 	Chance = 0.15, -- probabilidad por capa activada (0 a 1)
@@ -310,6 +325,21 @@ Config.Pit = {
 	PlatformWidth = 8, -- ancho del marco de la plataforma alrededor de la boca
 	PlatformHeight = 12, -- altura del piso de la plataforma sobre la cara superior de la capa 1
 	PlatformModelDeck = 11.88, -- altura del piso sobre la base del modelo de Blender (medida en la malla)
+}
+
+-- Cueva que encierra la plataforma (ver PlatformRoom).
+Config.PlatformRoom = {
+	HalfWidth = 34, -- del centro del pozo a la pared
+	Headroom = 26, -- del piso de la plataforma al techo
+	BarrierReach = 19.3, -- del centro a la barrera invisible, justo sobre la baranda
+	BarrierTag = "BarreraPlataforma",
+	PanelRows = 6,
+	PanelColumns = 2,
+	Lighten = 0.15,
+	LanternScale = 2.5,
+	LanternHeight = 9, -- sobre el piso de la plataforma
+	LanternRange = 38,
+	LanternBrightness = 0.5,
 }
 
 Config.Room = {
@@ -340,11 +370,13 @@ Config.Parkour = {
 	VanishSeconds = 2.5, -- lo que tarda en volver
 }
 
--- Foso del parkour (tema "Foso" del Pozo 1). Ver "Diseño técnico - Foso del parkour del Pozo 1".
+-- Mina abandonada del parkour (tema "Foso" del Pozo 1). Ver "Diseño técnico - Vía rota del parkour del Pozo 1".
 Config.ParkourFoso = {
 	ExtraDepth = 60, -- el suelo baja tanto más; la caída se sigue contando a KillDepth
-	EarthBand = 16, -- franja de tierra arriba de las paredes; abajo, piedra
-	FogHeight = 10, -- la niebla flota a esta altura sobre el suelo
+	FogHeight = 28, -- la niebla flota a esta altura sobre el suelo: tapa dónde terminan las torres
+	LampRange = 44, -- luz de los faroles del kit
+	LampBrightness = 0.5,
+	EndBrightness = 0.35, -- luz que queda en el inicio y la meta
 }
 
 -- Geoda del parkour y de la sala del fondo (tema "Geoda" del Pozo 2). Ver "Diseño técnico - Geoda del Pozo 2".
@@ -360,6 +392,23 @@ Config.ParkourGeoda = {
 	Emerald = Color3.fromRGB(40, 196, 120),
 	CrystalTransparency = 0.15, -- se ven las facetas, no una mancha de neón
 	MaxLights = 14, -- luces puntuales en toda la caverna
+}
+
+-- Geoda Encantada del parkour del Pozo 2 (tema "Encantada"). Ver "Diseño técnico - Geoda Encantada del Pozo 2".
+-- Alturas relativas al origen del recorrido (cara de abajo de la capa 30).
+Config.ParkourEncantada = {
+	ExtraDepth = 60, -- abismo: el suelo baja tanto más; la caída se sigue contando a KillDepth
+	Margin = 24, -- de la caja del recorrido a las paredes (16 en las demás cavernas): una cámara más ancha
+	FogHeight = 14, -- niebla espesa sobre el suelo del abismo
+	FogMidY = -60, -- segunda capa, más rala, entre el recorrido y el fondo
+	FogColor = Color3.fromRGB(166, 120, 212), -- #A678D4
+	CavernColor = Color3.fromRGB(26, 24, 44), -- las piezas lisas que quedan detrás de la roca del kit
+	FloorColor = Color3.fromRGB(16, 12, 28),
+	MotesLow = -50, -- motas de luz entre estas alturas
+	MotesHigh = 30,
+	MotesRate = 18,
+	LightScale = 1, -- multiplica el brillo de las luces del kit
+	StartBrightness = 0.35, -- luz que queda en el inicio
 }
 
 -- Lámpara de minero: compra única por ronda en el stand de mejoras; va soldada a la mano izquierda.

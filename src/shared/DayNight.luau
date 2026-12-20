@@ -33,4 +33,9 @@ function DayNight.lampsOn(clock: number): boolean
 	return DayNight.nightFactor(clock) >= 0.25
 end
 
+-- La lámpara de mano alumbra siempre dentro de un pozo; en la superficie, a la misma hora que las farolas.
+function DayNight.handLampOn(clock: number, inPit: boolean): boolean
+	return inPit or DayNight.lampsOn(clock)
+end
+
 return DayNight

@@ -1,60 +1,54 @@
 --!strict
--- Menú lateral para teléfono y tableta (o ventanas bajitas): junta los botones laterales en un panel
--- a la derecha, más pequeños, con una pestaña-flecha que lo esconde y lo vuelve a sacar.
--- En computadora no cambia nada: cada botón se queda donde lo puso su script.
+-- Accesos del HUD: coloca los botones hexagonales de los demás scripts a la derecha de la pantalla.
+-- En computadora y consola forman un panal fijo. En teléfono y tableta van más pequeños, en un cajón
+-- con una pestaña-flecha que lo esconde y lo vuelve a sacar.
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
-local UiStyle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("UiStyle"))
+local AccessButton = require(script.Parent.AccessButton)
+local HudScreen = require(script.Parent.HudScreen)
+local VetaArt = require(script.Parent.VetaArt)
+local UiStyle = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("UiStyle"))
 
 local SideMenu = {}
 
-local BUTTON = 44 -- lado de cada botón en el panel
-local LABEL = 13 -- alto del texto bajo cada botón
-local GAP_X = 30 -- hueco entre columnas (los textos van más anchos que el botón)
-local GAP_Y = LABEL + 6
-local COLUMNS = 2
-local TAB_W, TAB_H = 30, 60
-local TAB_GAP = 20 -- el texto "Teletransportar" sobresale del botón; que no lo tape la flecha
-local EDGE = 8 -- separación del borde derecho
-local TOP = 64 -- bajo la barra de monedas y mochila
-local COMPACT_HEIGHT = 500 -- pantallas más bajitas que esto usan el panel
+-- Medidas de diseño (ver HudScreen).
+local CLUSTER_W, CLUSTER_H = 259, 376
+-- Lugar de cada botón del panal según su orden: Teletransportar grande; los demás, alrededor.
+local SPOTS: { Vector2 } = {
+	Vector2.new(0, 66),
+	Vector2.new(155, 0),
+	Vector2.new(155, 132),
+	Vector2.new(23, 218),
+	Vector2.new(155, 264),
+}
+local COLUMNS = 3
+local PITCH_X, PITCH_Y = 64, 70
+local TAB_W, TAB_H = 26, 56
+local TAB_GAP = 8
+local EDGE = 8
 local SLIDE = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
-local GRID_W = COLUMNS * BUTTON + (COLUMNS - 1) * GAP_X
+local CELL_W, CELL_H = AccessButton.sizeOf("M")
+local GRID_W = (COLUMNS - 1) * PITCH_X + CELL_W
 
-type Saved = {
-	parent: Instance?,
-	position: UDim2,
-	size: UDim2,
-	anchor: Vector2,
-	layoutOrder: number,
-	labelSize: UDim2?,
-}
-type Entry = { button: GuiObject, order: number, saved: Saved? }
-
+type Entry = { button: ImageButton, order: number }
 type Ui = {
-	gui: ScreenGui,
+	scale: UIScale,
+	root: Frame,
+	cluster: Frame,
 	drawer: Frame,
 	grid: Frame,
-	tab: ImageButton,
-	tabText: TextLabel,
+	tab: TextButton,
 	tabBadge: ImageLabel,
 }
 
 local entries: { Entry } = {}
 local ui: Ui? = nil
-local compact = false
+local metrics = HudScreen.current()
 local isOpen = true
 local slideToken = 0
-
-local function label(button: GuiObject): TextLabel?
-	local text = button:FindFirstChild("Texto")
-	return if text and text:IsA("TextLabel") then text else nil
-end
+local accent = VetaArt.accent(nil)
 
 -- ¿Algún botón escondido tiene su aviso "!" encendido?
 local function anyBadge(): boolean
@@ -72,13 +66,17 @@ local function refreshTab()
 	if not current then
 		return
 	end
-	current.tabText.Text = if isOpen then ">" else "<"
-	current.tabBadge.Visible = compact and not isOpen and anyBadge()
+	current.tab.Text = if isOpen then ">" else "<"
+	current.tabBadge.Visible = metrics.compact and not isOpen and anyBadge()
+end
+
+local function drawerTop(): number
+	return if metrics.stacked then metrics.belowNotice / metrics.scale else 60
 end
 
 local function positionFor(open: boolean): UDim2
 	local shift = if open then 0 else GRID_W + TAB_GAP
-	return UDim2.new(1, -EDGE + shift, 0, TOP)
+	return UDim2.new(1, -EDGE + shift, 0, drawerTop())
 end
 
 local function build(): Ui
@@ -86,66 +84,61 @@ local function build(): Ui
 	gui.Name = "MenuLateral"
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	gui.Enabled = false
+	gui.DisplayOrder = -1 -- como el HUD: las ventanas se abren por encima
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	local root = Instance.new("Frame")
+	root.Name = "Accesos"
+	root.BackgroundTransparency = 1
+	root.Parent = gui
+	local scale = Instance.new("UIScale")
+	scale.Parent = root
+
+	local cluster = Instance.new("Frame")
+	cluster.Name = "Panal"
+	cluster.BackgroundTransparency = 1
+	cluster.AnchorPoint = Vector2.new(1, 0.5)
+	cluster.Size = UDim2.fromOffset(CLUSTER_W, CLUSTER_H)
+	cluster.Parent = root
 
 	local drawer = Instance.new("Frame")
 	drawer.Name = "Cajon"
 	drawer.BackgroundTransparency = 1
 	drawer.AnchorPoint = Vector2.new(1, 0)
-	drawer.Position = positionFor(true)
-	drawer.Size = UDim2.fromOffset(TAB_W + TAB_GAP + GRID_W, TAB_H)
-	drawer.Parent = gui
-
+	drawer.Parent = root
 	local grid = Instance.new("Frame")
 	grid.Name = "Botones"
 	grid.BackgroundTransparency = 1
-	grid.AnchorPoint = Vector2.new(1, 0)
-	grid.Position = UDim2.fromScale(1, 0)
+	grid.Position = UDim2.fromOffset(TAB_W + TAB_GAP, 0)
 	grid.Size = UDim2.new(0, GRID_W, 1, 0)
-	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromOffset(BUTTON, BUTTON)
-	layout.CellPadding = UDim2.fromOffset(GAP_X, GAP_Y)
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.FillDirectionMaxCells = COLUMNS
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = grid
 	grid.Parent = drawer
 
-	-- La pestaña queda centrada en el alto del panel, que crece o encoge según cuántos botones se vean.
-	local function fit()
-		local height = math.max(layout.AbsoluteContentSize.Y + LABEL, TAB_H)
-		drawer.Size = UDim2.fromOffset(TAB_W + TAB_GAP + GRID_W, height)
-	end
-	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
-	fit()
-
-	local tab = UiStyle.button("Tab", ">")
+	local tab = Instance.new("TextButton")
 	tab.Name = "Flecha"
 	tab.AnchorPoint = Vector2.new(0, 0.5)
 	tab.Position = UDim2.fromScale(0, 0.5)
 	tab.Size = UDim2.fromOffset(TAB_W, TAB_H)
-	local tabBadge = UiStyle.badge()
+	tab.BackgroundColor3 = VetaArt.Color.Stone
+	tab.BorderSizePixel = 0
+	tab.Font = UiStyle.Font
+	tab.TextColor3 = VetaArt.Color.Cream
+	tab.TextSize = 22
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 7)
+	corner.Parent = tab
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = VetaArt.Color.Ink
+	stroke.Thickness = 2.5
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = tab
+	local tabBadge = VetaArt.icon(tab, "Aviso1", 14, -9, 20, 3)
 	tabBadge.Visible = false
-	tabBadge.Size = UDim2.fromScale(0.6, 0.6)
-	tabBadge.SizeConstraint = Enum.SizeConstraint.RelativeXX
-	tabBadge.Position = UDim2.fromScale(0.85, 0.05)
-	tabBadge.Parent = tab
 	tab.Parent = drawer
-
-	local built: Ui = {
-		gui = gui,
-		drawer = drawer,
-		grid = grid,
-		tab = tab,
-		tabText = label(tab) :: TextLabel,
-		tabBadge = tabBadge,
-	}
 	tab.Activated:Connect(function()
 		SideMenu.setOpen(not isOpen)
 	end)
-	return built
+
+	return { scale = scale, root = root, cluster = cluster, drawer = drawer, grid = grid, tab = tab, tabBadge = tabBadge }
 end
 
 local function getUi(): Ui
@@ -158,72 +151,55 @@ local function getUi(): Ui
 	return built
 end
 
-local function toPanel(entry: Entry, grid: Frame)
-	local button = entry.button
-	local text = label(button)
-	if not entry.saved then
-		entry.saved = {
-			parent = button.Parent,
-			position = button.Position,
-			size = button.Size,
-			anchor = button.AnchorPoint,
-			layoutOrder = button.LayoutOrder,
-			labelSize = if text then text.Size else nil,
-		}
-	end
-	button.LayoutOrder = entry.order
-	if text then
-		text.Size = UDim2.new(1.7, 0, 0, LABEL)
-	end
-	button.Parent = grid
-end
-
-local function toDesktop(entry: Entry)
-	local saved = entry.saved
-	if not saved then
-		return
-	end
-	local button = entry.button
-	button.AnchorPoint = saved.anchor
-	button.Position = saved.position
-	button.Size = saved.size
-	button.LayoutOrder = saved.layoutOrder
-	local text = label(button)
-	if text and saved.labelSize then
-		text.Size = saved.labelSize
-	end
-	if saved.parent and saved.parent.Parent then
-		button.Parent = saved.parent
-	end
-	entry.saved = nil
-end
-
--- Pantalla táctil sin teclado, o ventana bajita (teléfono acostado).
-local function shouldBeCompact(): boolean
-	local camera = workspace.CurrentCamera
-	local height = if camera then camera.ViewportSize.Y else math.huge
-	return height < COMPACT_HEIGHT or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
-end
-
-local function applyMode()
-	local want = shouldBeCompact()
-	if want == compact and ui then
-		return
-	end
-	compact = want
+-- Coloca todos los botones. Los que no se ven (Auto sin comprar) no dejan hueco en el cajón.
+local function arrange()
 	local current = getUi()
+	local scale = metrics.scale
+	current.scale.Scale = scale
+	current.root.Size = UDim2.fromScale(1 / scale, 1 / scale)
+	current.cluster.Visible = not metrics.compact
+	current.drawer.Visible = metrics.compact
+
+	if not metrics.compact then
+		local margin = if metrics.tenFoot then 50 else 16
+		current.cluster.Position = UDim2.new(1, -margin, 0.44, 0)
+		for _, entry in entries do
+			local button = entry.button
+			AccessButton.setSize(button, if entry.order == 1 then "G" else "N")
+			local spot = SPOTS[entry.order] or Vector2.zero
+			button.Position = UDim2.fromOffset(spot.X, spot.Y)
+			button.Parent = current.cluster
+		end
+		return
+	end
+
+	local visible: { Entry } = {}
 	for _, entry in entries do
-		if compact then
-			toPanel(entry, current.grid)
-		else
-			toDesktop(entry)
+		AccessButton.setSize(entry.button, "M")
+		entry.button.Parent = current.grid
+		if entry.button.Visible then
+			table.insert(visible, entry)
 		end
 	end
-	current.gui.Enabled = compact
+	table.sort(visible, function(a, b)
+		return a.order < b.order
+	end)
+	local rows = math.max(1, math.ceil(#visible / COLUMNS))
+	for i, entry in visible do
+		local row = (i - 1) // COLUMNS
+		local inRow = math.min(COLUMNS, #visible - row * COLUMNS)
+		-- La fila incompleta va centrada, como un panal.
+		local left = (COLUMNS - inRow) * PITCH_X / 2
+		entry.button.Position = UDim2.fromOffset(left + ((i - 1) % COLUMNS) * PITCH_X, row * PITCH_Y)
+	end
+	current.drawer.Size = UDim2.fromOffset(TAB_W + TAB_GAP + GRID_W, math.max((rows - 1) * PITCH_Y + CELL_H, TAB_H))
+	slideToken += 1
+	VetaArt.tween(current.drawer, "slide", TweenInfo.new(0), { Position = positionFor(isOpen) })
+	current.grid.Visible = isOpen
 	refreshTab()
 end
 
--- Abre o cierra el panel deslizándolo hacia la derecha (solo tiene efecto en modo teléfono).
+-- Abre o cierra el cajón deslizándolo hacia la derecha (solo tiene efecto en modo teléfono).
 function SideMenu.setOpen(open: boolean)
 	isOpen = open
 	local current = getUi()
@@ -232,55 +208,49 @@ function SideMenu.setOpen(open: boolean)
 	if open then
 		current.grid.Visible = true
 	end
-	local tween = TweenService:Create(current.drawer, SLIDE, { Position = positionFor(open) })
-	tween.Completed:Connect(function()
-		-- Escondido del todo: que no asome por el borde de la pantalla.
-		if token == slideToken and not isOpen then
-			current.grid.Visible = false
-		end
-	end)
-	tween:Play()
+	VetaArt.tween(current.drawer, "slide", SLIDE, { Position = positionFor(open) })
+	if not open then
+		task.delay(SLIDE.Time, function()
+			-- Escondido del todo: que no asome por el borde de la pantalla.
+			if token == slideToken and not isOpen then
+				current.grid.Visible = false
+			end
+		end)
+	end
 	refreshTab()
 end
 
--- Saca el panel si está escondido (por ejemplo, cuando el tutorial señala un botón).
+-- Saca el cajón si está escondido (por ejemplo, cuando el tutorial señala un botón).
 function SideMenu.reveal()
-	if compact and not isOpen then
+	if metrics.compact and not isOpen then
 		SideMenu.setOpen(true)
 	end
 end
 
--- Registra un botón lateral ya colocado en su lugar de computadora. order: posición en el panel.
-function SideMenu.add(button: GuiObject, order: number)
-	local entry: Entry = { button = button, order = order, saved = nil }
-	table.insert(entries, entry)
+-- Color de las vetas del pozo en que está el jugador.
+function SideMenu.setAccent(color: Color3)
+	accent = color
+	for _, entry in entries do
+		AccessButton.setAccent(entry.button, color)
+	end
+end
+
+-- Registra un botón hecho con AccessButton. order: 1 Teletransportar, 2 Álbum, 3 Diario, 4 Música, 5 Auto.
+function SideMenu.add(button: ImageButton, order: number)
+	table.insert(entries, { button = button, order = order })
+	AccessButton.setAccent(button, accent)
 	-- El "!" de la flecha sigue al del botón.
 	local badge = button:FindFirstChild("Aviso")
 	if badge and badge:IsA("GuiObject") then
 		badge:GetPropertyChangedSignal("Visible"):Connect(refreshTab)
 	end
-	button:GetPropertyChangedSignal("Visible"):Connect(refreshTab)
-	if compact then
-		toPanel(entry, getUi().grid)
-	end
-	applyMode()
+	button:GetPropertyChangedSignal("Visible"):Connect(arrange)
+	arrange()
 end
 
-local watching: RBXScriptConnection? = nil
-local function watchCamera()
-	if watching then
-		watching:Disconnect()
-		watching = nil
-	end
-	local camera = workspace.CurrentCamera
-	if camera then
-		watching = camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyMode)
-	end
-	applyMode()
-end
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
-UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(applyMode)
-UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(applyMode)
-task.defer(watchCamera)
+HudScreen.onChange(function(new)
+	metrics = new
+	arrange()
+end)
 
 return SideMenu

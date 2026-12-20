@@ -1,33 +1,47 @@
 --!strict
--- Taller del Museo: lista de los 10 monumentos con vista previa, 3 barras por receta (depositado / pedido
--- y cuánto llevas en la mochila) y el botón "Depositar materiales compatibles".
+-- Taller del Museo: galería de los 10 monumentos y ficha del elegido con su receta y el botón de depositar.
+-- El dibujo está en MuseumView.luau. Solo muestra datos y pide depositar; el servidor decide qué entra
+-- (Museum.deposit: de cada mineral de la receta, lo que llevas sin pasar lo que falta).
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Museum = require(Shared.Museum)
 local MuseumConfig = require(Shared.MuseumConfig)
 local Remotes = require(Shared.Remotes)
-local UiStyle = require(Shared.UiStyle)
+local HudScreen = require(script.Parent.HudScreen)
+local HudView = require(script.Parent.HudView)
 local MuseumHall = require(script.Parent.MuseumHall)
+local MuseumView = require(script.Parent.MuseumView)
+local VetaArt = require(script.Parent.VetaArt)
 
 local player = Players.LocalPlayer
 local CLOSE_DISTANCE = 16
+local ANSWER_TIMEOUT = 1.5 -- si el servidor no contesta, el botón vuelve a servir
+local WORKSHOP_TAG = "MuseumWorkshop"
 
-local oreNames: { [string]: string } = {}
+local ores: { [string]: Config.Ore } = {}
 for _, pit in Config.Pits do
 	for _, ore in pit.ores do
-		oreNames[ore.id] = ore.name
+		ores[ore.id] = ore
 	end
 end
 
-local function bag(): { [string]: number }
+-- Los minerales muy oscuros (Sombrita, Meteorito…) se aclaran para que su barra se vea sobre la piedra.
+local function barColor(color: Color3): Color3
+	local light = color.R * 0.3 + color.G * 0.59 + color.B * 0.11
+	return if light < 0.32 then VetaArt.lighten(color, 0.42) else color
+end
+
+local function readBag(): { [string]: number }
 	local raw = player:GetAttribute("Bag")
 	if typeof(raw) ~= "string" then
 		return {}
@@ -36,185 +50,265 @@ local function bag(): { [string]: number }
 	return if ok and typeof(data) == "table" then data else {}
 end
 
-type Row = { mon: MuseumConfig.Monument, fills: { Frame }, labels: { TextLabel }, button: ImageButton, status: TextLabel }
-
 local MuseumWorkshop = {}
 
+-- Lo que enseña el menú: progreso de cada monumento (`museum`), lo que llevas (`bag`) y la mochila.
+-- `add` es lo mismo que movería Museum.deposit.
+function MuseumWorkshop.read(museum: { [string]: { [string]: number } }, bag: { [string]: number }, used: number, capacity: number): MuseumView.Data
+	local monuments: { MuseumView.Monument } = {}
+	local count = 0
+	for _, mon in MuseumConfig.Monuments do
+		local progress = museum[mon.id] or {}
+		local list: { MuseumView.Ore } = {}
+		local moves = 0
+		for _, ing in mon.recipe do
+			local ore = ores[ing.ore]
+			local have = math.min(progress[ing.ore] or 0, ing.amount)
+			local carry = math.max(0, math.floor(tonumber(bag[ing.ore]) or 0))
+			local add = math.max(0, math.min(carry, ing.amount - have))
+			moves += add
+			table.insert(list, {
+				id = ing.ore,
+				name = if ore then ore.name else ing.ore,
+				sprite = if ore then VetaArt.oreSprite(ore) else nil,
+				color = barColor(if ore then ore.color else Color3.new(0.6, 0.6, 0.6)),
+				have = have,
+				need = ing.amount,
+				add = add,
+				carry = carry,
+			})
+		end
+		local done = Museum.isDone(progress, mon)
+		if done then
+			count += 1
+		end
+		monuments[mon.pit] = {
+			id = mon.id,
+			pit = mon.pit,
+			name = mon.name,
+			place = Config.Pits[mon.pit].name,
+			color = VetaArt.accent(mon.pit),
+			ores = list,
+			moves = moves,
+			ratio = Museum.percent(progress, mon),
+			done = done,
+		}
+	end
+	return { used = used, capacity = capacity, count = count, monuments = monuments }
+end
+
 function MuseumWorkshop.start()
+	local Deposit = Remotes.get("DepositMuseum")
+
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "TallerMuseo"
 	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	gui.ClipToDeviceSafeArea = false -- el velo llega hasta el borde
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 3 -- por delante del botón de saltar del teléfono; los avisos van en 4
 	gui.Enabled = false
-	gui.DisplayOrder = 4
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local window = UiStyle.image("ModalWindow")
-	window.AnchorPoint = Vector2.new(0.5, 0.5)
-	window.Position = UDim2.fromScale(0.5, 0.5)
-	window.Size = UDim2.fromScale(0.62, 0.78)
-	window.Parent = gui
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(820, 640)
-	limit.Parent = window
-
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Position = UDim2.fromScale(0.04, 0.02)
-	title.Size = UDim2.fromScale(0.8, 0.08)
-	title.Font = UiStyle.TitleFont
-	title.TextScaled = true
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.TextColor3 = Color3.new(1, 1, 1)
-	title.Text = "Taller del Museo"
-	title.Parent = window
-
-	local close = UiStyle.button("Close", "X")
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.fromScale(0.97, 0.02)
-	close.Size = UDim2.fromScale(0.07, 0.08)
-	local ratio = Instance.new("UIAspectRatioConstraint")
-	ratio.Parent = close
-	close.Parent = window
-
-	local list = Instance.new("ScrollingFrame")
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.Position = UDim2.fromScale(0.03, 0.12)
-	list.Size = UDim2.fromScale(0.94, 0.85)
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.CanvasSize = UDim2.new()
-	list.ScrollBarThickness = 6
-	list.Parent = window
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
-
-	local models = ReplicatedStorage:WaitForChild("MuseoModelos")
-	local rows: { Row } = {}
-	for _, mon in MuseumConfig.Monuments do
-		local row = Instance.new("Frame")
-		row.LayoutOrder = mon.pit
-		row.Size = UDim2.new(1, -10, 0, 120)
-		row.BackgroundColor3 = Color3.fromRGB(35, 40, 55)
-		row.BackgroundTransparency = 0.2
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 10)
-		corner.Parent = row
-		row.Parent = list
-
-		local view = Instance.new("ViewportFrame")
-		view.BackgroundTransparency = 1
-		view.Position = UDim2.fromOffset(6, 6)
-		view.Size = UDim2.fromOffset(108, 108)
-		view.Parent = row
-		local template = models:FindFirstChild(mon.model)
-		if template and template:IsA("BasePart") then
-			local m = template:Clone()
-			m.CFrame = CFrame.Angles(0, math.rad(-30), 0)
-			m.Parent = view
-			local cam = Instance.new("Camera")
-			local r = math.max(m.Size.X, m.Size.Y, m.Size.Z)
-			cam.CFrame = CFrame.lookAt(Vector3.new(0, r * 0.2, -r * 1.6), Vector3.zero)
-			cam.Parent = view
-			view.CurrentCamera = cam
-		end
-
-		local name = Instance.new("TextLabel")
-		name.BackgroundTransparency = 1
-		name.Position = UDim2.new(0, 124, 0, 4)
-		name.Size = UDim2.new(1, -330, 0, 26)
-		name.Font = UiStyle.Font
-		name.TextScaled = true
-		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.TextColor3 = Color3.new(1, 1, 1)
-		name.Text = string.format("%s · Pozo %d", mon.name, mon.pit)
-		name.Parent = row
-
-		local fills, labels = {}, {}
-		for i = 1, 3 do
-			local barBg = Instance.new("Frame")
-			barBg.Position = UDim2.new(0, 124, 0, 6 + i * 26)
-			barBg.Size = UDim2.new(1, -330, 0, 20)
-			barBg.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
-			barBg.Parent = row
-			local c = Instance.new("UICorner")
-			c.CornerRadius = UDim.new(0, 6)
-			c.Parent = barBg
-			local fill = Instance.new("Frame")
-			fill.BackgroundColor3 = Config.Pits[mon.pit].ores[i].color
-			fill.BorderSizePixel = 0
-			fill.Parent = barBg
-			local fc = c:Clone()
-			fc.Parent = fill
-			local label = Instance.new("TextLabel")
-			label.BackgroundTransparency = 1
-			label.Size = UDim2.fromScale(1, 1)
-			label.Font = UiStyle.Font
-			label.TextScaled = true
-			label.TextColor3 = Color3.new(1, 1, 1)
-			label.TextStrokeTransparency = 0.3
-			label.ZIndex = 2
-			label.Parent = barBg
-			table.insert(fills, fill)
-			table.insert(labels, label)
-		end
-
-		local button = UiStyle.button("Primary", "Depositar materiales compatibles")
-		button.AnchorPoint = Vector2.new(1, 0.5)
-		button.Position = UDim2.new(1, -8, 0.5, 0)
-		button.Size = UDim2.fromOffset(190, 56)
-		button.Parent = row
-		local status = Instance.new("TextLabel")
-		status.BackgroundTransparency = 1
-		status.AnchorPoint = Vector2.new(1, 0.5)
-		status.Position = button.Position
-		status.Size = button.Size
-		status.Font = UiStyle.Font
-		status.TextScaled = true
-		status.TextColor3 = Color3.fromRGB(255, 205, 80)
-		status.Text = "¡Exhibido!"
-		status.Parent = row
-		button.Activated:Connect(function()
-			Remotes.get("DepositMuseum"):FireServer(mon.id)
-		end)
-		table.insert(rows, { mon = mon, fills = fills, labels = labels, button = button, status = status })
-	end
-
-	local function refresh()
-		local data = MuseumHall.read()
-		local have = bag()
-		for _, row in rows do
-			local p = data[row.mon.id] or {}
-			for i, ing in row.mon.recipe do
-				local n = p[ing.ore] or 0
-				row.fills[i].Size = UDim2.fromScale(n / ing.amount, 1)
-				local carry = have[ing.ore] or 0
-				row.labels[i].Text = string.format("%s %d/%d", oreNames[ing.ore] or ing.ore, n, ing.amount)
-					.. if carry > 0 and n < ing.amount then string.format("  (+%d en mochila)", carry) else ""
-			end
-			local done = Museum.isDone(p, row.mon)
-			row.button.Visible = not done
-			row.status.Visible = done
-		end
-	end
-	player:GetAttributeChangedSignal("Museum"):Connect(refresh)
-	player:GetAttributeChangedSignal("Bag"):Connect(refresh)
-
+	local view: any = nil
 	local openedAt: BasePart? = nil
-	local function closeMenu()
-		openedAt = nil
-		gui.Enabled = false
+	local asked = 0 -- número de la última petición
+	local before: MuseumView.Data? = nil -- datos al pedir el depósito, para saber qué entró
+	local builtFor = Vector2.zero
+
+	local function read(): MuseumView.Data
+		return MuseumWorkshop.read(
+			MuseumHall.read(),
+			readBag(),
+			player:GetAttribute("BackpackUsed") or 0,
+			player:GetAttribute("BackpackCapacity") or 0
+		)
 	end
-	close.Activated:Connect(closeMenu)
-	ProximityPromptService.PromptTriggered:Connect(function(prompt)
-		local part = prompt.Parent
-		if part and part:IsA("BasePart") and CollectionService:HasTag(part, "MuseumWorkshop") then
-			openedAt = part
+
+	local function refresh(animate: boolean?)
+		if view then
+			view:render(read(), animate)
+		end
+	end
+
+	local function answered()
+		before = nil
+		if view then
+			view:setWaiting(nil)
+		end
+	end
+
+	local function closeMenu()
+		answered()
+		local old = view
+		openedAt, view = nil, nil
+		if not old then
+			return
+		end
+		HudView.setCovered(nil)
+		local selected = GuiService.SelectedObject
+		if selected and selected:IsDescendantOf(gui) then
+			GuiService.SelectedObject = nil
+		end
+		old:close(function()
+			if not view then
+				gui.Enabled = false
+			end
+		end)
+	end
+
+	local function press(id: string)
+		if not view or view.waiting then
+			return
+		end
+		local pit = tonumber(string.match(id, "^mon%-(%d+)$"))
+		if pit then
+			if pit ~= view.mon then
+				view.pick = pit
+				refresh()
+				view:select(pit)
+			end
+			return
+		end
+		if id ~= "deposit" then
+			return
+		end
+		local kind = view:kind("deposit")
+		if kind == "Gris" then
+			view:refuse("deposit", false)
+		elseif kind == "Oro" then
+			local data = read()
+			local mon = MuseumView.shown(data, view.pick)
+			asked += 1
+			local mine, owner = asked, view
+			before = data
+			view.pick = mon.pit -- la ficha se queda en este monumento aunque se termine
+			view:setWaiting("deposit")
+			Deposit:FireServer(mon.id)
+			task.delay(ANSWER_TIMEOUT, function()
+				if mine == asked and view == owner and view and view.waiting then
+					answered()
+					refresh()
+				end
+			end)
+		end
+	end
+
+	local function build()
+		builtFor = gui.AbsoluteSize
+		view = MuseumView.new(gui, read(), { press = press, close = closeMenu })
+		refresh()
+	end
+	local function open(part: BasePart)
+		openedAt = part
+		if view then
+			return
+		end
+		gui.Enabled = true
+		HudView.setCovered("Mochila")
+		build()
+		view:open()
+		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then
+			view:focus()
+		end
+	end
+
+	-- Llegó el progreso nuevo: si es la respuesta al depósito, los minerales vuelan a sus barras.
+	local function museumChanged()
+		if not view then
+			return
+		end
+		local old = before
+		if not old or not view.waiting then
 			refresh()
-			gui.Enabled = true
+			return
+		end
+		answered()
+		local data = read()
+		local pit = view.mon
+		local was, now = old.monuments[pit], data.monuments[pit]
+		local moved = {}
+		for k, ore in now.ores do
+			moved[k] = math.max(0, ore.have - was.ores[k].have)
+		end
+		view:render(data, true)
+		view:deposited(moved)
+		if now.done and not was.done then
+			view:completed(pit)
+		end
+	end
+
+	-- El servidor contesta "NothingToDeposit" si no entró nada.
+	Remotes.get("Notify").OnClientEvent:Connect(function(code: string)
+		if view and code == "NothingToDeposit" and view.waiting then
+			answered()
+			refresh()
+			view:refuse("deposit", false)
 		end
 	end)
+
+	-- Mochila y museo llegan como atributos; se redibuja una vez por tanda.
+	local queued = false
+	local museumQueued = false
+	local function schedule()
+		if queued then
+			return
+		end
+		queued = true
+		task.defer(function()
+			queued = false
+			if museumQueued then
+				museumQueued = false
+				museumChanged()
+			else
+				refresh()
+			end
+		end)
+	end
+	player:GetAttributeChangedSignal("Museum"):Connect(function()
+		museumQueued = true
+		schedule()
+	end)
+	for _, name in { "Bag", "BackpackUsed", "BackpackCapacity" } do
+		player:GetAttributeChangedSignal(name):Connect(schedule)
+	end
+
+	-- Al girar el teléfono o cambiar el tamaño de la ventana, el menú se rehace con el mismo monumento.
+	local function rebuild()
+		if view then
+			local focused = GuiService.SelectedObject ~= nil
+			local pick = view.pick
+			answered()
+			view:destroy()
+			build()
+			view.pick = pick
+			refresh()
+			if focused then
+				view:focus()
+			end
+		end
+	end
+	HudScreen.onChange(rebuild)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if gui.AbsoluteSize ~= builtFor then
+			rebuild()
+		end
+	end)
+
+	UserInputService.InputBegan:Connect(function(input)
+		if view and input.KeyCode == Enum.KeyCode.ButtonB then
+			closeMenu()
+		end
+	end)
+
+	ProximityPromptService.PromptTriggered:Connect(function(prompt)
+		local part = prompt.Parent
+		if part and part:IsA("BasePart") and CollectionService:HasTag(part, WORKSHOP_TAG) then
+			open(part)
+		end
+	end)
+
+	-- Se cierra solo al alejarse del taller.
 	RunService.Heartbeat:Connect(function()
 		local at = openedAt
 		if not at then
