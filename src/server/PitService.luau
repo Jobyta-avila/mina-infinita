@@ -743,6 +743,12 @@ function PitService.openPortal(slot: number, ownerUserId: number, actionText: st
 	light.Brightness = 2
 	light.Parent = portal
 	CollectionService:AddTag(portal, "Portal")
+	-- el velo dorado del arco de la Bóveda Áurea se enciende con el portal
+	local decor = slotFolder(slot):FindFirstChild("Decor")
+	local veil = decor and decor:FindFirstChild("Balcon_Velo")
+	if veil and veil:IsA("BasePart") then
+		veil.Transparency = 0
+	end
 	portal.Parent = slotFolder(slot)
 	return portal
 end

@@ -32,7 +32,7 @@ export type PitDef = {
 	roomDecor: boolean?, -- copia ServerStorage.Modelos.SalaDecor en la sala del fondo; nil = sala lisa
 	decorColors: { Color3 }?, -- dos colores para cristales y grietas de la decoración
 	decorTemplate: string?, -- plantilla en ServerStorage.Modelos; nil = "SalaDecor"
-	parkourTheme: string?, -- aspecto de la caverna del parkour: "Foso" (ParkourFoso), "Geoda" (ParkourGeoda) o "Encantada" (ParkourEncantada); nil = bloques lisos
+	parkourTheme: string?, -- aspecto de la caverna del parkour: "Foso" (ParkourFoso), "Geoda" (ParkourGeoda) o "Encantada" (ParkourEncantada) o "Aurea" (ParkourAurea); nil = bloques lisos
 }
 
 export type UpgradeDef = {
@@ -108,7 +108,8 @@ Config.Pits = {
 		wallColor = Color3.fromRGB(90, 70, 40),
 		wallMaterial = Enum.Material.Slate,
 		roomDecor = true,
-		decorTemplate = "SalaDecor3", -- con marco del portal y barriles
+		parkourTheme = "Aurea", -- Bóveda Áurea: islas de roca con vetas, cadenas y un balcón con arco dorado
+		decorTemplate = "SalaBoveda", -- balcón de la Bóveda Áurea con arco dorado (tools/build-boveda.luau)
 		decorColors = { Color3.fromRGB(255, 170, 40), Color3.fromRGB(205, 85, 30) }, -- ámbar y cobre
 	},
 	{
@@ -396,6 +397,21 @@ Config.ParkourGeoda = {
 
 -- Geoda Encantada del parkour del Pozo 2 (tema "Encantada"). Ver "Diseño técnico - Geoda Encantada del Pozo 2".
 -- Alturas relativas al origen del recorrido (cara de abajo de la capa 30).
+-- Bóveda Áurea del parkour del Pozo 3 (ver "Diseño técnico - Bóveda Áurea del Pozo 3").
+Config.ParkourAurea = {
+	ExtraDepth = 60, -- abismo: el suelo baja tanto más; la caída se sigue contando a KillDepth
+	Margin = 24, -- de la caja del recorrido a las paredes: una cámara ancha, como la del Pozo 2
+	FogHeight = 14, -- niebla espesa sobre el suelo del abismo
+	FogMidY = -60, -- segunda capa, más rala
+	FogColor = Color3.fromRGB(200, 160, 90), -- niebla dorada
+	CavernColor = Color3.fromRGB(46, 34, 22), -- las piezas lisas que quedan detrás de la roca del kit
+	FloorColor = Color3.fromRGB(28, 20, 12),
+	MotesLow = -50, -- polvo dorado entre estas alturas
+	MotesHigh = 30,
+	MotesRate = 14,
+	LightScale = 1, -- multiplica el brillo de las luces del kit
+}
+
 Config.ParkourEncantada = {
 	ExtraDepth = 60, -- abismo: el suelo baja tanto más; la caída se sigue contando a KillDepth
 	Margin = 24, -- de la caja del recorrido a las paredes (16 en las demás cavernas): una cámara más ancha

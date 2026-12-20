@@ -27,12 +27,12 @@ return {
 		t.eq(RoomDecor.templateName(def), "SalaMina")
 		t.eq(#(def.decorColors or {}), 2)
 	end,
-	["el Pozo 3 lleva su propia plantilla con tonos cálidos"] = function(t)
+	["el Pozo 3 lleva el balcón de la Bóveda Áurea"] = function(t)
 		local def = Config.Pits[3]
 		t.eq(def.roomDecor, true)
-		t.eq(def.decorTemplate, "SalaDecor3")
+		t.eq(def.decorTemplate, "SalaBoveda")
 		t.eq(#(def.decorColors or {}), 2)
-		t.eq(RoomDecor.templateName(def), "SalaDecor3")
+		t.eq(RoomDecor.templateName(def), "SalaBoveda")
 		t.eq(RoomDecor.templateName(Config.Pits[2]), "SalaSantuario") -- la Geoda Encantada trae su santuario
 	end,
 	["el Pozo 3 se arma con Decor y el cofre sobre el pedestal"] = function(t)
@@ -124,7 +124,7 @@ return {
 		t.truthy(((around.Position - portalSpot) * Vector3.new(1, 0, 1)).Magnitude < 0.1, "el aro no rodea el portal")
 		t.eq(#solid, 0, "chocan: " .. table.concat(solid, ", "))
 	end,
-	["en la meta, el pedestal va bajo el cofre, el marco bajo el portal, sin cajas ni barriles, y la puerta a la izquierda"] = function(t)
+	["en la meta, el pedestal va bajo el cofre, el arco sobre el portal, sin cajas ni barriles, y la puerta a la izquierda"] = function(t)
 		PitService.build(SLOT, OWNER, 3, 1, 1)
 		local decor = slotFolder():FindFirstChild("Decor") :: Instance
 		local chestSpot = PitLayout.chestSpot(SLOT, 3, true)
@@ -134,15 +134,14 @@ return {
 			return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
 		end
 		local pedestal, frame, props = nil, nil, {}
+		-- el balcón de la Bóveda Áurea (SalaBoveda): Balcon_Pedestal y Balcon_Arco; nada de la sala vieja
 		for _, item in decor:GetChildren() do
-			if item:IsA("Model") then
-				if item.Name == "Sala_ChestPedestal" then
-					pedestal = item:GetPivot().Position
-				elseif item.Name == "Sala_PortalFrame" then
-					frame = item:GetPivot().Position
-				elseif item.Name == "Sala_Crate" or item.Name == "Sala_Barrel" or item.Name == "Sala_FloorLantern" or item.Name == "Sala_OldPickaxe" then
-					table.insert(props, item:GetPivot().Position)
-				end
+			if item.Name == "Balcon_Pedestal" then
+				pedestal = (item :: BasePart).Position
+			elseif item.Name == "Balcon_Arco" then
+				frame = (item :: BasePart).Position
+			elseif item.Name:sub(1, 5) == "Sala_" then
+				table.insert(props, (item :: any):GetPivot().Position)
 			end
 		end
 		local base = PitService.chest(SLOT) :: BasePart
@@ -150,8 +149,8 @@ return {
 		local door = slotFolder().Parkour.Reinicio.Position
 		PitService.clear(SLOT)
 		t.truthy(pedestal and flat(pedestal, chestSpot) < 1.5, "el pedestal no está bajo el cofre")
-		t.truthy(frame and flat(frame, portalSpot) < 0.5, "el marco no está bajo el portal")
-		t.eq(#props, 0, "quedan cajas, barriles, farol o pico viejo")
+		t.truthy(frame and flat(frame, portalSpot) < 0.5, "el arco no está sobre el portal")
+		t.eq(#props, 0, "quedan piezas de la sala vieja")
 		-- Se llega desde -Z: la izquierda es +X, enfrente del cofre.
 		t.truthy(door.X > center.X + 8, "la puerta no está a la izquierda")
 		t.truthy(math.abs(door.Z - center.Z) < 1, "la puerta no está centrada en su borde")
