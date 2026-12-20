@@ -19,6 +19,7 @@ export type Course = {
 	handTuned: boolean,
 	minTime: number,
 	roof: number?, -- alto del techo de la caverna sobre el origen (bóveda); nil = 0, el techo al ras de la capa 30
+	killDepth: number?, -- la caída cuenta a tanto bajo el inicio; nil = Config.Parkour.KillDepth (la lava del Pozo 4 usa 7)
 	platforms: { Platform },
 	finish: { x: number, y: number, z: number },
 }
@@ -117,6 +118,11 @@ local function boxesOf(course: Course): { Box }
 	local f = course.finish
 	table.insert(boxes, { x = f.x, y = f.y, z = f.z, size = P.EndSize, ax = 0, az = 0 })
 	return boxes
+end
+
+-- A cuántos studs bajo el inicio cuenta la caída en este recorrido.
+function ParkourGen.killDepthOf(course: Course): number
+	return course.killDepth or P.KillDepth
 end
 
 -- Suma de los huecos entre plataformas seguidas: lo mínimo que hay que recorrer en horizontal.

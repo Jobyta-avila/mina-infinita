@@ -97,7 +97,7 @@ function ParkourRun.sample(run: Run, pos: Vector3, t: number): (Event?, number?)
 	local jumped = not run.skipJump and last ~= nil
 	run.lastPos, run.lastT, run.skipJump = pos, t, false
 
-	local killY = run.origin.Y - P.StartDrop - P.KillDepth
+	local killY = run.origin.Y - P.StartDrop - ParkourGen.killDepthOf(run.course)
 	local onStart = standingOn(run.boxOf(0), pos)
 
 	if run.phase == "Ready" then

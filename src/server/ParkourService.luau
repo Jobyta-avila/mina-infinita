@@ -17,6 +17,7 @@ local ParkourFoso = require(script.Parent.ParkourFoso)
 local ParkourGeoda = require(script.Parent.ParkourGeoda)
 local ParkourEncantada = require(script.Parent.ParkourEncantada)
 local ParkourAurea = require(script.Parent.ParkourAurea)
+local ParkourCalzada = require(script.Parent.ParkourCalzada)
 local ParkourKit = require(script.Parent.ParkourKit)
 
 -- Temas de la caverna: cuánto más hondo queda el suelo, qué módulo la viste y con qué kit del place; margin (opcional):
@@ -36,6 +37,12 @@ local THEMES: { [string]: Theme } = {
 		dress = ParkourAurea.dress,
 		kit = "KitBovedaAurea",
 		margin = Config.ParkourAurea.Margin,
+	},
+	Calzada = {
+		depth = Config.ParkourCalzada.ExtraDepth,
+		dress = ParkourCalzada.dress,
+		kit = "KitCalzadaVolcanica",
+		margin = Config.ParkourCalzada.Margin,
 	},
 }
 local PlayerState = require(script.Parent.PlayerState)
@@ -193,7 +200,7 @@ local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Conf
 	grow(course.finish.x, course.finish.z, P.EndSize / 2)
 	minX, maxX = math.max(minX - margin, -limit), math.min(maxX + margin, limit)
 	minZ, maxZ = minZ - margin, maxZ + margin
-	local killY = -P.StartDrop - P.KillDepth
+	local killY = -P.StartDrop - ParkourGen.killDepthOf(course)
 	local floorTop = killY - 4 -- el torso de quien pisa el suelo queda bajo la línea de caída
 	if theme then
 		floorTop -= theme.depth -- abismo hondo: se cae más allá de la línea de caída
