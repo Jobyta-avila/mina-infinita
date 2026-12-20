@@ -521,7 +521,7 @@ Prompts.setup({
 			return
 		end
 		local to = portal:GetAttribute("PortalTo") :: number
-		local travel = TravelService.toPit(player, state, to, 1)
+		local travel = TravelService.toPlatform(player, state, to)
 		if travel == "NoSlot" then
 			Notify:FireClient(player, "NoSlot")
 		elseif travel == "Ok" then

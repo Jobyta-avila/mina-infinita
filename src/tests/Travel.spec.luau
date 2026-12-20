@@ -336,7 +336,7 @@ return {
 		cleanup(s, model)
 		t.eq(portals, 1)
 	end,
-	["por el portal se llega a una capa que existe"] = function(t)
+	["toPit llega a una capa que existe"] = function(t)
 		local player, model = fakePlayer()
 		local s = PlayerState.new(7008)
 		PitMemory.forPit(s.memory, 2).lo = 6
@@ -358,13 +358,45 @@ return {
 			breakAt(slot, layer, 2, 3)
 		end
 		TravelService.toSpawn(player, s)
-		TravelService.toDeepest(player, s, 1)
+		TravelService.toPit(player, s, 1, 10)
 		local position = model:GetPivot().Position
 		local expected = PitLayout.standPositionAt(slot, 10, 2, 3)
 		local around = blocksAround(slot, position)
 		cleanup(s, model)
 		t.truthy((position - expected).Magnitude < 0.01, "posición " .. tostring(position))
 		t.eq(around, 0)
+	end,
+	-- 2026-12-20: el menú de viajar y el portal dejan en la plataforma de arriba, como el marco del spawn.
+	["el menú de viajar sin la caverna abierta deja en la plataforma, aunque haya cavado hondo"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7015)
+		s.unlockedPit = 2
+		s.deepest[2] = 12
+		PitMemory.forPit(s.memory, 2).lo = 5
+		local result = TravelService.toDeepest(player, s, 2)
+		local slot = s.slot :: number
+		local distance = (model:GetPivot().Position - PitLayout.platformPosition(slot)).Magnitude
+		local pit, built = s.pit, PitService.currentPit(slot)
+		cleanup(s, model)
+		t.eq(result, "Ok")
+		t.eq(pit, 2)
+		t.eq(built, 2)
+		t.truthy(distance < 1, "lejos de la plataforma: " .. distance)
+	end,
+	["toPlatform (el portal) deja en la plataforma del pozo nuevo"] = function(t)
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7016)
+		s.unlockedPit = 2
+		TravelService.toPit(player, s, 1, 1)
+		local result = TravelService.toPlatform(player, s, 2)
+		local slot = s.slot :: number
+		local distance = (model:GetPivot().Position - PitLayout.platformPosition(slot)).Magnitude
+		local pit, built = s.pit, PitService.currentPit(slot)
+		cleanup(s, model)
+		t.eq(result, "Ok")
+		t.eq(pit, 2)
+		t.eq(built, 2)
+		t.truthy(distance < 1, "lejos de la plataforma: " .. distance)
 	end,
 	["con la capa 30 rota en una columna, el viaje deja en el inicio del parkour"] = function(t)
 		local player, model = fakePlayer()
@@ -391,7 +423,7 @@ return {
 		local s = PlayerState.new(7010)
 		s.deepest[1] = 10
 		PitMemory.forPit(s.memory, 1).lo = 5
-		TravelService.toDeepest(player, s, 1)
+		TravelService.toPit(player, s, 1, 10)
 		local slot = s.slot :: number
 		local position = model:GetPivot().Position
 		local around = blocksAround(slot, position)

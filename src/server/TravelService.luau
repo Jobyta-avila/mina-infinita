@@ -265,13 +265,18 @@ function TravelService.resetPits(state: PlayerState.State)
 	end
 end
 
--- La entrada de la mina deja al jugador en la plataforma sobre su Pozo 1.
-function TravelService.enterMine(player: Player, state: PlayerState.State): TravelResult
+-- Deja al jugador en la plataforma sobre la boca del pozo, nunca encima de los bloques (portal, menú de viajar).
+function TravelService.toPlatform(player: Player, state: PlayerState.State, pit: number): TravelResult
 	return travel(player, state, function()
-		TravelService.ensurePit(state, 1)
-		state.pit = 1
+		TravelService.ensurePit(state, pit)
+		state.pit = pit
 		return PitLayout.platformPosition(state.slot :: number)
 	end)
+end
+
+-- La entrada de la mina deja al jugador en la plataforma sobre su Pozo 1.
+function TravelService.enterMine(player: Player, state: PlayerState.State): TravelResult
+	return TravelService.toPlatform(player, state, 1)
 end
 
 -- La capa 30 de ese pozo tiene algún bloque roto: el jugador ya llegó a la caverna del parkour.
@@ -291,7 +296,8 @@ function TravelService.roomOpen(state: PlayerState.State, pit: number): boolean
 	return false
 end
 
--- Con la caverna abierta: a la meta si ya venció el parkour, si no al inicio. Si no, a la capa más honda.
+-- Menú de viajar. Con la caverna abierta: a la meta si ya venció el parkour, si no al inicio.
+-- Si no, a la plataforma de arriba, como por el marco del spawn (desde el 2026-12-20; antes, a la capa más honda).
 function TravelService.toDeepest(player: Player, state: PlayerState.State, pit: number): TravelResult
 	if TravelService.roomOpen(state, pit) then
 		return travel(player, state, function()
@@ -301,7 +307,7 @@ function TravelService.toDeepest(player: Player, state: PlayerState.State, pit: 
 			return if state.parkour[pit] then PitLayout.finishStand(slot, pit) else PitLayout.startStand(slot)
 		end)
 	end
-	return TravelService.toPit(player, state, pit, TravelService.deepestStartLayer(state, pit))
+	return TravelService.toPlatform(player, state, pit)
 end
 
 -- Sale del pozo sin mover al jugador (por ejemplo, al morir): el pozo queda como estaba.
