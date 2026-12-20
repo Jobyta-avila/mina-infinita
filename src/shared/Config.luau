@@ -133,6 +133,9 @@ Config.Pits = {
 		chestTier = 5,
 		portalColor = Color3.fromRGB(255, 100, 30),
 		parkourTheme = "Calzada", -- Calzada Volcánica: columnas de basalto sobre un lago de lava, balsas y un balcón con arco de lava
+		roomDecor = true,
+		decorTemplate = "SalaCalzada", -- balcón de la Calzada Volcánica con arco de lava (tools/build-calzada.luau)
+		decorColors = { Color3.fromRGB(255, 110, 30), Color3.fromRGB(150, 80, 220) }, -- lava y obsidiana morada
 		wallColor = Color3.fromRGB(35, 28, 26),
 		wallMaterial = Enum.Material.Basalt,
 	},

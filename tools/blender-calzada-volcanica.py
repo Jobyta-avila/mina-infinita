@@ -510,6 +510,10 @@ def finish_mass(m, rnd):
     loft(m, [[Vector((p.x, p.y, LAVA_Y + 0.35)) for p in rings[-1]], [Vector((p.x, p.y, LAVA_Y - 0.1)) + flat(p - P(FX, FZ, 0)) * 1.2 for p in rings[-1]]],
          [LAVA_D], rnd)
     bov.balcony_stone(m, rnd)
+
+
+def meta_columns(m, rnd):
+    """Columnas altas a los lados y detrás del balcón (van con Cal_Columnas: la meta no sube de su piso)."""
     for k in range(12):                                            # columnas altas a los lados y detrás del balcón
         a = k * math.tau / 12 + rnd.uniform(-0.12, 0.12)
         r = rnd.uniform(1.8, 2.8)
@@ -632,6 +636,7 @@ def build(folder):
     rep, fra, cols, casc = en.Mesh(), en.Mesh(), en.Mesh(), en.Mesh()
     build_ledges(rep, fra, wall_tree, random.Random(SEED + 400))
     ncols = far_columns(cols, random.Random(SEED + 401), wall_tree)
+    meta_columns(cols, random.Random(SEED + 404))
     cascades(casc, random.Random(SEED + 402), wall_tree)
     made += [("Cal_Repisas", rep), ("Cal_Marcos", fra), ("Cal_Columnas", cols), ("Cal_Cascadas", casc)]
     lakes = [en.Mesh(), en.Mesh()]
