@@ -4,3 +4,12 @@
 assets/models/modelos.blend1
 assets/models/*.fbm/
 assets/marketing/raw/clips/
+
+# Python y Blender
+__pycache__/
+*.pyc
+*.blend1
+
+# Windows
+Thumbs.db
+desktop.ini
