@@ -109,7 +109,7 @@ Config.Pits = {
 		wallMaterial = Enum.Material.Slate,
 		roomDecor = true,
 		parkourTheme = "Aurea", -- Bóveda Áurea: islas de roca con vetas, cadenas y un balcón con arco dorado
-		decorTemplate = "SalaDecor3", -- con marco del portal y barriles
+		decorTemplate = "SalaBoveda", -- balcón de la Bóveda Áurea con arco dorado (tools/build-boveda.luau)
 		decorColors = { Color3.fromRGB(255, 170, 40), Color3.fromRGB(205, 85, 30) }, -- ámbar y cobre
 	},
 	{
@@ -410,7 +410,6 @@ Config.ParkourAurea = {
 	MotesHigh = 30,
 	MotesRate = 14,
 	LightScale = 1, -- multiplica el brillo de las luces del kit
-	StartBrightness = 0.35, -- luz que queda en el inicio
 }
 
 Config.ParkourEncantada = {

@@ -13,6 +13,8 @@ local ParkourRun = require(ServerScriptService.Server.ParkourRun)
 
 local SLOT = 15
 local P = Config.Parkour
+local LIFT = 0.05
+local WALL = 2
 
 -- La tabla del diseño: x, y, z, lado.
 local DESIGN = {
@@ -57,6 +59,10 @@ local function boxes(parkour: Instance): { [number]: BasePart }
 	end
 	out[n + 1] = parkour:FindFirstChild("Meta") :: BasePart
 	return out
+end
+
+local function stopName(i: number, n: number): string
+	return if i == 0 then "Aur_Inicio" elseif i == n + 1 then "Aur_Meta" else "Aur_P" .. i
 end
 
 -- Arma el Pozo 3 sin el kit (lo saca un momento del place si está).
@@ -161,6 +167,160 @@ return {
 			run.phase = "Running"
 			run.startT = 0
 			t.eq(ParkourRun.sample(run, bottom, 2), "Fell", "con intento")
+		end)
+	end,
+	["el place tiene KitBovedaAurea y calza con el recorrido del Pozo 3"] = function(t)
+		t.truthy(ServerStorage:FindFirstChild("KitBovedaAurea"), "falta el kit en el place (tools/build-boveda.luau)")
+		t.truthy(ServerStorage.Modelos:FindFirstChild("SalaBoveda"), "falta la plantilla del balcón en el place")
+		withPit(3, function(parkour)
+			t.truthy((parkour:FindFirstChild("BovedaAurea") :: Instance):FindFirstChild("Aur_Inicio"), "el kit no calzó con el recorrido")
+		end)
+	end,
+	["el kit calza: piezas en su lugar, cajas invisibles que siguen chocando"] = function(t)
+		t.truthy(ServerStorage:FindFirstChild("KitBovedaAurea"), "falta el kit en el place")
+		withPit(3, function(parkour)
+			local folder = parkour:FindFirstChild("BovedaAurea") :: Instance
+			local n = #ParkourCourses[3].platforms
+			local list = boxes(parkour)
+			for i = 0, n + 1 do
+				local box = list[i]
+				t.eq(box.Transparency, 1, "la caja " .. i .. " se ve")
+				t.eq(box.CanCollide, true, "la caja " .. i .. " no choca")
+				local piece = folder:FindFirstChild(stopName(i, n)) :: BasePart
+				t.truthy(piece, "falta " .. stopName(i, n))
+				-- las losas quedan apenas sobre la caja; los lingotes de encima asoman hasta 0,7
+				local top = piece.Position.Y + piece.Size.Y / 2
+				local floor = box.Position.Y + box.Size.Y / 2 + LIFT
+				t.truthy(top >= floor - 0.12 and top <= floor + 0.7, stopName(i, n) .. " arriba: " .. (top - floor))
+				local half = box.Size.X / 2
+				for _, axis in { "X", "Z" } do
+					local lo = piece.Position[axis] - piece.Size[axis] / 2
+					local hi = piece.Position[axis] + piece.Size[axis] / 2
+					t.truthy(lo <= box.Position[axis] - half + 0.01 and hi >= box.Position[axis] + half - 0.01, stopName(i, n) .. " no cubre la caja en " .. axis)
+				end
+			end
+		end)
+	end,
+	["nada del kit choca, se toca ni se detecta; solo la barrera del inicio choca"] = function(t)
+		withPit(3, function(parkour)
+			local folder = parkour:FindFirstChild("BovedaAurea") :: Instance
+			local count = 0
+			for _, d in folder:GetDescendants() do
+				if d:IsA("BasePart") then
+					count += 1
+					t.eq(d.Anchored, true, d.Name)
+					t.eq(d.CanTouch, false, d.Name)
+					if d.Name == "BarreraInicio" then
+						t.eq(d.CanCollide, true)
+						t.eq(d.Transparency, 1)
+					else
+						t.eq(d.CanCollide, false, d.Name .. " choca")
+						t.eq(d.CanQuery, false, d.Name)
+					end
+				end
+			end
+			t.truthy(count >= 30 and count <= 60, "piezas: " .. count)
+		end)
+	end,
+	["el kit queda dentro del espacio del pozo"] = function(t)
+		local kit = ServerStorage:FindFirstChild("KitBovedaAurea")
+		t.truthy(kit, "falta el kit en el place")
+		local roof = ParkourCourses[3].roof
+		for _, piece in (kit :: Instance):GetChildren() do
+			if piece:IsA("BasePart") then
+				local spot = piece:GetAttribute("Lugar") :: Vector3
+				t.truthy(math.abs(spot.X) + piece.Size.X / 2 <= 61.01, piece.Name .. " se sale del pozo en X")
+				-- la chimenea rodea el tubo del pozo, que sigue para arriba
+				if piece.Name ~= "Aur_Chimenea" then
+					t.truthy(spot.Y + piece.Size.Y / 2 <= roof + WALL + 0.01, piece.Name .. " pasa la bóveda")
+				end
+			end
+		end
+	end,
+	["pocas luces y partículas, sin neón; los efectos quedan dentro de la sala"] = function(t)
+		withPit(3, function(parkour, slot)
+			local lights, emitters, neon = 0, 0, 0
+			for _, d in parkour:GetDescendants() do
+				if d:IsA("PointLight") then
+					lights += 1
+					t.eq(d.Shadows, false, d.Name)
+				elseif d:IsA("ParticleEmitter") then
+					emitters += 1
+				elseif d:IsA("BasePart") and d.Material == Enum.Material.Neon then
+					neon += 1
+				end
+			end
+			t.truthy(lights >= 6 and lights <= 10, "luces en la caverna: " .. lights)
+			t.truthy(emitters <= 4, "partículas en la caverna: " .. emitters)
+			t.eq(neon, 0)
+			local decor = slot:FindFirstChild("Decor") :: Instance
+			local roomLights = 0
+			for _, d in decor:GetDescendants() do
+				if d:IsA("PointLight") then
+					roomLights += 1
+				end
+			end
+			t.truthy(roomLights >= 1 and roomLights <= 3, "luces en el balcón: " .. roomLights)
+		end)
+	end,
+	["el balcón: arco sobre el portal, pedestal del cofre, baranda y escalera que chocan"] = function(t)
+		t.truthy(ServerStorage.Modelos:FindFirstChild("SalaBoveda"), "falta la plantilla en el place")
+		withPit(3, function(_, slot)
+			local decor = slot:FindFirstChild("Decor") :: Instance
+			local arch = decor:FindFirstChild("Balcon_Arco") :: BasePart
+			local pedestal = decor:FindFirstChild("Balcon_Pedestal") :: BasePart
+			t.truthy(arch and pedestal, "faltan piezas")
+			local portal = PitLayout.portalSpot(SLOT, 3)
+			t.near(arch.Position.X, portal.X, 0.2)
+			t.near(arch.Position.Z, portal.Z, 0.2)
+			t.eq(arch.CanCollide, true)
+			local chest = PitLayout.chestSpot(SLOT, 3, true)
+			t.near(pedestal.Position.Y + pedestal.Size.Y / 2, chest.Y, 0.15)
+			for _, name in { "Balcon_Baranda", "Balcon_Escalera", "Balcon_Pedestal" } do
+				local part = decor:FindFirstChild(name) :: BasePart
+				t.truthy(part and part.CanCollide, name)
+			end
+			for _, name in { "Balcon_Adornos", "Balcon_Velo" } do
+				local part = decor:FindFirstChild(name) :: BasePart
+				t.truthy(part, "falta " .. name)
+				t.eq(part.CanCollide, false, name .. " choca")
+			end
+		end)
+	end,
+	["se llega al portal y al cofre sin chocar con el balcón"] = function(t)
+		withPit(3, function(_, slot)
+			local decor = slot:FindFirstChild("Decor") :: Instance
+			local solids = {}
+			for _, d in decor:GetChildren() do
+				if d:IsA("BasePart") and d.CanCollide then
+					table.insert(solids, d)
+				end
+			end
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Include
+			params.FilterDescendantsInstances = solids
+			local center = PitLayout.finishCenter(SLOT, 3)
+			local portal = PitLayout.portalSpot(SLOT, 3)
+			for _, h in { 1, 3, 5 } do
+				local from = center + Vector3.new(0, h, -11)
+				t.eq(workspace:Raycast(from, portal + Vector3.new(0, h, 0) - from, params), nil, "algo tapa el portal a " .. h)
+			end
+			t.eq(workspace:Raycast(portal + Vector3.new(0, 9, 0), Vector3.new(0, -9.5, 0), params), nil, "el arco cae sobre el portal")
+			local chest = PitLayout.chestSpot(SLOT, 3, true)
+			local from = center + Vector3.new(0, 2.5, -11)
+			t.eq(workspace:Raycast(from, chest + Vector3.new(2.5, 1.7, 0) - from, params), nil, "algo tapa el cofre")
+			-- la escalera sube del borde de la meta al piso del balcón: se pisa de arriba
+			local step = workspace:Raycast(center + Vector3.new(0, 4, -13.2), Vector3.new(0, -8, 0), params)
+			t.truthy(step and step.Instance.Name == "Balcon_Escalera", "no hay escalón frente al balcón")
+		end)
+	end,
+	["el velo del arco se enciende solo cuando se abre el portal"] = function(t)
+		withPit(3, function(_, slot)
+			local veil = (slot:FindFirstChild("Decor") :: Instance):FindFirstChild("Balcon_Velo") :: BasePart
+			t.truthy(veil, "falta el velo")
+			t.eq(veil.Transparency, 1, "el velo se ve antes de abrir el portal")
+			t.truthy(PitService.openPortal(SLOT, 1, "Viajar"), "no se abrió el portal")
+			t.eq(veil.Transparency, 0, "el velo no se encendió")
 		end)
 	end,
 }

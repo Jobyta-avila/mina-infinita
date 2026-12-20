@@ -140,11 +140,9 @@ function ParkourAurea.dress(parkour: Instance, origin: Vector3, box: Kit.Box, pi
 		wall.CanCollide = true
 		for i = 0, #pieces do
 			pieces[i].Transparency = 1
-			-- solo el inicio conserva una luz suave; la meta la alumbran el cofre y las runas
+			-- las cajas no llevan luz propia: el inicio lo alumbran los faroles y braseros de la entrada, la meta el portal
 			local light = pieces[i]:FindFirstChildOfClass("PointLight")
-			if light and i == 0 then
-				light.Brightness = E.StartBrightness
-			elseif light then
+			if light then
 				light:Destroy()
 			end
 		end
