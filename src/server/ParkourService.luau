@@ -16,6 +16,7 @@ local ParkourRun = require(script.Parent.ParkourRun)
 local ParkourFoso = require(script.Parent.ParkourFoso)
 local ParkourGeoda = require(script.Parent.ParkourGeoda)
 local ParkourEncantada = require(script.Parent.ParkourEncantada)
+local ParkourAurea = require(script.Parent.ParkourAurea)
 local ParkourKit = require(script.Parent.ParkourKit)
 
 -- Temas de la caverna: cuánto más hondo queda el suelo, qué módulo la viste y con qué kit del place; margin (opcional):
@@ -29,6 +30,12 @@ local THEMES: { [string]: Theme } = {
 		dress = ParkourEncantada.dress,
 		kit = "KitGeodaEncantada",
 		margin = Config.ParkourEncantada.Margin,
+	},
+	Aurea = {
+		depth = Config.ParkourAurea.ExtraDepth,
+		dress = ParkourAurea.dress,
+		kit = "KitBovedaAurea",
+		margin = Config.ParkourAurea.Margin,
 	},
 }
 local PlayerState = require(script.Parent.PlayerState)

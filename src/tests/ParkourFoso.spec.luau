@@ -123,15 +123,15 @@ end
 return {
 	["solo el Pozo 1 tiene el tema Foso"] = function(t)
 		t.eq(Config.Pits[1].parkourTheme, "Foso")
-		t.eq(Config.Pits[3].parkourTheme, nil)
+		t.eq(Config.Pits[4].parkourTheme, nil) -- el Pozo 3 tiene la Bóveda Áurea desde el 2026-12-20
 	end,
-	["el foso del Pozo 1 baja 60 más y el del Pozo 3 queda igual"] = function(t)
+	["el foso del Pozo 1 baja 60 más y el del Pozo 4 queda igual"] = function(t)
 		local base = PitLayout.courseOrigin(SLOT).Y - P.StartDrop - P.KillDepth - 4
 		withPit(1, function(parkour)
 			t.near(floorTop(parkour), base - 60, 0.01, "Pozo 1")
 		end)
-		withPit(3, function(parkour)
-			t.near(floorTop(parkour), base, 0.01, "Pozo 3")
+		withPit(4, function(parkour)
+			t.near(floorTop(parkour), base, 0.01, "Pozo 4")
 		end)
 	end,
 	-- Las demás pruebas usan un kit de bloques si falta el del place; esta no: el 2026-12-19 el KitVia se perdió del place
