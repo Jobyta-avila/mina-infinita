@@ -634,6 +634,9 @@ local function sampleParkour(player: Player, now: number)
 		character:PivotTo(CFrame.new(PitLayout.startStand(slot)))
 		ParkourRun.respawned(run, now)
 		Analytics.parkourFall(player, state, pit)
+	elseif event == "Lost" then
+		character:PivotTo(CFrame.new(PitLayout.startStand(slot)))
+		ParkourRun.respawned(run, now)
 	elseif event == "Finished" and value then
 		local first, best = ParkourService.record(state, pit, value)
 		if first == nil then

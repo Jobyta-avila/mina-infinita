@@ -12,7 +12,9 @@ local P = Config.Parkour
 
 -- center: centro de la cara superior; size: tamaño de la pieza.
 export type Box = { center: Vector3, size: Vector3 }
-export type Event = "Started" | "Fell" | "Finished" | "Invalid" | "Cancelled"
+-- Lost: cayó al abismo sin un intento en marcha (después de la meta, de una trampa o al bajar a la meta por el portal):
+-- se lo devuelve al inicio igual, pero no cuenta como caída.
+export type Event = "Started" | "Fell" | "Lost" | "Finished" | "Invalid" | "Cancelled"
 export type Phase = "Ready" | "Running"
 
 export type Run = {
@@ -99,6 +101,15 @@ function ParkourRun.sample(run: Run, pos: Vector3, t: number): (Event?, number?)
 	local onStart = standingOn(run.boxOf(0), pos)
 
 	if run.phase == "Ready" then
+		if pos.Y < killY then
+			if run.fallen then
+				return nil, nil -- sigue cayendo hasta que el servidor lo devuelva
+			end
+			run.fallen = true
+			run.wasOnStart = false
+			return "Lost", nil
+		end
+		run.fallen = false
 		if run.wasOnStart and not onStart and pos.Y >= killY and pos.Y < run.origin.Y then
 			run.phase = "Running"
 			run.startT = t

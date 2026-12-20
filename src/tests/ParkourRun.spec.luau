@@ -157,6 +157,26 @@ return {
 		t.eq(ParkourRun.sample(run, deep - Vector3.new(0, 10, 0), t1 + 0.1), nil)
 		t.eq(run.falls, 1)
 	end,
+	-- 2026-12-20: en el Pozo 2, quien caía al abismo sin un intento en marcha (después de llegar a la meta, después de
+	-- una trampa o al bajar por el portal a la meta) se quedaba en el fondo: solo se devolvía al inicio con "Fell".
+	["caer después de llegar a la meta también lo devuelve, sin contar caída"] = function(t)
+		local run = newRun(1)
+		local events, _, t1 = walk(run, LINE, 0.1)
+		t.eq(events[#events], "Finished")
+		local deep = ORIGIN + Vector3.new(0, TOP - P.KillDepth - 1, 50)
+		t.eq(ParkourRun.sample(run, deep, t1 + 0.1), "Lost")
+		t.eq(ParkourRun.sample(run, deep - Vector3.new(0, 10, 0), t1 + 0.2), nil, "una sola vez hasta que lo devuelvan")
+		t.eq(run.falls, 0)
+		t.eq(run.phase, "Ready")
+		ParkourRun.respawned(run, t1 + 0.3)
+		t.eq(ParkourRun.sample(run, deep, t1 + 0.4), "Lost", "si vuelve a caer, se lo devuelve otra vez")
+	end,
+	["caer después de una trampa también lo devuelve"] = function(t)
+		local run = newRun(1)
+		local events, _, t1 = walk(run, { at(0, 0), at(10, 10), at(10, 32, 2), at(0, 32) }, 0.1)
+		t.truthy(has(events, "Invalid"), table.concat(events, ","))
+		t.eq(ParkourRun.sample(run, ORIGIN + Vector3.new(0, TOP - P.KillDepth - 1, 32), t1 + 0.1), "Lost")
+	end,
 	["volver al inicio después de caer no cuenta como trampa"] = function(t)
 		local run = newRun(1)
 		local _, _, t1 = walk(run, { at(0, 0), at(0, 20), at(0, 32) }, 0.1)
