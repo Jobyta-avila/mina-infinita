@@ -35,6 +35,13 @@ return {
 		t.eq(RoomDecor.templateName(def), "SalaBoveda")
 		t.eq(RoomDecor.templateName(Config.Pits[2]), "SalaSantuario") -- la Geoda Encantada trae su santuario
 	end,
+	["el Pozo 4 lleva el balcón de la Calzada Volcánica"] = function(t)
+		local def = Config.Pits[4]
+		t.eq(def.roomDecor, true)
+		t.eq(def.decorTemplate, "SalaCalzada")
+		t.eq(#(def.decorColors or {}), 2)
+		t.eq(RoomDecor.templateName(def), "SalaCalzada")
+	end,
 	["el Pozo 3 se arma con Decor y el cofre sobre el pedestal"] = function(t)
 		PitService.build(SLOT, OWNER, 3, 1, 1)
 		local decor = slotFolder():FindFirstChild("Decor")
@@ -47,7 +54,7 @@ return {
 	["el Pozo 2 lleva decoración con dos colores"] = function(t)
 		t.eq(Config.Pits[2].roomDecor, true)
 		t.eq(#(Config.Pits[2].decorColors or {}), 2)
-		t.eq(Config.Pits[4].roomDecor, nil)
+		t.eq(Config.Pits[5].roomDecor, nil)
 	end,
 	["el cofre elevado queda a la altura del pedestal"] = function(t)
 		local floor = PitLayout.finishCenter(1, 1).Y
@@ -61,7 +68,7 @@ return {
 		t.eq(RoomDecor.crystalColor(def, 1), colors[1])
 		t.eq(RoomDecor.crystalColor(def, 2), colors[2])
 		t.eq(RoomDecor.crystalColor(def, 3), colors[1])
-		t.eq(RoomDecor.crystalColor(Config.Pits[4], 1), RoomDecor.DEFAULT_CRYSTAL)
+		t.eq(RoomDecor.crystalColor(Config.Pits[5], 1), RoomDecor.DEFAULT_CRYSTAL)
 	end,
 	["el Pozo 2 se arma con Decor, cofre en el pedestal y destellos"] = function(t)
 		PitService.build(SLOT, OWNER, 2, 1, 1)
@@ -91,15 +98,15 @@ return {
 		PitService.clear(SLOT)
 		t.eq(on, false)
 	end,
-	["el Pozo 4 no lleva decoración y el cofre queda en el suelo"] = function(t)
-		PitService.build(SLOT, OWNER, 4, 1, 1)
+	["el Pozo 5 no lleva decoración y el cofre queda en el suelo"] = function(t)
+		PitService.build(SLOT, OWNER, 5, 1, 1)
 		local decor = slotFolder():FindFirstChild("Decor")
 		local base = PitService.chest(SLOT) :: BasePart
 		local bottom = base.Position.Y - base.Size.Y / 2
 		local fx = chestFx()
 		PitService.clear(SLOT)
 		t.eq(decor, nil)
-		t.near(bottom, PitLayout.finishCenter(SLOT, 4).Y, 0.01)
+		t.near(bottom, PitLayout.finishCenter(SLOT, 5).Y, 0.01)
 		t.eq(fx, nil)
 	end,
 	["la estación del Pozo 1 calza con el cofre y el portal, y nada choca"] = function(t)

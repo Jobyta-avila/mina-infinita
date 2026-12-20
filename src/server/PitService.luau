@@ -743,11 +743,14 @@ function PitService.openPortal(slot: number, ownerUserId: number, actionText: st
 	light.Brightness = 2
 	light.Parent = portal
 	CollectionService:AddTag(portal, "Portal")
-	-- el velo dorado del arco de la Bóveda Áurea se enciende con el portal
+	-- lo que llena el arco del balcón se enciende con el portal: el velo dorado de la Bóveda Áurea (Pozo 3) o la lava
+	-- de la Calzada Volcánica (Pozo 4)
 	local decor = slotFolder(slot):FindFirstChild("Decor")
-	local veil = decor and decor:FindFirstChild("Balcon_Velo")
-	if veil and veil:IsA("BasePart") then
-		veil.Transparency = 0
+	for _, name in { "Balcon_Velo", "Balcon_Lava" } do
+		local veil = decor and decor:FindFirstChild(name)
+		if veil and veil:IsA("BasePart") then
+			veil.Transparency = 0
+		end
 	end
 	portal.Parent = slotFolder(slot)
 	return portal

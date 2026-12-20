@@ -32,7 +32,7 @@ export type PitDef = {
 	roomDecor: boolean?, -- copia ServerStorage.Modelos.SalaDecor en la sala del fondo; nil = sala lisa
 	decorColors: { Color3 }?, -- dos colores para cristales y grietas de la decoración
 	decorTemplate: string?, -- plantilla en ServerStorage.Modelos; nil = "SalaDecor"
-	parkourTheme: string?, -- aspecto de la caverna del parkour: "Foso" (ParkourFoso), "Geoda" (ParkourGeoda) o "Encantada" (ParkourEncantada) o "Aurea" (ParkourAurea); nil = bloques lisos
+	parkourTheme: string?, -- aspecto de la caverna del parkour: "Foso" (ParkourFoso), "Geoda" (ParkourGeoda) o "Encantada" (ParkourEncantada) o "Aurea" (ParkourAurea) o "Calzada" (ParkourCalzada); nil = bloques lisos
 }
 
 export type UpgradeDef = {
@@ -132,6 +132,10 @@ Config.Pits = {
 		portalTo = 5,
 		chestTier = 5,
 		portalColor = Color3.fromRGB(255, 100, 30),
+		parkourTheme = "Calzada", -- Calzada Volcánica: columnas de basalto sobre un lago de lava, balsas y un balcón con arco de lava
+		roomDecor = true,
+		decorTemplate = "SalaCalzada", -- balcón de la Calzada Volcánica con arco de lava (tools/build-calzada.luau)
+		decorColors = { Color3.fromRGB(255, 110, 30), Color3.fromRGB(150, 80, 220) }, -- lava y obsidiana morada
 		wallColor = Color3.fromRGB(35, 28, 26),
 		wallMaterial = Enum.Material.Basalt,
 	},
@@ -409,6 +413,20 @@ Config.ParkourAurea = {
 	MotesLow = -50, -- polvo dorado entre estas alturas
 	MotesHigh = 30,
 	MotesRate = 14,
+	LightScale = 1, -- multiplica el brillo de las luces del kit
+}
+
+-- Calzada Volcánica (tema "Calzada", el del Pozo 4; ver "Diseño técnico - Calzada Volcánica del Pozo 4").
+Config.ParkourCalzada = {
+	ExtraDepth = 6, -- el suelo queda bajo la lava: nadie se para sobre la línea de caída (el recorrido usa killDepth = 7)
+	Margin = 24, -- de la caja del recorrido a las paredes: una cámara ancha, como la del Pozo 3
+	LavaY = -22, -- superficie del lago de lava, desde el origen del recorrido
+	LavaColor = Color3.fromRGB(255, 110, 30),
+	CavernColor = Color3.fromRGB(34, 32, 32), -- basalto: las piezas lisas que quedan detrás de la roca del kit
+	FloorColor = Color3.fromRGB(60, 20, 8),
+	EmberLow = -22, -- brasas que suben desde la lava hasta esta altura
+	EmberHigh = 20,
+	EmberRate = 16,
 	LightScale = 1, -- multiplica el brillo de las luces del kit
 }
 
