@@ -1,0 +1,8 @@
+// node shot.js <carpeta de salida> [nombre...]: dibuja las pantallas para revisarlas
+const fs=require('fs'),{execFileSync}=require('child_process'),J=require('./menu.js'),R=require('./res.js'),out=process.argv[2],only=process.argv.slice(3),S=J.state;
+const E=['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','C:/Program Files/Google/Chrome/Application/chrome.exe'].find(f=>fs.existsSync(f));
+const go=(n,dev,s,k=1)=>{if(only.length&&!only.includes(n))return;const svg=J.screenSvg(dev,s),[w,h]=J.SIZE[dev],png=`${out}/${n}.png`;fs.rmSync(png,{force:true});fs.writeFileSync(`${out}/${n}.html`,`<meta charset="utf-8"><style>${R.font}body{margin:0}</style>`+R.fill(svg));execFileSync(E,['--headless=new','--disable-gpu','--hide-scrollbars',`--user-data-dir=${out}/prof-${n}`,`--force-device-scale-factor=${k}`,`--window-size=${Math.max(w,600)},${h}`,`--screenshot=${png}`,`file:///${out}/${n}.html`],{stdio:'ignore'});for(let t=Date.now();!fs.existsSync(png)&&Date.now()-t<20000;)Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,200)};
+const P={tab:'mejoras'},late={crystals:412,unlocked:9,start:6,best:9,money:4.2e18,bag:180,perks:{Fuerza:10,Tasador:10,Capital:10,Auto:1,Mochila:4,Reliquias:2}};
+go('pc1','pc',S());go('pc2','pc',S(P));go('pc3','pc',S({...late,confirm:true}));go('pc4','pc',S({...late,...P,focus:'start'}));go('pc5','pc',S({unlocked:2,start:2,best:2,crystals:3}));
+go('mov1','movil',S({bag:40}),2);go('mov2','movil',S(P),2);go('mov3','movil',S({...P,scroll:999}),2);go('mov4','movil',S({unlocked:1,best:1,crystals:0}),2);
+go('ver1','vertical',S({bag:40}),1.6);go('ver2','vertical',S(P),1.6);go('ver3','vertical',S({...P,scroll:999}),1.6);

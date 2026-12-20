@@ -1,0 +1,11 @@
+// node build.js: genera ../prototipo.html y los SVG editables de ../svg
+const fs=require('fs'),p=require('path'),J=require('./menu.js'),R=require('./res.js'),rd=f=>fs.readFileSync(p.join(__dirname,f),'utf8'),S=J.state;
+const M=Object.fromEntries(Object.entries(R.M).filter(([k])=>/^(mon_|min_|ico_(money|crystal|lantern|portal|album|daily|music|pick|backpack)$|esc_spawn$)/.test(k)));
+fs.writeFileSync(p.join(__dirname,'../prototipo.html'),rd('pagina.html').replace('@@FONT@@',()=>R.font).replace('@@HUD@@',()=>rd('../../propuestas-hud/fuente/lib.js')).replace('@@MEJ@@',()=>rd('../../propuestas-mejoras/fuente/menu.js')).replace('@@MENU@@',()=>rd('menu.js')).replace('@@IMG@@',()=>JSON.stringify(M)));
+const w=(n,s)=>fs.writeFileSync(p.join(__dirname,'../svg',n+'.svg'),R.fill(s)),E0={carry:{}},ONE={prog:{...S().prog,2:{Cuarzo:300,Amatista:150,Esmeralda:45}},carry:{Roca:12}};
+w('1-PC-Con-minerales',J.screenSvg('pc',S()));w('2-PC-Exhibido',J.screenSvg('pc',S({sel:1})));w('3-PC-Nada-que-depositar',J.screenSvg('pc',S({...E0,sel:5})));w('4-Consola',J.screenSvg('consola',S({focus:'deposit'})));
+w('5-Movil-acostado',J.screenSvg('movil',S()));w('6-Movil-acostado-Exhibido',J.screenSvg('movil',S(ONE)));w('7-Movil-de-pie',J.screenSvg('vertical',S()));w('8-Movil-de-pie-Nada',J.screenSvg('vertical',S({...E0,sel:7})));
+const P=S(),c=[['Casilla/Exhibido',J.tile(P,1,'pc')],['Casilla/Elegida',J.tile(P,2,'pc')],['Casilla/Puedes-depositar',J.tile(P,3,'pc')],['Casilla/Por-empezar',J.tile(P,4,'pc')],['Casilla/Foco',J.tile(S({focus:'mon-5'}),5,'pc')],['Ficha/Con-minerales',J.detail(P,'pc')],['Ficha/Exhibido',J.detail(S({sel:1}),'pc')],['Ficha/Nada-que-depositar',J.detail(S({...E0,sel:6}),'pc')]];
+let x=40,y=60,rh=0,b='';for(const[n,k]of c){if(x+k.w>1860){x=40;y+=rh+50;rh=0}b+=`<g id="${n}" transform="translate(${x},${y})">${k.svg}</g>`;x+=k.w+40;rh=Math.max(rh,k.h)}
+w('9-Componentes',`<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="${y+rh+60}" viewBox="0 0 1900 ${y+rh+60}"><rect width="1900" height="${y+rh+60}" fill="#231E31"/>${b}</svg>`);
+console.log(fs.statSync(p.join(__dirname,'../prototipo.html')).size/1e6,fs.readdirSync(p.join(__dirname,'../svg')).map(f=>f+' '+Math.round(fs.statSync(p.join(__dirname,'../svg',f)).size/1024)).join('\n'));

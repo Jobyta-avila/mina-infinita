@@ -1,0 +1,3 @@
+const fs=require('fs'),p=require('path'),D=__dirname,b=(f,t)=>`data:image/${t};base64,`+fs.readFileSync(f).toString('base64'),M={esc_spawn:b(p.join(D,'recursos/esc_spawn.jpg'),'jpeg')};
+for(const d of['../../propuestas-hud/iconos','../iconos'])for(const f of fs.readdirSync(p.join(D,d)))if(/\.png$/.test(f))M[f.slice(0,-4)]=b(p.join(D,d,f),'png');
+module.exports={M,fill:s=>s.replace(/@@(\w+)@@/g,(_,k)=>{if(!M[k])throw Error('falta '+k);return M[k]}),font:`@font-face{font-family:"Fredoka One";src:url(data:font/ttf;base64,${fs.readFileSync(p.join(D,'recursos/FredokaOne-Regular.ttf')).toString('base64')})}`};

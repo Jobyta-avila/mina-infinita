@@ -1,0 +1,3 @@
+const fs=require('fs'),{execFileSync}=require('child_process');const H=require('./lib.js'),R=require('./res.js');
+const E=['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','C:/Program Files/Google/Chrome/Application/chrome.exe'].find(f=>fs.existsSync(f));
+module.exports=(name,svg,w,h,k=1)=>{fs.writeFileSync(`t_${name}.html`,`<meta charset="utf-8"><style>${R.font}body{margin:0;background:#567}</style>`+R.fill(svg));execFileSync(E,['--headless=new','--disable-gpu','--hide-scrollbars',`--user-data-dir=${__dirname}/prof`,`--force-device-scale-factor=${k}`,`--window-size=${w},${h}`,`--screenshot=${__dirname}/s_${name}.png`,`file:///${__dirname.replace(/\\/g,'/')}/t_${name}.html`],{stdio:'ignore'});};

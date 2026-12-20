@@ -1,0 +1,2 @@
+const fs=require('fs'),R=require('./res.js');const M={...R.M,esc_hud_actual:'data:image/jpeg;base64,'+fs.readFileSync('out/esc_hud_actual.jpg').toString('base64')};
+let h=fs.readFileSync('page.html','utf8').replace('@@FONT@@',()=>R.font).replace('@@LIB@@',()=>fs.readFileSync('lib.js','utf8')).replace('@@IMG@@',()=>JSON.stringify(M));fs.mkdirSync('web',{recursive:true});fs.writeFileSync('web/index.html',h);console.log((h.length/1e6).toFixed(2)+' MB');
