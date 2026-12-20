@@ -54,6 +54,9 @@ for _, pit in pits do
 	table.insert(lines, string.format("\t\tseed = %d,", c.seed))
 	table.insert(lines, string.format("\t\thandTuned = %s,", tostring(c.handTuned == true)))
 	table.insert(lines, string.format("\t\tminTime = %s,", num(c.minTime)))
+	if c.roof then
+		table.insert(lines, string.format("\t\troof = %s,", num(c.roof)))
+	end
 	table.insert(lines, string.format("\t\tfinish = { x = %s, y = %s, z = %s },", num(c.finish.x), num(c.finish.y), num(c.finish.z)))
 	table.insert(lines, "\t\tplatforms = {")
 	for _, p in c.platforms do

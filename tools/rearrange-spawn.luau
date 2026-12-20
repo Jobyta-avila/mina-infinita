@@ -1,3 +1,5 @@
+-- NO CORRER (15 dic 2026): borraría la fuente nueva (Spawn.Ambiente) y volvería a mostrar los caminos viejos bajo
+-- Spawn.CaminosLosas. Ver "Diseño técnico - Rediseño de la fuente" y "Diseño técnico - Caminos de losas del spawn".
 -- Layout del campamento del spawn (ver "Diseño técnico - Layout del spawn" en el vault).
 -- Uso: en Studio, modo edición (Studio MCP o barra de comandos). Edita el lugar abierto; Rojo no lo sincroniza.
 -- Se puede correr las veces que haga falta: mueve los puestos a posiciones fijas y rehace Spawn.Caminos y

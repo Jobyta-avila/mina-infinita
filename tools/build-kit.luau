@@ -1,4 +1,5 @@
 --!nocheck
+-- (El KitFoso ya no se usa: desde 2026-12-15 el Pozo 1 lleva KitVia, de tools/build-via.js.)
 -- Arma los kits de Blender (ServerStorage.KitFoso, KitGeoda y KitTaller) con lo que el importador 3D
 -- dejó en Workspace (Foso_Kit, Geoda_Kit y Taller_Kit, de tools/blender-foso.py, blender-geoda.py y blender-taller.py).
 -- Correr en Studio (modo edición) con la barra de comandos o execute_luau. Un kit que ya existe no se toca.
