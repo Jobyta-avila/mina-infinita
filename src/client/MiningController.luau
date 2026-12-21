@@ -20,6 +20,7 @@ local VetaArt = require(script.Parent.VetaArt)
 
 local FloatingText = require(script.Parent.FloatingText)
 local HitEffects = require(script.Parent.HitEffects)
+local PickAnimator = require(script.Parent.PickAnimator)
 local FeverView = require(script.Parent.FeverView)
 local SpecialView = require(script.Parent.SpecialView)
 
@@ -146,15 +147,17 @@ local function backpackFull(): boolean
 	return typeof(used) == "number" and typeof(capacity) == "number" and capacity > 0 and used >= capacity
 end
 
-local function strike(block: BasePart, hot: boolean)
+-- interval: segundos hasta el golpe siguiente, para que el brazo dure lo mismo.
+local function strike(block: BasePart, hot: boolean, interval: number)
 	-- Mochila llena: no se pica (ni brazo, ni polvo, ni sonido). El servidor responde con el aviso.
 	if backpackFull() then
+		PickAnimator.rest()
 		HitBlock:FireServer(block)
 		return
 	end
 	local character = player.Character
 	local tool = character and character:FindFirstChild("Pico")
-	if tool and tool:IsA("Tool") then
+	if character and tool and tool:IsA("Tool") and not PickAnimator.strike(character, interval) then
 		HitEffects.swing(tool)
 	end
 	watchForBreak(block)
@@ -201,6 +204,7 @@ function MiningController.start()
 		if not pickaxeEquipped() then
 			target = nil
 			updateVisuals()
+			PickAnimator.rest()
 			return
 		end
 		target = aimTarget()
@@ -218,8 +222,10 @@ function MiningController.start()
 			if now - lastSent >= interval then
 				lastSent = now
 				lastAutoBlock = if auto then target else nil
-				strike(target, hot)
+				strike(target, hot, interval)
 			end
+		else
+			PickAnimator.rest()
 		end
 	end)
 end
