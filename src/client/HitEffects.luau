@@ -1,10 +1,16 @@
 --!strict
--- Efectos de picar, solo en este cliente: el golpe del brazo, el polvo, las esquirlas,
--- el temblor del bloque y el sonido. El daño real lo sigue decidiendo el servidor.
+-- Efectos de picar, solo en este cliente: el golpe del brazo, las partículas del mineral,
+-- el empuje del bloque y el sonido. El daño real lo sigue decidiendo el servidor.
+-- El golpe y la rotura reutilizan sus emisores y sonidos: en frenesí hay 17 golpes por segundo.
 
 local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local FxQuality = require(Shared.FxQuality)
+local MineralFx = require(Shared.MineralFx)
 
 local HitEffects = {}
 
@@ -20,13 +26,18 @@ local SOUNDS = {
 
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 
--- Se cargan al empezar para que el primer golpe no salga mudo.
+-- Se cargan al empezar para que el primer golpe no salga mudo ni sin partículas.
 task.spawn(function()
-	local preload = {}
+	local preload: { any } = {}
 	for _, sound in SOUNDS do
 		local instance = Instance.new("Sound")
 		instance.SoundId = sound.id
 		table.insert(preload, instance)
+	end
+	for _, family in MineralFx.Families do
+		if family.texture then
+			table.insert(preload, family.texture)
+		end
 	end
 	pcall(function()
 		ContentProvider:PreloadAsync(preload)
@@ -44,9 +55,6 @@ local function playAt(attachment: Attachment, sound: { id: string, volume: numbe
 	instance.Parent = attachment
 	instance:Play()
 end
-
--- Copia que tiembla en lugar de cada bloque golpeado (el bloque real nunca se mueve).
-local ghosts: { [BasePart]: BasePart } = setmetatable({}, { __mode = "k" }) :: any
 
 local function lighter(color: Color3, amount: number): Color3
 	return color:Lerp(Color3.new(1, 1, 1), amount)
@@ -104,43 +112,252 @@ local function chips(position: Vector3, normal: Vector3, color: Color3, material
 	end
 end
 
--- El temblor es solo visual: una copia sin colisión tiembla y el bloque real se oculta un instante
--- (solo en esta pantalla). Mover el bloque real empujaría al personaje que está parado encima.
-local function shake(block: BasePart)
-	local ghost = ghosts[block]
-	if not ghost then
-		-- Copia del bloque tal cual (pieza simple o modelo de Blender), sin sus atributos ni hijos.
-		local copy = block:Clone()
-		copy:ClearAllChildren()
-		for name in copy:GetAttributes() do
-			copy:SetAttribute(name, nil)
+-- Modo ligero: menos partículas y sin luces cuando el dispositivo no llega.
+local quality = FxQuality.new()
+function HitEffects.frame(dt: number)
+	FxQuality.step(quality, dt)
+end
+
+-- Voces fijas: cada sonido nuevo usa la más antigua, así nunca se acumulan.
+type SoundDef = { id: string, volume: number, speed: number? }
+local function voices(count: number): (Vector3, SoundDef) -> ()
+	local pool: { { at: Attachment, sound: Sound } } = {}
+	local turn = 0
+	return function(position: Vector3, sound: SoundDef)
+		turn = turn % count + 1
+		local voice = pool[turn]
+		if not voice or not voice.at.Parent then
+			local at = Instance.new("Attachment")
+			at.Name = "VozPicar"
+			local instance = Instance.new("Sound")
+			instance.RollOffMinDistance = 10
+			instance.RollOffMaxDistance = 80
+			instance.Parent = at
+			at.Parent = workspace.Terrain
+			voice = { at = at, sound = instance }
+			pool[turn] = voice
 		end
-		copy.Name = "Temblor"
-		copy.Anchored = true
-		copy.CanCollide = false
-		copy.CanQuery = false
-		copy.CanTouch = false
-		copy.LocalTransparencyModifier = 0
-		copy.Parent = workspace
-		ghost = copy
-		ghosts[block] = copy
+		local instance = voice.sound
+		voice.at.WorldPosition = position
+		if instance.SoundId ~= sound.id then
+			instance.SoundId = sound.id
+		end
+		instance.Volume = sound.volume
+		instance.PlaybackSpeed = (sound.speed or 1) * (0.95 + math.random() * 0.1)
+		instance.TimePosition = 0
+		instance:Play()
 	end
-	local shown = ghost :: BasePart
-	local rest = block.CFrame
-	local jolt = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 0.35
-	block.LocalTransparencyModifier = 1
-	shown.CFrame = rest + jolt
-	local tween = TweenService:Create(shown, TweenInfo.new(0.12, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), {
-		CFrame = rest,
+end
+local playHit = voices(6)
+local playBreak = voices(4)
+local HIT_SOUND_GAP = 1 / 8 -- como mucho 8 sonidos de golpe por segundo
+local lastHitSound = 0
+
+-- Un equipo de emisores que se reutiliza. "carrier" es un Attachment (golpe) o una pieza invisible del
+-- tamaño del bloque (rotura: los trozos salen de todo su volumen).
+type Rig = {
+	carrier: Instance,
+	chips: ParticleEmitter,
+	dust: ParticleEmitter,
+	shine: ParticleEmitter,
+	light: PointLight?,
+	key: string,
+}
+
+local function emitterOf(parent: Instance, texture: string): ParticleEmitter
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Rate = 0
+	emitter.Texture = texture
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.EmissionDirection = Enum.NormalId.Front
+	emitter.Parent = parent
+	return emitter
+end
+
+local function shrink(size: number): NumberSequence
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size),
+		NumberSequenceKeypoint.new(0.6, size * 0.85),
+		NumberSequenceKeypoint.new(1, 0),
 	})
-	tween.Completed:Connect(function(state)
-		if state == Enum.PlaybackState.Completed and ghosts[block] == shown then
-			ghosts[block] = nil
-			shown:Destroy()
+end
+
+local function newRig(carrier: Instance): Rig
+	local chips = emitterOf(carrier, SPARKLE)
+	chips.SpreadAngle = Vector2.new(50, 50)
+	local cloud = emitterOf(carrier, SMOKE)
+	cloud.SpreadAngle = Vector2.new(55, 55)
+	cloud.Lifetime = NumberRange.new(0.3, 0.55)
+	cloud.Drag = 5
+	cloud.Acceleration = Vector3.new(0, -6, 0)
+	cloud.RotSpeed = NumberRange.new(-90, 90)
+	cloud.Transparency = NumberSequence.new(0.35, 1)
+	local shine = emitterOf(carrier, SPARKLE)
+	shine.LightEmission = 1
+	shine.Lifetime = NumberRange.new(0.5, 0.9)
+	shine.Speed = NumberRange.new(6, 12)
+	shine.SpreadAngle = Vector2.new(180, 180)
+	shine.Drag = 4
+	return { carrier = carrier, chips = chips, dust = cloud, shine = shine, light = nil, key = "" }
+end
+
+local DRY = Color3.fromRGB(150, 150, 150) -- rotura sin premio
+
+-- Solo toca las propiedades cuando cambia el mineral.
+local function dress(rig: Rig, look: MineralFx.Look, dry: boolean, hot: boolean, scale: number)
+	local key = look.family .. look.main:ToHex() .. tostring(dry) .. tostring(hot)
+	if rig.key == key then
+		return
+	end
+	rig.key = key
+	local family = MineralFx.Families[look.family]
+	local chips = rig.chips
+	local texture = family.texture
+	chips.Texture = texture or SPARKLE
+	chips.FlipbookLayout = if texture then Enum.ParticleFlipbookLayout.Grid2x2 else Enum.ParticleFlipbookLayout.None
+	chips.FlipbookFramerate = NumberRange.new(0)
+	chips.FlipbookStartRandom = true
+	chips.Color = if dry then ColorSequence.new(DRY) else ColorSequence.new(look.main, look.accent)
+	chips.LightEmission = if dry then 0 else family.glow
+	chips.LightInfluence = if family.glow >= 0.5 then 0 else 0.6
+	chips.Acceleration = Vector3.new(0, family.gravity, 0)
+	chips.Lifetime = NumberRange.new(family.life * 0.75, family.life * 1.2)
+	chips.Speed = NumberRange.new(family.speed * 0.6, family.speed)
+	chips.RotSpeed = NumberRange.new(-family.spin, family.spin)
+	chips.Size = shrink(family.size * scale)
+	local cloud = if dry then DRY elseif hot then Color3.fromRGB(255, 162, 37) else look.main
+	rig.dust.Color = ColorSequence.new(lighter(cloud, 0.35), lighter(cloud, 0.6))
+	rig.dust.Speed = NumberRange.new(3 * scale, 7 * scale)
+	rig.dust.Size = NumberSequence.new(0.5 * scale, 1.5 * scale)
+	rig.shine.Color = ColorSequence.new(lighter(look.accent, 0.4), look.main)
+	rig.shine.Size = NumberSequence.new(1.1, 0)
+end
+
+local hitRigs: { Rig } = {}
+local hitTurn = 0
+local function hitRig(position: Vector3, normal: Vector3): Rig
+	hitTurn = hitTurn % 6 + 1
+	local rig = hitRigs[hitTurn]
+	if not rig or not rig.carrier.Parent then
+		local at = Instance.new("Attachment")
+		at.Name = "GolpePicar"
+		at.Parent = workspace.Terrain
+		rig = newRig(at)
+		hitRigs[hitTurn] = rig
+	end
+	local at = rig.carrier :: Attachment
+	at.WorldCFrame = CFrame.lookAt(position, position + normal)
+	return rig
+end
+
+local breakRigs: { Rig } = {}
+local breakTurn = 0
+local function breakRig(center: Vector3, size: number): Rig
+	breakTurn = breakTurn % 3 + 1
+	local rig = breakRigs[breakTurn]
+	if not rig or not rig.carrier.Parent then
+		local part = Instance.new("Part")
+		part.Name = "RoturaPicar"
+		part.Anchored = true
+		part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+		part.Transparency = 1
+		part.Size = Vector3.one * size * 0.8
+		part.Parent = workspace
+		rig = newRig(part)
+		for _, emitter in { rig.chips, rig.dust, rig.shine } do
+			emitter.Shape = Enum.ParticleEmitterShape.Sphere
+			emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		end
+		local light = Instance.new("PointLight")
+		light.Brightness = 0
+		light.Range = size * 4
+		light.Enabled = false
+		light.Parent = part
+		rig.light = light
+		breakRigs[breakTurn] = rig
+	end
+	local part = rig.carrier :: BasePart
+	part.Position = center
+	return rig
+end
+
+-- El empuje es solo visual: una copia sin colisión se hunde y rebota mientras el bloque real se oculta
+-- (solo en esta pantalla). Mover el bloque real empujaría al personaje que está parado encima.
+-- La copia sirve para todos los golpes seguidos al mismo bloque.
+type Ghost = { block: BasePart, copy: BasePart, tween: Tween?, stamp: number }
+local ghost: Ghost? = nil
+local REBOUND = TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+local function dropGhost()
+	local old = ghost
+	if not old then
+		return
+	end
+	ghost = nil
+	if old.tween then
+		old.tween:Cancel()
+	end
+	old.copy:Destroy()
+	old.block.LocalTransparencyModifier = 0
+end
+
+local function newGhost(block: BasePart): Ghost
+	-- Copia del bloque tal cual (pieza simple o modelo de Blender), sin sus atributos, etiquetas ni señales.
+	local copy = block:Clone()
+	for _, child in copy:GetChildren() do
+		if not child:IsA("SurfaceAppearance") then
+			child:Destroy()
+		end
+	end
+	for name in copy:GetAttributes() do
+		copy:SetAttribute(name, nil)
+	end
+	for _, tag in copy:GetTags() do
+		copy:RemoveTag(tag)
+	end
+	copy.Name = "Temblor"
+	copy.Anchored = true
+	copy.CanCollide, copy.CanQuery, copy.CanTouch = false, false, false
+	copy.Parent = workspace
+	return { block = block, copy = copy, tween = nil, stamp = 0 }
+end
+
+local function push(block: BasePart, normal: Vector3, progress: number)
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
+	if ghost and ghost.block ~= block then
+		dropGhost()
+	end
+	local state: Ghost = ghost or newGhost(block)
+	ghost = state
+	if state.tween then
+		state.tween:Cancel()
+	end
+	state.stamp += 1
+	local stamp = state.stamp
+	local rest = block.CFrame
+	block.LocalTransparencyModifier = 1
+	state.copy.LocalTransparencyModifier = 0
+	state.copy.CFrame = rest - normal * (0.14 + 0.16 * progress)
+	local tween = TweenService:Create(state.copy, REBOUND, { CFrame = rest })
+	state.tween = tween
+	tween.Completed:Once(function(playback)
+		if playback == Enum.PlaybackState.Completed and ghost == state and state.stamp == stamp then
+			if not block.Parent then
+				dropGhost()
+				return
+			end
+			state.copy.LocalTransparencyModifier = 1
 			block.LocalTransparencyModifier = 0
 		end
 	end)
 	tween:Play()
+	task.delay(1, function()
+		if ghost == state and state.stamp == stamp then
+			dropGhost()
+		end
+	end)
 end
 
 -- El brazo hace el golpe: el script Animate de Roblox reproduce el "Slash" del arma equipada.
@@ -151,13 +368,22 @@ function HitEffects.swing(tool: Tool)
 	anim.Parent = tool
 end
 
--- Cada golpe: polvo y esquirlas desde el punto donde pega el pico, y el bloque tiembla.
-function HitEffects.hit(block: BasePart, position: Vector3, normal: Vector3, hot: boolean?)
-	local color = if hot then Color3.fromRGB(255, 162, 37) else block.Color
-	local puff = dust(position, normal, color, if hot then 16 else 8, 1)
-	playAt(puff, if hot then { id = SOUNDS.hit.id, volume = 0.6, speed = 1.33 } else SOUNDS.hit)
-	chips(position, normal, block.Color, block.Material, 2, 0.35)
-	shake(block)
+-- Cada golpe: trozos del mineral desde el punto donde pega el pico, y el bloque se hunde y rebota.
+-- progress (0 a 1) dice cuánto falta para romperlo: cerca del final salen más trozos y sube el tono.
+function HitEffects.hit(block: BasePart, position: Vector3, normal: Vector3, hot: boolean?, progress: number?)
+	local near = progress or 0
+	local rig = hitRig(position, normal)
+	dress(rig, MineralFx.look(block:GetAttribute("Ore"), block.Color), false, hot == true, 1)
+	local pieces, puffs = MineralFx.hitCount(near, quality.lite)
+	rig.chips:Emit(pieces)
+	rig.dust:Emit(puffs)
+	local now = os.clock()
+	if now - lastHitSound >= HIT_SOUND_GAP then
+		lastHitSound = now
+		local speed = (if hot then 1.33 else 1) * (1 + 0.15 * near)
+		playHit(position, { id = SOUNDS.hit.id, volume = SOUNDS.hit.volume, speed = speed })
+	end
+	push(block, normal, near)
 end
 
 -- Destellos del color del mineral que salen en todas direcciones.
@@ -179,23 +405,46 @@ local function sparkles(attachment: Attachment, color: Color3, amount: number, s
 	emitter:Emit(amount)
 end
 
--- Al romperse: una nube más grande y más trozos, desde donde estaba el bloque.
+-- Al romperse: trozos del mineral desde todo el bloque.
 -- rank es el puesto del mineral en su pozo: el 2.º suma destellos; el 3.º, además, un flash y un campanazo.
-function HitEffects.broken(color: Color3, material: Enum.Material, center: Vector3, blockSize: number, rank: number?)
-	local attachment = dust(center, Vector3.yAxis, color, 22, blockSize * 0.6)
-	playAt(attachment, SOUNDS.broken)
-	chips(center, Vector3.yAxis, color, material, 7, blockSize * 0.22)
+-- dry: el pico no alcanza y no se obtuvo mineral, así que no se celebra (polvo gris y sonido hueco).
+function HitEffects.broken(oreId: any, blockColor: Color3, center: Vector3, blockSize: number, rank: number?, dry: boolean?)
+	if ghost and not ghost.block.Parent then
+		dropGhost()
+	end
+	local look = MineralFx.look(oreId, blockColor)
+	local rig = breakRig(center, blockSize)
+	dress(rig, look, dry == true, false, 1.6)
+	local lite = quality.lite
+	rig.dust:Emit(if lite then 3 else 6)
+	if dry then
+		playBreak(center, { id = SOUNDS.broken.id, volume = 0.45, speed = 0.7 })
+		return
+	end
+	rig.chips.ShapeInOut = if MineralFx.Families[look.family].inward
+		then Enum.ParticleEmitterShapeInOut.Inward
+		else Enum.ParticleEmitterShapeInOut.Outward
+	rig.chips:Emit(if lite then 5 else 10)
+	playBreak(center, SOUNDS.broken)
 	if rank == 2 then
-		sparkles(attachment, color, 12, blockSize * 0.25)
+		rig.shine:Emit(if lite then 4 else 8)
 	elseif rank == 3 then
-		sparkles(attachment, color, 28, blockSize * 0.35)
-		playAt(attachment, SOUNDS.shine)
-		local light = Instance.new("PointLight")
-		light.Color = color
-		light.Range = blockSize * 4
-		light.Brightness = 4
-		light.Parent = attachment
-		TweenService:Create(light, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
+		rig.shine:Emit(if lite then 6 else 14)
+		playBreak(center, SOUNDS.shine)
+		local light = rig.light
+		if light and not lite then
+			light.Color = look.main
+			light.Brightness = 4
+			light.Enabled = true
+			local info = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			local fade = TweenService:Create(light, info, { Brightness = 0 })
+			fade.Completed:Once(function(playback)
+				if playback == Enum.PlaybackState.Completed then
+					light.Enabled = false
+				end
+			end)
+			fade:Play()
+		end
 	end
 end
 

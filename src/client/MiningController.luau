@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
+local MineralFx = require(Shared.MineralFx)
 local MiningInput = require(Shared.MiningInput)
 local Remotes = require(Shared.Remotes)
 local SideMenu = require(script.Parent.SideMenu)
@@ -108,6 +109,12 @@ local function inReach(block: BasePart): boolean
 	return root ~= nil and root:IsA("BasePart") and (block.Position - root.Position).Magnitude <= Config.Reach
 end
 
+-- Con un pico de tier bajo el bloque se rompe, pero no da mineral.
+local function canExtractHere(): boolean
+	local tier, pit = player:GetAttribute("Tier"), player:GetAttribute("Pit")
+	return typeof(tier) ~= "number" or typeof(pit) ~= "number" or pit <= 0 or Formulas.canExtract(tier, pit)
+end
+
 -- La primera vez que se golpea un bloque se vigila: si el servidor lo quita poco después, se rompió.
 local function watchForBreak(block: BasePart)
 	local first = watched[block] == nil
@@ -115,7 +122,7 @@ local function watchForBreak(block: BasePart)
 	if not first then
 		return
 	end
-	local color, material, center = block.Color, block.Material, block.Position
+	local color, center = block.Color, block.Position
 	local size = block.Size.X
 	local oreId = block:GetAttribute("Ore")
 	local rank = if typeof(oreId) == "string" then Formulas.oreRank(oreId) else nil
@@ -128,7 +135,7 @@ local function watchForBreak(block: BasePart)
 		local last = watched[block]
 		watched[block] = nil
 		if last and os.clock() - last <= BREAK_WINDOW then
-			HitEffects.broken(color, material, center, size, rank)
+			HitEffects.broken(oreId, color, center, size, rank, not canExtractHere())
 		end
 	end)
 end
@@ -150,8 +157,10 @@ local function strike(block: BasePart, hot: boolean)
 	if tool and tool:IsA("Tool") then
 		HitEffects.swing(tool)
 	end
-	watchForBreak(block) -- antes del temblor, para guardar la posición real del bloque
-	HitEffects.hit(block, aimPoint, aimNormal, hot)
+	watchForBreak(block)
+	local oreId = block:GetAttribute("Ore")
+	local ore = if typeof(oreId) == "string" then Formulas.oreById(oreId) else nil
+	HitEffects.hit(block, aimPoint, aimNormal, hot, MineralFx.progress(block:GetAttribute("HP"), ore and ore.hp))
 	HitBlock:FireServer(block)
 end
 
@@ -186,7 +195,8 @@ function MiningController.start()
 		MiningInput.ended(press, input)
 	end)
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
+		HitEffects.frame(dt)
 		local hot = FeverView.update()
 		if not pickaxeEquipped() then
 			target = nil
