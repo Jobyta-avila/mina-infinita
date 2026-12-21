@@ -16,10 +16,10 @@ local HitEffects = {}
 
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
--- Sonidos de la biblioteca de Roblox (Pro Sound Effects, gratis para cualquier juego).
+-- Los golpes y roturas de cada mineral están en MineralFx.Sounds; estos son los comunes.
+-- De la biblioteca de Roblox (Pro Sound Effects, gratis para cualquier juego).
 local SOUNDS = {
-	hit = { id = "rbxassetid://9118630399", volume = 0.6 }, -- Rock Impacts 5
-	broken = { id = "rbxassetid://9119037874", volume = 0.9 }, -- Shale Break 15
+	broken = { id = "rbxassetid://9119037874", volume = 0.9 }, -- Shale Break 15: rotura sin premio y bomba
 	-- El campanazo del cofre, más agudo, para el mineral valioso del pozo.
 	shine = { id = "rbxassetid://8807960350", volume = 0.6, speed = 1.35 },
 }
@@ -29,10 +29,19 @@ local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
 -- Se cargan al empezar para que el primer golpe no salga mudo ni sin partículas.
 task.spawn(function()
 	local preload: { any } = {}
-	for _, sound in SOUNDS do
+	local function add(id: string)
 		local instance = Instance.new("Sound")
-		instance.SoundId = sound.id
+		instance.SoundId = id
 		table.insert(preload, instance)
+	end
+	for _, sound in SOUNDS do
+		add(sound.id)
+	end
+	for _, family in MineralFx.Sounds do
+		for _, clip in family.hits do
+			add(clip.id)
+		end
+		add(family.broken.id)
 	end
 	for _, family in MineralFx.Families do
 		if family.texture then
@@ -119,7 +128,7 @@ function HitEffects.frame(dt: number)
 end
 
 -- Voces fijas: cada sonido nuevo usa la más antigua, así nunca se acumulan.
-type SoundDef = { id: string, volume: number, speed: number? }
+type SoundDef = { id: string, volume: number, speed: number?, start: number? }
 local function voices(count: number): (Vector3, SoundDef) -> ()
 	local pool: { { at: Attachment, sound: Sound } } = {}
 	local turn = 0
@@ -144,14 +153,15 @@ local function voices(count: number): (Vector3, SoundDef) -> ()
 		end
 		instance.Volume = sound.volume
 		instance.PlaybackSpeed = (sound.speed or 1) * (0.95 + math.random() * 0.1)
-		instance.TimePosition = 0
 		instance:Play()
+		instance.TimePosition = sound.start or 0
 	end
 end
 local playHit = voices(6)
 local playBreak = voices(4)
 local HIT_SOUND_GAP = 1 / 8 -- como mucho 8 sonidos de golpe por segundo
 local lastHitSound = 0
+local lastHitClip = 0
 
 -- Un equipo de emisores que se reutiliza. "carrier" es un Attachment (golpe) o una pieza invisible del
 -- tamaño del bloque (rotura: los trozos salen de todo su volumen).
@@ -373,7 +383,8 @@ end
 function HitEffects.hit(block: BasePart, position: Vector3, normal: Vector3, hot: boolean?, progress: number?)
 	local near = progress or 0
 	local rig = hitRig(position, normal)
-	dress(rig, MineralFx.look(block:GetAttribute("Ore"), block.Color), false, hot == true, 1)
+	local look = MineralFx.look(block:GetAttribute("Ore"), block.Color)
+	dress(rig, look, false, hot == true, 1)
 	local pieces, puffs = MineralFx.hitCount(near, quality.lite)
 	rig.chips:Emit(pieces)
 	rig.dust:Emit(puffs)
@@ -381,7 +392,10 @@ function HitEffects.hit(block: BasePart, position: Vector3, normal: Vector3, hot
 	if now - lastHitSound >= HIT_SOUND_GAP then
 		lastHitSound = now
 		local speed = (if hot then 1.33 else 1) * (1 + 0.15 * near)
-		playHit(position, { id = SOUNDS.hit.id, volume = SOUNDS.hit.volume, speed = speed })
+		local clips = MineralFx.Sounds[look.family].hits
+		lastHitClip = MineralFx.nextHit(lastHitClip, #clips, math.random())
+		local clip = clips[lastHitClip]
+		playHit(position, { id = clip.id, volume = clip.volume, speed = speed, start = clip.start })
 	end
 	push(block, normal, near)
 end
@@ -425,7 +439,7 @@ function HitEffects.broken(oreId: any, blockColor: Color3, center: Vector3, bloc
 		then Enum.ParticleEmitterShapeInOut.Inward
 		else Enum.ParticleEmitterShapeInOut.Outward
 	rig.chips:Emit(if lite then 5 else 10)
-	playBreak(center, SOUNDS.broken)
+	playBreak(center, MineralFx.Sounds[look.family].broken)
 	if rank == 2 then
 		rig.shine:Emit(if lite then 4 else 8)
 	elseif rank == 3 then

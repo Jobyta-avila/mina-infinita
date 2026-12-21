@@ -15,6 +15,9 @@ export type Family = {
 	spin: number, -- grados por segundo
 	inward: boolean?, -- al romperse, los trozos van hacia el centro
 }
+-- volume iguala los audios entre sí (se midió su pico); start salta el silencio del principio del audio.
+export type Clip = { id: string, volume: number, start: number }
+export type FamilySound = { hits: { Clip }, broken: Clip }
 export type Look = { family: string, main: Color3, accent: Color3 }
 
 MineralFx.Families = {
@@ -27,6 +30,31 @@ MineralFx.Families = {
 	Radiactiva = { texture = "rbxassetid://95914659123763", glow = 0.8, gravity = -14, speed = 10, life = 0.55, size = 0.5, spin = 0 },
 	Vacio = { texture = "rbxassetid://81163734839357", glow = 0.7, gravity = 0, speed = 8, life = 0.5, size = 0.5, spin = 260, inward = true },
 } :: { [string]: Family }
+
+local function clip(id: string, volume: number, start: number?): Clip
+	return { id = "rbxassetid://" .. id, volume = volume, start = start or 0 }
+end
+
+-- Tres golpes y una rotura por familia, elegidos de oído por la dueña del juego (21 de diciembre de 2026).
+-- Biblioteca de Roblox, Pro Sound Effects: gratis para cualquier juego.
+MineralFx.Sounds = {
+	-- Rock Impacts 19, 7 y 18; Shale Break 8.
+	Piedra = { hits = { clip("9118623491", 0.74), clip("9118622414", 0.58), clip("9118623464", 1.32) }, broken = clip("9119044662", 0.76) },
+	-- Blade Hits Metal Rod 10, 5 y 7; Coin Throws 3.
+	Metal = { hits = { clip("9113449585", 0.53), clip("9113449377", 0.42), clip("9113449415", 0.47) }, broken = clip("9113849651", 0.92) },
+	-- Tea Cup Impacts 13, 5 y 9; Glass Break 9.
+	Cristal = { hits = { clip("9119927028", 1.44), clip("9119936428", 1.32), clip("9119923655", 2) }, broken = clip("9114591164", 1.8) },
+	-- Ice Cube Drops 1, 4 y 2; Ice Cubes Drop Falling To Floor.
+	Hielo = { hits = { clip("9114861568", 1.68), clip("9114861758", 1.9), clip("9114861581", 2, 0.12) }, broken = clip("9125610927", 2, 0.2) },
+	-- Statue Hits 15, 19 y 16; Pottery Breaks 1.
+	Tallada = { hits = { clip("9119603662", 0.73), clip("9119605027", 0.66), clip("9119603659", 0.67) }, broken = clip("9117859890", 1.13, 0.31) },
+	-- Rock Impact Dirt Hard Muted Thuds 1, 2 y 7; Pyro Fire Ball Burst 1.
+	Incandescente = { hits = { clip("9118616114", 0.77, 0.06), clip("9118616398", 0.63), clip("9118616650", 0.95, 0.06) }, broken = clip("9117987817", 0.81) },
+	-- Bubble Bloop High Pitched Cute 6, 5 y 1; Bubble Whooshes Liquid Pass By 1.
+	Radiactiva = { hits = { clip("9112751731", 0.93), clip("9112751804", 0.86), clip("9112751536", 2) }, broken = clip("9113604979", 1.74, 0.14) },
+	-- Magic Poofs Thumpy Wheezy Exhale; Whoosh Sweep Low End Thumping Repetitive 18.
+	Vacio = { hits = { clip("9116406610", 0.76), clip("9116406643", 1.2, 0.06), clip("9116407225", 0.62, 0.1) }, broken = clip("9120740884", 0.66, 0.03) },
+} :: { [string]: FamilySound }
 
 local rgb = Color3.fromRGB
 local function look(family: string, main: Color3, accent: Color3): Look
@@ -71,6 +99,17 @@ MineralFx.Looks = {
 function MineralFx.look(oreId: any, blockColor: Color3): Look
 	local known = if typeof(oreId) == "string" then MineralFx.Looks[oreId] else nil
 	return known or look("Piedra", blockColor, blockColor:Lerp(Color3.new(1, 1, 1), 0.4))
+end
+
+-- Qué variación suena ahora: nunca la misma dos veces seguidas. roll va de 0 a 1 (sin llegar a 1).
+function MineralFx.nextHit(last: number, count: number, roll: number): number
+	if count <= 1 then
+		return 1
+	end
+	if last < 1 or last > count then
+		return 1 + math.floor(roll * count)
+	end
+	return (last + math.floor(roll * (count - 1))) % count + 1
 end
 
 -- Cuánto falta para romper el bloque: 0 = entero, 1 = roto.

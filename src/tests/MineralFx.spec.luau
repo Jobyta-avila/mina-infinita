@@ -40,6 +40,37 @@ return {
 		end
 		t.truthy(MineralFx.hitCount(1, false) > MineralFx.hitCount(0, false), "crece al romperse")
 	end,
+	["cada familia tiene tres golpes distintos y una rotura"] = function(t)
+		for name in MineralFx.Families do
+			local sound = MineralFx.Sounds[name]
+			t.truthy(sound, name)
+			t.eq(#sound.hits, 3, name)
+			local seen = {}
+			for _, clip in { sound.hits[1], sound.hits[2], sound.hits[3], sound.broken } do
+				t.truthy(string.match(clip.id, "^rbxassetid://%d+$"), name)
+				t.truthy(not seen[clip.id], name .. " repetido")
+				t.truthy(clip.volume > 0 and clip.volume <= 2, name .. " volumen")
+				t.truthy(clip.start >= 0 and clip.start < 0.5, name .. " inicio")
+				seen[clip.id] = true
+			end
+		end
+	end,
+	["la variación del golpe nunca se repite seguida y usa las tres"] = function(t)
+		for last = 1, 3 do
+			local seen = {}
+			for step = 0, 19 do
+				local pick = MineralFx.nextHit(last, 3, step / 20)
+				t.truthy(pick >= 1 and pick <= 3 and pick ~= last, "tras " .. last)
+				seen[pick] = true
+			end
+			for other = 1, 3 do
+				t.eq(seen[other] == true, other ~= last)
+			end
+		end
+		t.eq(MineralFx.nextHit(0, 3, 0), 1)
+		t.eq(MineralFx.nextHit(0, 3, 0.999), 3)
+		t.eq(MineralFx.nextHit(1, 1, 0.5), 1)
+	end,
 	["el progreso va de 0 a 1"] = function(t)
 		t.eq(MineralFx.progress(50, 50), 0)
 		t.eq(MineralFx.progress(0, 50), 1)
