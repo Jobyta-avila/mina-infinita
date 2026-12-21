@@ -199,7 +199,15 @@ function HudView.new(parent: Instance, metrics: HudScreen.Metrics)
 
 	local q = if m then "M" else ""
 	local margin = if metrics.tenFoot then 34 else 0 -- borde seguro del televisor, además del de Roblox
-	require(script.Parent.QuickView).mount(root,m,margin)
+	local quest = require(script.Parent.QuickView).mount(root,m,margin)
+	do
+		-- Fiebre minera (combos) justo debajo de la misión rápida.
+		local questScale = quest:FindFirstChildOfClass("UIScale")
+		local s = if questScale then questScale.Scale else 1
+		local width = quest.Size.X.Offset * s
+		local below = quest.Position.Y.Offset + quest.Size.Y.Offset * s + (if m then 4 else 8)
+		require(script.Parent.FeverView).mount(root, UDim2.fromOffset(quest.Position.X.Offset, below), width, m)
+	end
 
 	-- Dinero y Cristales.
 	local function chip(name: string, sprite: string, icon: string, w: number, h: number, color: Color3): (Frame, TextLabel)
@@ -243,7 +251,6 @@ function HudView.new(parent: Instance, metrics: HudScreen.Metrics)
 		bag.Position = UDim2.new(0.5, 0, 1, -hotbar / metrics.scale - margin)
 	end
 	local bagIcon, setBag = HudView.bagMeter(bag, bagScale)
-	require(script.Parent.FeverView).mount(bag, m)
 	self.bagIcon = bagIcon
 	self.bag = bag
 	self.setBag = setBag

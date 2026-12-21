@@ -6,6 +6,8 @@
 local AnalyticsService = game:GetService("AnalyticsService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local RelicConfig = require(Shared.RelicConfig)
+local Mole = require(Shared.MoleProgress)
+local FeverGoal = require(Shared.Config).Fever.Goal
 local PlayerState = require(script.Parent.PlayerState)
 
 type State = PlayerState.State
@@ -29,6 +31,11 @@ Analytics.Step = {
 	FirstUpgrade = 5,
 	Pit2 = 6,
 	FirstPrestige = 7,
+	-- 2026-12-21: hitos de Fiebre Minera (ver "Pendientes - Fiebre Minera").
+	FirstSpecial = 8,
+	FirstFrenzy = 9,
+	RescueStarted = 10,
+	MoleFreed = 11,
 }
 local STEP_NAMES = {
 	"Entró al juego",
@@ -38,6 +45,10 @@ local STEP_NAMES = {
 	"Primera mejora",
 	"Abrió el Pozo 2",
 	"Primer prestigio",
+	"Primer bloque especial",
+	"Primer frenesí",
+	"Encontró al topo",
+	"Rescató al topo",
 }
 
 -- Para las pruebas: si está puesto, recibe cada evento en vez de mandarlo a Roblox.
@@ -160,7 +171,26 @@ function Analytics.onboard(player: Player, state: State, step: number)
 	end
 	emit("Onboarding", { player, step, STEP_NAMES[step] })
 	if step == Analytics.Step.FirstPrestige then
+		-- Los hitos 8 a 11 que no llegaron antes del primer prestigio ya no cuentan como inicio.
 		s.onboarding = false -- ya no es nuevo
+	end
+end
+
+-- Después de un bloque roto: hitos de Fiebre Minera del embudo de inicio.
+-- special: el bloque era especial; moleBefore: state.moleProgress antes del golpe.
+function Analytics.afterBreak(player: Player, state: State, special: boolean, moleBefore: number)
+	if special then
+		Analytics.onboard(player, state, Analytics.Step.FirstSpecial)
+	end
+	local chain = state.fever
+	if chain and chain.count >= FeverGoal then
+		Analytics.onboard(player, state, Analytics.Step.FirstFrenzy)
+	end
+	if moleBefore < Mole.Start and state.moleProgress >= Mole.Start then
+		Analytics.onboard(player, state, Analytics.Step.RescueStarted)
+	end
+	if moleBefore < Mole.Done and state.moleProgress >= Mole.Done then
+		Analytics.onboard(player, state, Analytics.Step.MoleFreed)
 	end
 end
 

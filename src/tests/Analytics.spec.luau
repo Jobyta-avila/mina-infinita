@@ -221,6 +221,39 @@ return {
 		t.eq(calls[3].args[4][F2], "Pico - 2")
 		t.eq(calls[4].args[4][F2], "Pieza - Hat_X")
 	end,
+	["los hitos de Fiebre Minera van al embudo de inicio una sola vez"] = function(t)
+		local Mole = require(game:GetService("ReplicatedStorage").Shared.MoleProgress)
+		local goal = require(game:GetService("ReplicatedStorage").Shared.Config).Fever.Goal
+		local calls = capture(function(player, s)
+			Analytics.join(player, s)
+			-- un bloque normal sin combo: nada nuevo
+			Analytics.afterBreak(player, s, false, s.moleProgress)
+			-- especial + frenesí en el mismo golpe
+			s.fever = { pit = 1, count = goal, deadline = 0 }
+			Analytics.afterBreak(player, s, true, s.moleProgress)
+			Analytics.afterBreak(player, s, true, s.moleProgress)
+			-- se descubre la jaula y luego se libera al topo
+			s.moleProgress = Mole.Start - 1
+			local before = s.moleProgress
+			s.moleProgress = Mole.Start
+			Analytics.afterBreak(player, s, false, before)
+			before = s.moleProgress
+			s.moleProgress = Mole.Done
+			Analytics.afterBreak(player, s, false, before)
+		end, joined())
+		local steps = {}
+		for _, c in ofKind(calls, "Onboarding") do
+			table.insert(steps, c.args[2])
+		end
+		t.eq(table.concat(steps, ","), table.concat({
+			Analytics.Step.Joined,
+			Analytics.Step.FirstSpecial,
+			Analytics.Step.FirstFrenzy,
+			Analytics.Step.RescueStarted,
+			Analytics.Step.MoleFreed,
+		}, ","))
+		t.eq(ofKind(calls, "Onboarding")[3].args[3], "Primer frenesí")
+	end,
 	["la ronda 10 en adelante se junta"] = function(t)
 		t.eq(Analytics.roundLabel(0), "Ronda - 1")
 		t.eq(Analytics.roundLabel(8), "Ronda - 9")

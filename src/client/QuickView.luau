@@ -111,7 +111,8 @@ local function panel(parent: Instance,color: Color3): Frame
 	return f
 end
 
-function View.mount(root: Frame, compact: boolean, margin: number)
+-- Devuelve el recuadro para que otras piezas (la Fiebre minera) se coloquen debajo.
+function View.mount(root: Frame, compact: boolean, margin: number): Frame
 	local box = panel(root,Color3.fromHex("312947"))
 	box.Name = "MisionRapida"
 	box.Visible = false
@@ -172,5 +173,6 @@ function View.mount(root: Frame, compact: boolean, margin: number)
 		fill.Size = UDim2.fromScale(if win then 1 else math.clamp(n/item.target,0,1),1)
 	end)
 	root.Destroying:Once(function() connection:Disconnect() end)
+	return box
 end
 return View

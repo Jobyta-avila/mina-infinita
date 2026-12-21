@@ -113,6 +113,7 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	local oreId, position = block:GetAttribute("Ore"), block.Position
 	local buried = block:GetAttribute("Buried") == true
 	local marked = block:GetAttribute("MoleRock") == true
+	local moleBefore = state.moleProgress
 	local report: SpecialBlocks.Report = {hits={}}
 	local result, portalOpened, veinUnits = MiningService.applyHit(state, block, os.clock(), report)
 	if result == "Rejected" then
@@ -134,6 +135,7 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	if result == "Broken" then
 		OreMined:FireClient(player, oreId, position, math.max(veinUnits, 1) + #report.hits, report.wave, if report.kind then report else nil)
 		Analytics.onboard(player, state, Analytics.Step.FirstOre)
+		Analytics.afterBreak(player, state, report.kind ~= nil, moleBefore)
 	end
 	-- Veta Sobrecargada rota a tiempo: aviso con las unidades que entraron.
 	if veinUnits > 0 then
