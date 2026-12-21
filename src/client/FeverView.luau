@@ -33,13 +33,14 @@ end
 
 local gold = Color3.fromRGB(255, 207, 91)
 local fire = Color3.fromRGB(255, 117, 48)
-function View.mount(bag: Frame, mobile: boolean)
-	local base = rounded(bag, Color3.fromRGB(40, 32, 63))
+-- Barra de racha del HUD, colocada justo debajo de la misión rápida (a la izquierda), lejos del menú lateral.
+function View.mount(parent: Frame, position: UDim2, width: number, mobile: boolean)
+	local base = rounded(parent, Color3.fromRGB(40, 32, 63))
 	base.Name = "FiebreMinera"
-	base.Size = UDim2.new(1, -8, 0, 31)
-	base.Position = if mobile then UDim2.new(0, 4, 1, 3) else UDim2.fromOffset(4, -34)
+	base.Size = UDim2.fromOffset(width, 31)
+	base.Position = position
 	base.Visible = false
-	local label = Art.text(base, "Racha", 2, 12, bag.Size.X.Offset - 12, if mobile then 13 else 16, gold, Enum.TextXAlignment.Center)
+	local label = Art.text(base, "Racha", 2, 12, width - 4, if mobile then 13 else 16, gold, Enum.TextXAlignment.Center)
 	local fill = rounded(base, gold)
 	fill.Position = UDim2.fromOffset(5, 24)
 	local elapsed, previous = 0, ""
@@ -69,9 +70,9 @@ function View.mount(bag: Frame, mobile: boolean)
 			fill.BackgroundColor3 = if hot then fire else gold
 		end
 		local fraction = math.clamp(left / (if hot then cfg.Duration else cfg.Window), 0, 1)
-		fill.Size = UDim2.fromOffset((bag.Size.X.Offset - 18)*fraction, 4)
+		fill.Size = UDim2.fromOffset((width - 10)*fraction, 4)
 	end)
-	bag.Destroying:Once(function() connection:Disconnect() end)
+	parent.Destroying:Once(function() connection:Disconnect() end)
 end
 
 local glow: Highlight? = nil
