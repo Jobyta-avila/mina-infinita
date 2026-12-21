@@ -9,8 +9,11 @@ local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
 local PitService = require(ServerScriptService.Server.PitService)
 
 local SLOT = 15
+-- Los pozos 1 a 5 cambian la cueva por su escena de entrada (ver "Diseño técnico - Entradas de los pozos 1 a 5");
+-- el 6 aún usa el recinto estándar.
+local STANDARD_PIT = 6
 
-local function withSlot(fn: (Instance) -> ())
+local function withSlot(fn: (Instance) -> (), pit: number?)
 	local function reset()
 		PitService.clear(SLOT)
 		local pits = workspace:FindFirstChild("Pits")
@@ -20,11 +23,37 @@ local function withSlot(fn: (Instance) -> ())
 		end
 	end
 	reset()
-	PitService.build(SLOT, 1, 1, 1, 1)
+	PitService.build(SLOT, 1, pit or 1, 1, 1)
 	local ok, err = pcall(fn, (workspace :: any).Pits["Slot_" .. SLOT].Structure)
 	reset()
 	if not ok then
 		error(err, 0)
+	end
+end
+
+-- Lanza rayos en todas las direcciones hasta `maxPitch` grados hacia arriba; cada uno debe chocar con algo visible
+-- de la estructura o caer por la boca del pozo.
+local function lookAround(t: any, structure: Instance, eye: Vector3, maxPitch: number, label: string?)
+	local visible: { Instance } = {}
+	for _, d in structure:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			table.insert(visible, d)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = visible
+	local origin = PitLayout.slotOrigin(SLOT)
+	for yaw = 0, 350, 10 do
+		for pitch = -80, maxPitch, 10 do
+			local dir = (CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(pitch), 0, 0)).LookVector
+			local hit = workspace:Raycast(eye, dir * 400, params)
+			-- por la boca se mira hacia dentro del pozo: ahí solo hay bloques
+			local down = origin.Y - eye.Y
+			local mouth = eye + dir * (if dir.Y < 0 then down / dir.Y else 0)
+			local inMouth = dir.Y < 0 and math.max(math.abs(mouth.X - origin.X), math.abs(mouth.Z - origin.Z)) < 13
+			t.truthy(hit ~= nil or inMouth, (if label then label .. ": " else "") .. "se ve afuera: giro " .. yaw .. ", inclinación " .. pitch)
+		end
 	end
 end
 
@@ -44,40 +73,48 @@ return {
 			end
 		end)
 	end,
-	["desde la plataforma, toda mirada termina en roca"] = function(t)
+	["desde la plataforma del recinto estándar, toda mirada termina en roca"] = function(t)
 		withSlot(function(structure)
-			local visible: { Instance } = {}
-			for _, d in structure:GetDescendants() do
-				if d:IsA("BasePart") and d.Transparency < 1 then
-					table.insert(visible, d)
-				end
-			end
-			local params = RaycastParams.new()
-			params.FilterType = Enum.RaycastFilterType.Include
-			params.FilterDescendantsInstances = visible
+			t.truthy((structure:FindFirstChild("Recinto") :: Instance):FindFirstChildOfClass("Model") == nil, "el pozo de prueba tiene escena de entrada")
 			local origin = PitLayout.slotOrigin(SLOT)
 			local far = Config.PlatformRoom.HalfWidth - 3
 			for _, eye in { PitLayout.platformPosition(SLOT), origin + Vector3.new(far, 30, far), origin + Vector3.new(-far, 5, 0) } do
-				for yaw = 0, 350, 10 do
-					for pitch = -80, 80, 10 do
-						local dir = (CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(pitch), 0, 0)).LookVector
-						local hit = workspace:Raycast(eye, dir * 400, params)
-						-- por la boca se mira hacia dentro del pozo: ahí solo hay bloques
-						local down = origin.Y - eye.Y
-						local mouth = eye + dir * (if dir.Y < 0 then down / dir.Y else 0)
-						local inMouth = dir.Y < 0 and math.max(math.abs(mouth.X - origin.X), math.abs(mouth.Z - origin.Z)) < 13
-						t.truthy(hit ~= nil or inMouth, "se ve afuera: giro " .. yaw .. ", inclinación " .. pitch)
+				lookAround(t, structure, eye, 80)
+			end
+		end, STANDARD_PIT)
+	end,
+	-- Las entradas tienen cielo abierto a propósito: lo que no debe verse es el spawn ni los pozos vecinos,
+	-- así que se mira del horizonte hacia abajo, desde la plataforma y con la cámara alejada al máximo (22 studs).
+	["en las entradas de los pozos 1 a 5, las montañas tapan el horizonte"] = function(t)
+		for pit = 1, 5 do
+			withSlot(function(structure)
+				local scene = (structure:FindFirstChild("Recinto") :: Instance):FindFirstChildOfClass("Model")
+				if not scene then
+					return -- ese pozo aún no tiene plantilla en ServerStorage: usa el recinto estándar
+				end
+				-- las piezas de la escena no reciben rayos (CanQuery apagado); se encienden solo para medir
+				for _, d in scene:GetDescendants() do
+					if d:IsA("BasePart") then
+						d.CanQuery = true
 					end
 				end
-			end
-		end)
+				local eye = PitLayout.platformPosition(SLOT)
+				for _, offset in { Vector3.zero, Vector3.new(22, 8, 0), Vector3.new(-22, 8, 0), Vector3.new(0, 8, 22), Vector3.new(0, 8, -22) } do
+					lookAround(t, structure, eye + offset, 0, scene.Name)
+				end
+			end, pit)
+		end
 	end,
 	["el recinto no tapa el sol ni se sale de su espacio"] = function(t)
-		withSlot(function(structure)
-			for _, part in (structure:FindFirstChild("Recinto") :: Instance):GetChildren() do
-				t.eq((part :: BasePart).CastShadow, false, part.Name)
-			end
-			t.truthy(Config.PlatformRoom.HalfWidth * 2 + 8 < Config.Pit.SlotSpacing, "choca con el vecino")
-		end)
+		for _, pit in { 1, STANDARD_PIT } do
+			withSlot(function(structure)
+				for _, part in (structure:FindFirstChild("Recinto") :: Instance):GetDescendants() do
+					if part:IsA("BasePart") then
+						t.eq(part.CastShadow, false, part:GetFullName())
+					end
+				end
+			end, pit)
+		end
+		t.truthy(Config.PlatformRoom.HalfWidth * 2 + 8 < Config.Pit.SlotSpacing, "choca con el vecino")
 	end,
 }
