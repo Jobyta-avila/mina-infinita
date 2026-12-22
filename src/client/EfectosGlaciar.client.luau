@@ -17,7 +17,7 @@ end
 
 local function activate(scene)
 	local active = {}
-	for _, item in scene:GetDescendants() do
+	local function start(item)
 		if item:IsA("AudioPlayer") then
 			item:Play()
 			table.insert(active, item)
@@ -26,7 +26,11 @@ local function activate(scene)
 			table.insert(active, item)
 		end
 	end
+	-- la entrada llega al jugador por partes: lo que falte se enciende al llegar
+	local added = scene.DescendantAdded:Connect(start)
+	for _, item in scene:GetDescendants() do start(item) end
 	return function()
+		added:Disconnect()
 		for _, item in active do
 			if item.Parent then
 				if item:IsA("AudioPlayer") then
