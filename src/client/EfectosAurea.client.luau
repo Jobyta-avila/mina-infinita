@@ -18,7 +18,7 @@ end
 local function activate(scene)
 	local clean = {}
 	local rng = Random.new()
-	for _, item in scene:GetDescendants() do
+	local function start(item)
 		if item:IsA("AudioPlayer") then
 			local hammer = item.Parent.Name == "Martillo"
 			local worker = task.spawn(function()
@@ -46,6 +46,10 @@ local function activate(scene)
 			end)
 		end
 	end
+	-- la entrada llega al jugador por partes: lo que falte se enciende al llegar
+	local added = scene.DescendantAdded:Connect(start)
+	table.insert(clean, function() added:Disconnect() end)
+	for _, item in scene:GetDescendants() do start(item) end
 	return function() for _, release in clean do release() end end
 end
 
