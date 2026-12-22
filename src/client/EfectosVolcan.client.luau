@@ -23,7 +23,7 @@ local function activate(scene)
 		tween:Play()
 		table.insert(clean, function() tween:Cancel() end)
 	end
-	for _, item in scene:GetDescendants() do
+	local function start(item)
 		if item:IsA("AudioPlayer") then
 			item:Play()
 			table.insert(clean, function() if item.Parent then item:Stop() end end)
@@ -42,6 +42,10 @@ local function activate(scene)
 			wave(item, item.Name == "AurMagmaFlujo" and 1.6 or 1.05, {CFrame = initial + Vector3.new(0, -0.065, 0.085)})
 		end
 	end
+	-- la entrada llega al jugador por partes: lo que falte se enciende al llegar
+	local added = scene.DescendantAdded:Connect(start)
+	table.insert(clean, function() added:Disconnect() end)
+	for _, item in scene:GetDescendants() do start(item) end
 	local rng = Random.new()
 	local pool = Instance.new("Folder")
 	pool.Name = "Burbujas"
@@ -59,9 +63,9 @@ local function activate(scene)
 		workers[i] = task.spawn(function()
 			while pool.Parent do
 				local top = i <= 3
-				local y = top and 11.13 or 0.31
-				local x = (top and -31 or -27) + rng:NextNumber(-2.8, 2.8)
-				local z = top and rng:NextNumber(-23.6, -21.3) or rng:NextNumber(-15.3, -12.7)
+				local y = top and 11.04 or 0.3
+				local x = (top and -33.6 or -32) + rng:NextNumber(-3.2, 3.2)
+				local z = top and rng:NextNumber(-28.4, -25.8) or rng:NextNumber(-21.4, -14.4)
 				local size = rng:NextNumber(0.32, 0.91)
 				ball.Color = Color3.fromRGB(248, rng:NextInteger(78, 145), 12)
 				ball.CFrame = pivot * CFrame.new(x, y - 0.06, z)
