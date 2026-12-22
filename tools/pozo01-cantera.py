@@ -935,14 +935,14 @@ SHOTS = {
     "pozo": ((-9, -15, 9), (3, 6, -8), 65),
 }
 
-def export(sc, folder):
+def export(sc, folder, prefix="P1_", base="Entrada1"):
     """Entrada1_Kit.fbx: cada malla una vez, centrada en su caja. Entrada1_Lugares.json: paleta y copias de cada una
     (medida, centro y giro en Roblox, respecto del piso de la plataforma)."""
     T = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))
     data, parts = {}, []
     for o in sc.kit.objects:
         me = o.data
-        name = me.name if me.name.startswith("P1_") else "P1_" + me.name
+        name = me.name if me.name.startswith(prefix) else prefix + me.name
         lo, hi = (Vector([f(v.co[i] for v in me.vertices) for i in range(3)]) for f in (min, max))
         mid, size = (lo + hi) / 2, hi - lo
         if name not in data:
@@ -957,9 +957,9 @@ def export(sc, folder):
         rot = T @ o.matrix_world.to_3x3().normalized() @ T.transposed()
         c = T @ (o.matrix_world @ mid)
         data[name]["copias"].append([round(v, 4) for v in (size.x * o.scale.x, size.z * o.scale.z, size.y * o.scale.y, *c, *(x for r in rot for x in r))])
-    with open(os.path.join(folder, "Entrada1_Lugares.json"), "w") as f:
+    with open(os.path.join(folder, base + "_Lugares.json"), "w") as f:
         json.dump(data, f, separators=(",", ":"))
-    print("FBX", fu.export_kit(parts, folder, "Entrada1_Kit.fbx"), len(parts), "mallas")
+    print("FBX", fu.export_kit(parts, folder, base + "_Kit.fbx"), len(parts), "mallas")
 
 
 if __name__ == "__main__":
