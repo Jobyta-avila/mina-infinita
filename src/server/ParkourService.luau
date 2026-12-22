@@ -18,6 +18,7 @@ local ParkourGeoda = require(script.Parent.ParkourGeoda)
 local ParkourEncantada = require(script.Parent.ParkourEncantada)
 local ParkourAurea = require(script.Parent.ParkourAurea)
 local ParkourCalzada = require(script.Parent.ParkourCalzada)
+local ParkourTemplo = require(script.Parent.ParkourTemplo)
 local ParkourKit = require(script.Parent.ParkourKit)
 
 -- Temas de la caverna: cuánto más hondo queda el suelo, qué módulo la viste y con qué kit del place; margin (opcional):
@@ -43,6 +44,12 @@ local THEMES: { [string]: Theme } = {
 		dress = ParkourCalzada.dress,
 		kit = "KitCalzadaVolcanica",
 		margin = Config.ParkourCalzada.Margin,
+	},
+	Templo = {
+		depth = Config.ParkourTemplo.ExtraDepth,
+		dress = ParkourTemplo.dress,
+		kit = "KitTemploEsmeralda",
+		margin = Config.ParkourTemplo.Margin,
 	},
 }
 local PlayerState = require(script.Parent.PlayerState)
@@ -402,14 +409,15 @@ function ParkourService.touchVanishing(slot: number, index: number)
 		if built[slot] ~= b or not part.Parent then
 			return
 		end
+		local rest = part.Transparency -- 1 si un kit la viste (se esconde la pieza, no la caja)
 		part.CanCollide = false
-		part.Transparency = 0.9
+		part.Transparency = math.max(rest, 0.9)
 		task.delay(P.VanishSeconds, function()
 			if built[slot] ~= b or not part.Parent or folder.Parent == nil then
 				return
 			end
 			part.CanCollide = true
-			part.Transparency = 0.25
+			part.Transparency = rest
 			b.vanishing[index] = nil
 		end)
 	end)
