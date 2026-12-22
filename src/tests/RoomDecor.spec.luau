@@ -42,6 +42,13 @@ return {
 		t.eq(#(def.decorColors or {}), 2)
 		t.eq(RoomDecor.templateName(def), "SalaCalzada")
 	end,
+	["el Pozo 6 lleva el balcón del Templo Esmeralda"] = function(t)
+		local def = Config.Pits[6]
+		t.eq(def.roomDecor, true)
+		t.eq(def.decorTemplate, "SalaTemplo")
+		t.eq(#(def.decorColors or {}), 2)
+		t.eq(RoomDecor.templateName(def), "SalaTemplo")
+	end,
 	["el Pozo 3 se arma con Decor y el cofre sobre el pedestal"] = function(t)
 		PitService.build(SLOT, OWNER, 3, 1, 1)
 		local decor = slotFolder():FindFirstChild("Decor")

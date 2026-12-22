@@ -49,18 +49,19 @@ en.WALL_ROWS = [BOT - 2, -30, -20, -10, 0, 10, 20, 30, 38]
 PORTAL_Z, CHEST_X, route_gap = en.PORTAL_Z, en.CHEST_X, en.route_gap
 
 # ---------------------------------------------------------------- paleta: piedra tostada, roca morada, oro, jade y esmeralda
+# La piedra lleva un brillo propio leve: el ambiente bajo tierra del juego es un gris bajo y la apagaba (Play, 2026-12-22).
 en.CELLS.clear()
 bov.METAL.clear()
 mat = bov.mat
-TAN = mat((232, 200, 168), (202, 168, 140), (156, 126, 112), rough=215)
-TAN_D = mat((190, 158, 136), (158, 130, 118), (120, 98, 98), rough=220)
-SLATE = mat((142, 126, 142), (112, 98, 116), (82, 71, 90), rough=225)
-SLATE_D = mat((104, 94, 114), (80, 72, 92), (58, 52, 70), rough=230)
+TAN = mat((232, 200, 168), (202, 168, 140), (156, 126, 112), glow=48, rough=215)
+TAN_D = mat((190, 158, 136), (158, 130, 118), (120, 98, 98), glow=40, rough=220)
+SLATE = mat((142, 126, 142), (112, 98, 116), (82, 71, 90), glow=32, rough=225)
+SLATE_D = mat((104, 94, 114), (80, 72, 92), (58, 52, 70), glow=28, rough=230)
 TEAL = mat((58, 96, 96), (40, 74, 76), (26, 52, 58), rough=235)                 # roca honda, teñida por el agua
 TEAL_D = mat((36, 116, 92), (24, 88, 72), (14, 58, 52), glow=18, rough=235)
 NIGHT = mat((40, 48, 62), (30, 37, 50), (21, 27, 38), rough=240)                # fondo y bóveda
 SEAM = mat((92, 74, 76), (72, 58, 64), (54, 44, 52), rough=240)
-GOLD = mat((255, 222, 104), (246, 184, 58), (196, 128, 40), glow=22, rough=90, metal=60)
+GOLD = mat((255, 222, 104), (246, 184, 58), (196, 128, 40), glow=48, rough=90, metal=60)
 JADE = mat((122, 226, 142), (74, 188, 116), (40, 138, 92), glow=20, rough=80)
 JADE_L = mat((196, 255, 200), (136, 240, 164), (88, 206, 134), glow=70, rough=60)
 EMER = mat((92, 240, 170), (34, 204, 132), (12, 146, 98), glow=60, rough=40)
@@ -68,8 +69,8 @@ EMER_L = mat((168, 255, 212), (96, 244, 176), (48, 210, 142), glow=100, rough=40
 WATER = mat((122, 244, 208), (62, 218, 176), (32, 180, 146), glow=50, rough=45)
 FOAM = mat((206, 255, 236), (164, 248, 216), (118, 228, 192), glow=50, rough=90)
 GLOWP = mat((72, 236, 122), (52, 222, 110), (40, 202, 100), glow=100, rough=60)   # el agua del fondo, encendida
-LEAF = mat((150, 214, 74), (92, 172, 60), (48, 122, 58), rough=200)
-LEAF_D = mat((92, 172, 68), (58, 132, 58), (32, 92, 54), rough=205)
+LEAF = mat((150, 214, 74), (92, 172, 60), (48, 122, 58), glow=36, rough=200)
+LEAF_D = mat((92, 172, 68), (58, 132, 58), (32, 92, 54), glow=30, rough=205)
 ROPE = mat((234, 186, 110), (200, 148, 82), (150, 106, 62), rough=235)
 FIRE = mat((255, 240, 160), (255, 204, 92), (250, 158, 48), glow=130, rough=40)
 CLOTH = mat((62, 158, 112), (40, 126, 92), (26, 92, 74), rough=235)
@@ -1022,3 +1023,19 @@ if __name__ == "__main__":
         render(_args[0], [s for a in _args if a.startswith("tomas=") for s in a[6:].split(",")])
     if "guardar" in _args:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(_args[0], "Pozo06_Templo.blend"), compress=True)
+    if "export" in _args:
+        with open(os.path.join(_args[0], "Templo_Lugares.json"), "w") as f:
+            stops = [("Tem_Inicio", START, 24.0)] + [("Tem_P%d" % (i + 1), p[:3], p[3]) for i, p in enumerate(PLAT)] + [("Tem_Meta", FINISH, 24.0)]
+            json.dump({"piezas": _spots, "cajas": {n: [*p, s] for n, p, s in stops},
+                       "luces": [[x, h, z, list(c), r, b] for x, h, z, c, r, b, _ in bov.LIGHTS]}, f, indent=1)
+        for ob in _obs:
+            ob.location = (0, 0, 0)
+        bpy.ops.object.select_all(action='DESELECT')
+        out = [ob for ob in _obs if ob.name != "Tem_Cuerdas"]            # en el juego las cuerdas son Beams
+        for ob in out:
+            ob.select_set(True)
+        bpy.context.view_layer.objects.active = out[0]
+        bpy.ops.export_scene.fbx(filepath=os.path.join(_args[0], "Templo_Kit.fbx"), use_selection=True, object_types={'MESH'}, apply_scale_options='FBX_SCALE_ALL',
+                                 bake_space_transform=True, axis_forward='-Z', axis_up='Y', embed_textures=False, path_mode='RELATIVE', mesh_smooth_type='FACE',
+                                 add_leaf_bones=False)
+        print("FBX", len(out))

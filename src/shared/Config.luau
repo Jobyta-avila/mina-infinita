@@ -32,7 +32,7 @@ export type PitDef = {
 	roomDecor: boolean?, -- copia ServerStorage.Modelos.SalaDecor en la sala del fondo; nil = sala lisa
 	decorColors: { Color3 }?, -- dos colores para cristales y grietas de la decoración
 	decorTemplate: string?, -- plantilla en ServerStorage.Modelos; nil = "SalaDecor"
-	parkourTheme: string?, -- aspecto de la caverna del parkour: "Foso" (ParkourFoso), "Geoda" (ParkourGeoda) o "Encantada" (ParkourEncantada) o "Aurea" (ParkourAurea) o "Calzada" (ParkourCalzada); nil = bloques lisos
+	parkourTheme: string?, -- aspecto de la caverna del parkour: "Foso" (ParkourFoso), "Geoda" (ParkourGeoda) o "Encantada" (ParkourEncantada) o "Aurea" (ParkourAurea) o "Calzada" (ParkourCalzada) o "Templo" (ParkourTemplo); nil = bloques lisos
 }
 
 export type UpgradeDef = {
@@ -179,6 +179,10 @@ Config.Pits = {
 		portalTo = 7,
 		chestTier = 7,
 		portalColor = Color3.fromRGB(76, 175, 80),
+		parkourTheme = "Templo", -- Templo Esmeralda: pilares sobre agua encendida, columpios, losas de jade y un portal redondo
+		roomDecor = true,
+		decorTemplate = "SalaTemplo", -- balcón del Templo Esmeralda (tools/build-templo.luau)
+		decorColors = { Color3.fromRGB(80, 230, 150), Color3.fromRGB(246, 184, 58) }, -- esmeralda y oro
 		wallColor = Color3.fromRGB(74, 86, 70),
 		wallMaterial = Enum.Material.Slate,
 	},
@@ -427,6 +431,26 @@ Config.ParkourCalzada = {
 	EmberLow = -22, -- brasas que suben desde la lava hasta esta altura
 	EmberHigh = 20,
 	EmberRate = 16,
+	LightScale = 1, -- multiplica el brillo de las luces del kit
+}
+
+-- Templo Esmeralda (tema "Templo", el del Pozo 6; ver "Diseño técnico - Templo Esmeralda del Pozo 6").
+Config.ParkourTemplo = {
+	ExtraDepth = 6, -- el suelo queda bajo el agua: nadie se para sobre la línea de caída (el recorrido usa killDepth = 23)
+	Margin = 24, -- de la caja del recorrido a las paredes: la medida con que se hizo el kit
+	WaterY = -38.4, -- superficie del agua de relleno; la del kit, en facetas, queda en -38
+	WaterColor = Color3.fromRGB(42, 190, 100),
+	CavernColor = Color3.fromRGB(34, 40, 52), -- las piezas lisas que quedan detrás de la roca del kit
+	FloorColor = Color3.fromRGB(14, 58, 44),
+	MistY = -34, -- bruma verde sobre el agua
+	MistRate = 12,
+	MistTransparency = 0.72,
+	MistColor = Color3.fromRGB(70, 210, 130),
+	MotesHigh = 24, -- motas desde el agua hasta esta altura
+	MotesRate = 14,
+	Shafts = { Vector3.new(22, 36, 58), Vector3.new(0, 36, 90), Vector3.new(-28, 36, 118) }, -- de dónde bajan los haces de luz
+	ShaftTransparency = 0.87,
+	RopeColor = Color3.fromRGB(200, 148, 82),
 	LightScale = 1, -- multiplica el brillo de las luces del kit
 }
 
