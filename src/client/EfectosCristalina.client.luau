@@ -19,15 +19,6 @@ end
 
 local function activate(scene)
 	local clean = {}
-	for _, item in scene:GetDescendants() do
-		if item:IsA("AudioPlayer") then
-			item:Play()
-			table.insert(clean, function() if item.Parent then item:Stop() end end)
-		elseif item:IsA("ParticleEmitter") then
-			item.Enabled = true
-			table.insert(clean, function() if item.Parent then item.Enabled = false end end)
-		end
-	end
 	local function wave(part, seconds, delta)
 		local initial = part.CFrame
 		local tween = TweenService:Create(part, TweenInfo.new(seconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {CFrame = initial + delta})
@@ -37,10 +28,23 @@ local function activate(scene)
 			if part.Parent then part.CFrame = initial end
 		end)
 	end
-	wave(scene.GeoEspuma, 0.63, Vector3.new(0, 0.11, 0.06))
-	for i = 0, 3 do
-		wave(scene["GeoAgua" .. i], 0.47 + i * 0.11, Vector3.new(0, -0.04, 0.065))
+	local function start(item)
+		if item:IsA("AudioPlayer") then
+			item:Play()
+			table.insert(clean, function() if item.Parent then item:Stop() end end)
+		elseif item:IsA("ParticleEmitter") then
+			item.Enabled = true
+			table.insert(clean, function() if item.Parent then item.Enabled = false end end)
+		elseif item.Name == "GeoEspuma" then
+			wave(item, 0.63, Vector3.new(0, 0.11, 0.06))
+		elseif item.Name:match("^GeoAgua%d$") then
+			wave(item, 0.47 + tonumber(item.Name:sub(-1)) * 0.11, Vector3.new(0, -0.04, 0.065))
+		end
 	end
+	-- la entrada llega al jugador por partes: lo que falte se enciende al llegar
+	local added = scene.DescendantAdded:Connect(start)
+	table.insert(clean, function() added:Disconnect() end)
+	for _, item in scene:GetDescendants() do start(item) end
 	return function() for _, stop in clean do stop() end end
 end
 
