@@ -520,16 +520,12 @@ Prompts.setup({
 			return
 		end
 		local ownedBefore = CosmeticService.owned(state)
-		local moneyBefore = state.money
 		local result = PortalService.use(state, portal)
 		if result == "Unlocked" then
 			notifyNewCosmetics(player, ownedBefore, state) -- la corona, al abrir el Pozo 10
-			Analytics.portalUnlocked(player, state, state.unlockedPit, moneyBefore - state.money)
+			Analytics.portalUnlocked(player, state, state.unlockedPit)
 		end
-		if result == "NotEnoughMoney" then
-			Notify:FireClient(player, "NotEnoughMoney")
-			return
-		elseif result == "NeedPrestiges" then
+		if result == "NeedPrestiges" then
 			local to = portal:GetAttribute("PortalTo") :: number
 			Notify:FireClient(player, "NeedPrestiges", Config.Pits[to].minPrestiges)
 			return
@@ -540,7 +536,7 @@ Prompts.setup({
 			return
 		end
 		local to = portal:GetAttribute("PortalTo") :: number
-		-- Antes del viaje: si no hay lugar en el otro pozo, el portal ya está pagado y el pico también es suyo.
+		-- Antes del viaje: si no hay lugar en el otro pozo, el portal ya quedó abierto y el pico también es suyo.
 		local pick = ChestService.collectAtPortal(state, to - 1)
 		if pick then
 			PlayerState.publish(player, state)

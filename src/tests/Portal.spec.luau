@@ -68,26 +68,32 @@ end
 return {
 	["el texto del portal según el desbloqueo"] = function(t)
 		local s = cleared(PlayerState.new(OWNER))
-		t.eq(PortalService.promptText(s, 2), "Abrir portal ($2,500)")
+		t.eq(PortalService.promptText(s, 2), "Abrir portal")
 		s.unlockedPit = 2
 		t.eq(PortalService.promptText(s, 2), "Ir a la Caverna Cristalina")
 	end,
-	["pagar el portal desbloquea el Pozo 2 una sola vez"] = function(t)
+	["con el parkour vencido, cada portal se abre sin dinero y una sola vez"] = function(t)
+		for pit, def in Config.Pits do
+			local to = def.portalTo
+			if to and Formulas.pitAvailable(to) then
+				local s = PlayerState.new(OWNER)
+				s.unlockedPit = pit
+				s.prestiges = Config.Pits[to].minPrestiges or 0
+				s.money = 0
+				s.parkour[pit] = 1000
+				t.eq(PortalService.promptText(s, to), "Abrir portal")
+				t.eq(PortalService.use(s, fakePortal(OWNER, to)), "Unlocked", "Pozo " .. to)
+				t.eq(s.unlockedPit, to)
+				t.eq(s.money, 0)
+				t.eq(PortalService.use(s, fakePortal(OWNER, to)), "Open")
+			end
+		end
+	end,
+	["abrir el portal no toca el dinero"] = function(t)
 		local s = cleared(PlayerState.new(OWNER))
 		s.money = 3000
-		local portal = fakePortal(OWNER, 2)
-		t.eq(PortalService.use(s, portal), "Unlocked")
-		t.eq(s.money, 500)
-		t.eq(s.unlockedPit, 2)
-		t.eq(PortalService.use(s, portal), "Open")
-		t.eq(s.money, 500)
-	end,
-	["sin dinero el portal no se abre"] = function(t)
-		local s = cleared(PlayerState.new(OWNER))
-		s.money = 2499
-		t.eq(PortalService.use(s, fakePortal(OWNER, 2)), "NotEnoughMoney")
-		t.eq(s.unlockedPit, 1)
-		t.eq(s.money, 2499)
+		t.eq(PortalService.use(s, fakePortal(OWNER, 2)), "Unlocked")
+		t.eq(s.money, 3000)
 	end,
 	["el portal de otro o uno raro se rechaza"] = function(t)
 		local s = cleared(PlayerState.new(OWNER))
@@ -115,7 +121,7 @@ return {
 		t.eq(before, nil)
 		t.eq(result, "Broken")
 		t.truthy(portal, "no apareció el portal")
-		t.eq(text, "Abrir portal ($2,500)")
+		t.eq(text, "Abrir portal")
 		t.eq(tagged, true)
 		t.eq(PitService.portal(SLOT), nil, "el portal sigue tras limpiar")
 	end,
@@ -165,18 +171,6 @@ return {
 		t.truthy(portal, "no apareció el portal")
 		t.eq(to, 3)
 	end,
-	["pagar el portal al Pozo 3 cobra su precio y desbloquea"] = function(t)
-		local price = Config.Pits[3].portalPrice
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 2
-		s.money = price - 1
-		t.eq(PortalService.use(s, fakePortal(OWNER, 3)), "NotEnoughMoney")
-		t.eq(s.unlockedPit, 2)
-		s.money = price
-		t.eq(PortalService.use(s, fakePortal(OWNER, 3)), "Unlocked")
-		t.eq(s.money, 0)
-		t.eq(s.unlockedPit, 3)
-	end,
 	["al fondo del Pozo 3 se abre el portal al Pozo 4"] = function(t)
 		local to, color
 		withPortalTemplate(nil, function()
@@ -196,19 +190,6 @@ return {
 		end)
 		t.eq(to, 4)
 		t.eq(color, Config.Pits[4].portalColor)
-	end,
-	["pagar el portal al Pozo 4 cobra su precio y desbloquea"] = function(t)
-		local price = Config.Pits[4].portalPrice
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 3
-		s.prestiges = 5
-		s.money = price - 1
-		t.eq(PortalService.use(s, fakePortal(OWNER, 4)), "NotEnoughMoney")
-		t.eq(s.unlockedPit, 3)
-		s.money = price
-		t.eq(PortalService.use(s, fakePortal(OWNER, 4)), "Unlocked")
-		t.eq(s.money, 0)
-		t.eq(s.unlockedPit, 4)
 	end,
 	["el portal al Pozo 4 pide 5 prestigios"] = function(t)
 		local price = Config.Pits[4].portalPrice
@@ -270,27 +251,6 @@ return {
 		t.eq(s.money, 1e18)
 		t.eq(PortalService.promptText(s, 5), "Necesitas 8 prestigios (tienes 7)")
 	end,
-	["pagar el portal al Pozo 5 cobra su precio y desbloquea"] = function(t)
-		local price = Config.Pits[5].portalPrice
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 4
-		s.prestiges = 8
-		s.money = price - 1
-		t.eq(PortalService.use(s, fakePortal(OWNER, 5)), "NotEnoughMoney")
-		t.eq(s.unlockedPit, 4)
-		s.money = price
-		t.eq(PortalService.use(s, fakePortal(OWNER, 5)), "Unlocked")
-		t.eq(s.money, 0)
-		t.eq(s.unlockedPit, 5)
-	end,
-	["el texto del portal al Pozo 5 abrevia el precio"] = function(t)
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 4
-		s.prestiges = 8
-		local text = PortalService.promptText(s, 5)
-		t.eq(text, "Abrir portal (" .. Formulas.formatMoney(Config.Pits[5].portalPrice) .. ")")
-		t.eq(string.find(text, "e+", 1, true), nil)
-	end,
 	["al fondo del Pozo 5 se abre el portal al Pozo 6"] = function(t)
 		local to, color
 		withPortalTemplate(nil, function()
@@ -320,27 +280,6 @@ return {
 		t.eq(s.unlockedPit, 5)
 		t.eq(s.money, 1e18)
 		t.eq(PortalService.promptText(s, 6), "Necesitas 11 prestigios (tienes 10)")
-	end,
-	["pagar el portal al Pozo 6 cobra su precio y desbloquea"] = function(t)
-		local price = Config.Pits[6].portalPrice
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 5
-		s.prestiges = 11
-		s.money = price - 1
-		t.eq(PortalService.use(s, fakePortal(OWNER, 6)), "NotEnoughMoney")
-		t.eq(s.unlockedPit, 5)
-		s.money = price
-		t.eq(PortalService.use(s, fakePortal(OWNER, 6)), "Unlocked")
-		t.eq(s.money, 0)
-		t.eq(s.unlockedPit, 6)
-	end,
-	["el texto del portal al Pozo 6 abrevia el precio"] = function(t)
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 5
-		s.prestiges = 11
-		local text = PortalService.promptText(s, 6)
-		t.eq(text, "Abrir portal ($400B)")
-		t.eq(string.find(text, "e+", 1, true), nil)
 	end,
 	["al fondo del Pozo 6 se abre el portal al Pozo 7"] = function(t)
 		local to, color
@@ -372,27 +311,6 @@ return {
 		t.eq(s.money, 1e18)
 		t.eq(PortalService.promptText(s, 7), "Necesitas 14 prestigios (tienes 13)")
 	end,
-	["pagar el portal al Pozo 7 cobra su precio y desbloquea"] = function(t)
-		local price = Config.Pits[7].portalPrice
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 6
-		s.prestiges = 14
-		s.money = price - 1
-		t.eq(PortalService.use(s, fakePortal(OWNER, 7)), "NotEnoughMoney")
-		t.eq(s.unlockedPit, 6)
-		s.money = price
-		t.eq(PortalService.use(s, fakePortal(OWNER, 7)), "Unlocked")
-		t.eq(s.money, 0)
-		t.eq(s.unlockedPit, 7)
-	end,
-	["el texto del portal al Pozo 7 abrevia el precio"] = function(t)
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 6
-		s.prestiges = 14
-		local text = PortalService.promptText(s, 7)
-		t.eq(text, "Abrir portal ($15T)")
-		t.eq(string.find(text, "e+", 1, true), nil)
-	end,
 	["al fondo del Pozo 7 se abre el portal al Pozo 8"] = function(t)
 		local to, color
 		withPortalTemplate(nil, function()
@@ -422,27 +340,6 @@ return {
 		t.eq(s.unlockedPit, 7)
 		t.eq(s.money, 1e18)
 		t.eq(PortalService.promptText(s, 8), "Necesitas 17 prestigios (tienes 16)")
-	end,
-	["pagar el portal al Pozo 8 cobra su precio y desbloquea"] = function(t)
-		local price = Config.Pits[8].portalPrice
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 7
-		s.prestiges = 17
-		s.money = price - 1
-		t.eq(PortalService.use(s, fakePortal(OWNER, 8)), "NotEnoughMoney")
-		t.eq(s.unlockedPit, 7)
-		s.money = price
-		t.eq(PortalService.use(s, fakePortal(OWNER, 8)), "Unlocked")
-		t.eq(s.money, 0)
-		t.eq(s.unlockedPit, 8)
-	end,
-	["el texto del portal al Pozo 8 abrevia el precio"] = function(t)
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 7
-		s.prestiges = 17
-		local text = PortalService.promptText(s, 8)
-		t.eq(text, "Abrir portal ($500T)")
-		t.eq(string.find(text, "e+", 1, true), nil)
 	end,
 	["al fondo del Pozo 8 se abre el portal al Pozo 9"] = function(t)
 		local to, color
@@ -474,38 +371,6 @@ return {
 		t.eq(s.money, 1e18)
 		t.eq(PortalService.promptText(s, 9), "Necesitas 20 prestigios (tienes 19)")
 	end,
-	["pagar el portal al Pozo 9 cobra su precio y desbloquea"] = function(t)
-		local price = Config.Pits[9].portalPrice
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 8
-		s.prestiges = 20
-		s.money = price * 0.99 -- sobre 2^53, price - 1 == price
-		t.eq(PortalService.use(s, fakePortal(OWNER, 9)), "NotEnoughMoney")
-		t.eq(s.unlockedPit, 8)
-		t.eq(s.money, price * 0.99)
-		s.money = price
-		t.eq(PortalService.use(s, fakePortal(OWNER, 9)), "Unlocked")
-		t.eq(s.money, 0)
-		t.eq(s.unlockedPit, 9)
-	end,
-	["pagar el portal al Pozo 9 con dinero sobre 2^53"] = function(t)
-		local price = Config.Pits[9].portalPrice
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 8
-		s.prestiges = 20
-		s.money = price + 12e15
-		t.eq(PortalService.use(s, fakePortal(OWNER, 9)), "Unlocked")
-		t.eq(s.unlockedPit, 9)
-		t.truthy(s.money >= 0, "dinero negativo: " .. tostring(s.money))
-	end,
-	["el texto del portal al Pozo 9 abrevia el precio"] = function(t)
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 8
-		s.prestiges = 20
-		local text = PortalService.promptText(s, 9)
-		t.eq(text, "Abrir portal ($100Qa)")
-		t.eq(string.find(text, "e+", 1, true), nil)
-	end,
 	["al fondo del Pozo 9 se abre el portal al Pozo 10"] = function(t)
 		local to, color
 		withPortalTemplate(nil, function()
@@ -536,38 +401,6 @@ return {
 		t.eq(s.money, 1e21)
 		t.eq(PortalService.promptText(s, 10), "Necesitas 23 prestigios (tienes 22)")
 	end,
-	["pagar el portal al Pozo 10 cobra su precio y desbloquea"] = function(t)
-		local price = Config.Pits[10].portalPrice
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 9
-		s.prestiges = 23
-		s.money = price * 0.99 -- sobre 2^53, price - 1 == price
-		t.eq(PortalService.use(s, fakePortal(OWNER, 10)), "NotEnoughMoney")
-		t.eq(s.unlockedPit, 9)
-		t.eq(s.money, price * 0.99)
-		s.money = price
-		t.eq(PortalService.use(s, fakePortal(OWNER, 10)), "Unlocked")
-		t.eq(s.money, 0)
-		t.eq(s.unlockedPit, 10)
-	end,
-	["pagar el portal al Pozo 10 con dinero sobre 2^63"] = function(t)
-		local price = Config.Pits[10].portalPrice
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 9
-		s.prestiges = 23
-		s.money = price + 2e19
-		t.eq(PortalService.use(s, fakePortal(OWNER, 10)), "Unlocked")
-		t.eq(s.unlockedPit, 10)
-		t.truthy(s.money >= 0, "dinero negativo: " .. tostring(s.money))
-	end,
-	["el texto del portal al Pozo 10 abrevia el precio"] = function(t)
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 9
-		s.prestiges = 23
-		local text = PortalService.promptText(s, 10)
-		t.eq(text, "Abrir portal ($8Qi)")
-		t.eq(string.find(text, "e+", 1, true), nil)
-	end,
 	["al fondo del Pozo 10 no aparece portal"] = function(t)
 		local opened, portal
 		withPortalTemplate(nil, function()
@@ -593,14 +426,6 @@ return {
 		s.money = 1e21
 		t.eq(PortalService.use(s, fakePortal(OWNER, 11)), "Rejected")
 		t.eq(s.unlockedPit, 10)
-	end,
-	["el texto del portal al Pozo 4 abrevia el precio"] = function(t)
-		local s = cleared(PlayerState.new(OWNER))
-		s.unlockedPit = 3
-		s.prestiges = 5
-		local text = PortalService.promptText(s, 4)
-		t.eq(text, "Abrir portal ($1B)")
-		t.eq(string.find(text, "e+", 1, true), nil)
 	end,
 	["el portal abierto al Pozo 4 usa el artículo masculino"] = function(t)
 		local s = cleared(PlayerState.new(OWNER))
@@ -709,23 +534,21 @@ return {
 		end)
 		t.near(bottom, floorTop(), 0.01, "base del modelo")
 	end,
-	["pagar un portal sube el pozo más hondo y lo marca para guardar"] = function(t)
+	["abrir un portal sube el pozo más hondo y lo marca para guardar"] = function(t)
 		local s = cleared(PlayerState.new(OWNER))
 		s.unlockedPit = 2
-		s.money = Config.Pits[3].portalPrice
 		t.eq(PortalService.use(s, fakePortal(OWNER, 3)), "Unlocked")
 		t.eq(s.bestPit, 3)
 		t.eq(s.permDirty, true)
 	end,
-	["pagar un portal menor que el más hondo no lo baja"] = function(t)
+	["abrir un portal menor que el más hondo no lo baja"] = function(t)
 		local s = cleared(PlayerState.new(OWNER))
 		s.unlockedPit, s.startPit, s.bestPit = 2, 2, 5
-		s.money = Config.Pits[3].portalPrice
 		t.eq(PortalService.use(s, fakePortal(OWNER, 3)), "Unlocked")
 		t.eq(s.bestPit, 5)
 		t.eq(s.permDirty, false)
 	end,
-	["pagar el portal pide el parkour, pasar por uno abierto no"] = function(t)
+	["abrir el portal pide el parkour, pasar por uno abierto no"] = function(t)
 		local s = PlayerState.new(OWNER)
 		s.money = 3000
 		local portal = fakePortal(OWNER, 2)
@@ -734,7 +557,7 @@ return {
 		t.eq(s.unlockedPit, 1)
 		s.parkour[1] = 20000
 		t.eq(PortalService.use(s, portal), "Unlocked")
-		s.parkour[1] = nil -- un portal ya pagado no lo pide
+		s.parkour[1] = nil -- un portal ya abierto no lo pide
 		t.eq(PortalService.use(s, portal), "Open")
 	end,
 }

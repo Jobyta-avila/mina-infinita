@@ -61,7 +61,6 @@ function TravelMenu.read(s: Status): TravelView.Data
 			deepest = 0,
 			layers = Config.Pit.Layers,
 			need = 0,
-			price = "",
 			tier = nil,
 		},
 	}
@@ -88,7 +87,6 @@ function TravelMenu.read(s: Status): TravelView.Data
 			deepest = math.max(1, s.deepest[index] or 1),
 			layers = Config.Pit.Layers,
 			need = def.minPrestiges or 0,
-			price = Formulas.formatMoney(def.portalPrice),
 			tier = if state == "go" and s.tier < def.minTier then def.minTier else nil, -- aviso: se puede entrar igual
 		})
 	end

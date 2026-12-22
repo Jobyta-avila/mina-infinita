@@ -1,5 +1,5 @@
 --!strict
--- Portal del fondo del pozo: desbloquea (pagando una vez) el siguiente pozo y lleva a él.
+-- Portal del fondo del pozo: desbloquea el siguiente pozo si ya venció el parkour (gratis desde el 2026-12-21) y lleva a él.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,8 +9,8 @@ local Formulas = require(Shared.Formulas)
 local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
 
--- "Unlocked": pagó y desbloqueó. "Open": ya estaba desbloqueado.
-export type PortalResult = "Unlocked" | "Open" | "NeedPrestiges" | "NotEnoughMoney" | "ParkourFirst" | "Rejected"
+-- "Unlocked": lo acaba de desbloquear. "Open": ya estaba desbloqueado.
+export type PortalResult = "Unlocked" | "Open" | "NeedPrestiges" | "ParkourFirst" | "Rejected"
 
 local PortalService = {}
 
@@ -22,7 +22,7 @@ function PortalService.promptText(state: PlayerState.State, toPit: number): stri
 	if def.minPrestiges and state.prestiges < def.minPrestiges then
 		return string.format("Necesitas %d prestigios (tienes %d)", def.minPrestiges, state.prestiges)
 	end
-	return "Abrir portal (" .. Formulas.formatMoney(def.portalPrice) .. ")"
+	return "Abrir portal"
 end
 
 -- Acepta cualquier valor: el cliente solo dispara el prompt, pero se valida igual.
@@ -47,11 +47,6 @@ function PortalService.use(state: PlayerState.State, portal: any): PortalResult
 	if not state.parkour[to - 1] then
 		return "ParkourFirst" -- abrir un portal nuevo pide vencer el parkour del pozo donde está
 	end
-	local price = def.portalPrice
-	if state.money < price then
-		return "NotEnoughMoney"
-	end
-	state.money -= price
 	state.unlockedPit = to
 	if to > state.bestPit then
 		state.bestPit = to -- permanente: habilita comprar "Empieza en el Pozo N"
