@@ -18,7 +18,7 @@ export type PitDef = {
 	name: string,
 	ores: { Ore },
 	minTier: number,
-	portalPrice: number,
+	portalPrice: number, -- 0: los portales son gratis desde el 2026-12-21. El juego no lo cobra; solo lo leen las simulaciones de tools/
 	portalTo: number?,
 	chestTier: number?, -- tier que da el cofre de la sala; nil = sin cofre
 	portalColor: Color3?, -- color del portal que lleva a este pozo; nil = morado y modelo sin teñir
@@ -80,7 +80,7 @@ Config.Pits = {
 		crystals = 10,
 		unlockCrystals = 15,
 		startMoney = 250000,
-		portalPrice = 2500,
+		portalPrice = 0,
 		portalTo = 3,
 		chestTier = 3,
 		wallColor = Color3.fromRGB(56, 66, 98),
@@ -101,7 +101,7 @@ Config.Pits = {
 		crystals = 20,
 		unlockCrystals = 30,
 		startMoney = 3000000000,
-		portalPrice = 10000000, -- tools/pacing-sim-pozo3.luau: al fondo del Pozo 2 un viaje ya vale millones
+		portalPrice = 0,
 		portalTo = 4,
 		chestTier = 4,
 		portalColor = Color3.fromRGB(255, 190, 60),
@@ -125,7 +125,7 @@ Config.Pits = {
 		crystals = 35,
 		unlockCrystals = 50,
 		startMoney = 3000000000000,
-		portalPrice = 1000000000, -- tools/pacing-sim-pozo4.luau
+		portalPrice = 0,
 		-- Las mejoras permanentes se llenan con el primer prestigio en el Pozo 3 (tools/pacing-sim-pozo4.luau):
 		-- sin este requisito el Pozo 4 se abriría en la segunda ronda.
 		minPrestiges = 5,
@@ -152,7 +152,7 @@ Config.Pits = {
 		crystals = 55,
 		unlockCrystals = 80,
 		startMoney = 7500000000000,
-		portalPrice = 75000000000, -- tools/pacing-sim-pozo5.luau
+		portalPrice = 0,
 		-- Igual que el Pozo 4: desde el tercer prestigio las rondas son iguales, así que el freno es un requisito.
 		minPrestiges = 8,
 		portalTo = 6,
@@ -174,7 +174,7 @@ Config.Pits = {
 		crystals = 80,
 		unlockCrystals = 120,
 		startMoney = 10000000000000,
-		portalPrice = 400000000000, -- tools/pacing-sim-pozo6.luau
+		portalPrice = 0,
 		minPrestiges = 11,
 		portalTo = 7,
 		chestTier = 7,
@@ -194,7 +194,7 @@ Config.Pits = {
 		crystals = 110,
 		unlockCrystals = 165,
 		startMoney = 15000000000000,
-		portalPrice = 15000000000000, -- tools/pacing-sim-pozo7.luau (límite subido a 160 min)
+		portalPrice = 0,
 		minPrestiges = 14,
 		portalTo = 8,
 		chestTier = 8,
@@ -215,7 +215,7 @@ Config.Pits = {
 		crystals = 150,
 		unlockCrystals = 225,
 		startMoney = 500000000000000,
-		portalPrice = 500000000000000, -- tools/pacing-sim-pozo8.luau (límite 210 min)
+		portalPrice = 0,
 		minPrestiges = 17,
 		portalTo = 9,
 		chestTier = 9,
@@ -236,7 +236,7 @@ Config.Pits = {
 		crystals = 200,
 		unlockCrystals = 300,
 		startMoney = 10000000000000000,
-		portalPrice = 100000000000000000, -- tools/pacing-sim-pozo9.luau (límite 250 min)
+		portalPrice = 0,
 		minPrestiges = 20,
 		portalTo = 10,
 		chestTier = 10,
@@ -257,7 +257,7 @@ Config.Pits = {
 		crystals = 260,
 		unlockCrystals = 390,
 		startMoney = 1000000000000000000,
-		portalPrice = 8000000000000000000, -- tools/pacing-sim-pozo10.luau (límite 300 min)
+		portalPrice = 0,
 		minPrestiges = 23,
 		portalColor = Color3.fromRGB(34, 211, 238),
 		wallColor = Color3.fromRGB(22, 30, 58),

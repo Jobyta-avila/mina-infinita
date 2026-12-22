@@ -115,18 +115,13 @@ return {
 		t.eq(onb[2].args[2], Analytics.Step.FirstSale)
 		t.eq(#ofKind(calls, "Economy"), 2, "cada venta sí cuenta")
 	end,
-	["abrir el Pozo 2 paga, avanza la ronda y el inicio"] = function(t)
+	["abrir el Pozo 2 no gasta dinero y avanza la ronda y el inicio"] = function(t)
 		local calls = capture(function(player, s)
 			Analytics.join(player, s)
-			s.money = 20
 			s.unlockedPit = 2
-			Analytics.portalUnlocked(player, s, 2, 80)
+			Analytics.portalUnlocked(player, s, 2)
 		end, joined())
-		local eco = ofKind(calls, "Economy")
-		t.eq(eco[1].args[2], Enum.AnalyticsEconomyFlowType.Sink)
-		t.eq(eco[1].args[4], 80)
-		t.eq(eco[1].args[5], 20)
-		t.eq(eco[1].args[7], "Portal_Pozo2")
+		t.eq(#ofKind(calls, "Economy"), 0)
 		local fun = ofKind(calls, "Funnel")
 		t.eq(fun[#fun].args[4], 2)
 		t.eq(fun[#fun].args[5], "Pozo 2")

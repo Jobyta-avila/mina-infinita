@@ -22,7 +22,6 @@ export type Dest = {
 	deepest: number,
 	layers: number,
 	need: number, -- prestigios que pide su portal (0 = ninguno)
-	price: string, -- precio del portal, ya escrito
 	tier: number?, -- Tier que pide si tu pico no alcanza
 }
 export type Data = { dests: { Dest }, opened: number, unlocked: number, prestiges: number, wait: number }
@@ -348,11 +347,11 @@ function TravelView.render(self: any, data: Data)
 					then string.format("Pide %d prestigios · tienes %d", dest.need, data.prestiges)
 					else string.format("Pide %d prestigios", dest.need)
 				c1 = AMBER
-				l2 = if form == "pc" then string.format("Y el portal del Pozo %d: %s", from, dest.price) else string.format("Portal del Pozo %d", from)
+				l2 = if form == "pc" then string.format("Y vencer el parkour del Pozo %d", from) else string.format("Portal del Pozo %d", from)
 			else
-				l1 = if form == "pc" then string.format("Abre el portal al fondo del Pozo %d", from) else string.format("Portal del Pozo %d", from)
+				l1 = if form == "pc" then string.format("Vence el parkour del Pozo %d", from) else string.format("Portal del Pozo %d", from)
 				c1 = C.Cream
-				l2 = if form == "pc" then "Cuesta " .. dest.price else dest.price
+				l2 = if form == "pc" then "y cruza su portal" else "Vence su parkour"
 				c2 = GOLD_TEXT
 			end
 		elseif dest.state == "locked" then

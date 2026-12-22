@@ -234,9 +234,8 @@ function Analytics.sold(player: Player, state: State, earned: number)
 	Analytics.onboard(player, state, Analytics.Step.FirstSale)
 end
 
--- Portal pagado: el dinero, el paso del pozo en la ronda y, si es el 2, el paso del inicio.
-function Analytics.portalUnlocked(player: Player, state: State, to: number, price: number)
-	Analytics.moneyOut(player, state, price, Enum.AnalyticsEconomyTransactionType.Gameplay, "Portal_Pozo" .. tostring(to))
+-- Portal abierto: el paso del pozo en la ronda y, si es el 2, el paso del inicio.
+function Analytics.portalUnlocked(player: Player, state: State, to: number)
 	Analytics.roundPit(player, state, to)
 	if to == 2 then
 		Analytics.onboard(player, state, Analytics.Step.Pit2)
