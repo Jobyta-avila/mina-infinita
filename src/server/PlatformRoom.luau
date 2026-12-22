@@ -112,6 +112,39 @@ function PlatformRoom.build(slot: number, structure: Instance, panel: BasePart?,
 	folder.Parent = structure
 end
 
+-- Esconde la plataforma común cuando la escena trae su propio tablado y baranda (la común sigue dando el piso y el
+-- choque), y la devuelve cuando el espacio pasa a un pozo que sí la usa. Lo mismo con los paneles y la cornisa que
+-- quedan por encima de la primera capa: ahí va la boca de piedra de la escena. La pared lisa de atrás sigue a la
+-- vista y frena la cámara.
+local function showPlatform(structure: Instance, visible: boolean, floorY: number)
+	local parts: { Instance } = {}
+	local platform = structure:FindFirstChild("Plataforma")
+	if platform then
+		parts = platform:GetDescendants()
+		table.insert(parts, platform)
+	end
+	local panels = structure:FindFirstChild("Paneles")
+	if panels then
+		for _, part in panels:GetDescendants() do
+			if part:IsA("BasePart") and part.Position.Y > floorY and part.Name ~= "Esquina" then
+				table.insert(parts, part)
+			end
+		end
+	end
+	for _, part in parts do
+		if part:IsA("BasePart") then
+			local original = part:GetAttribute("TransparenciaPropia")
+			if visible and typeof(original) == "number" then
+				part.Transparency = original
+				part:SetAttribute("TransparenciaPropia", nil)
+			elseif not visible and original == nil then
+				part:SetAttribute("TransparenciaPropia", part.Transparency)
+				part.Transparency = 1
+			end
+		end
+	end
+end
+
 -- Roca del color del pozo, un poco más clara para que no quede negra.
 function PlatformRoom.paint(structure: Instance, pitDef: Config.PitDef)
 	local folder = structure:FindFirstChild(PlatformRoom.Name)
@@ -121,6 +154,8 @@ function PlatformRoom.paint(structure: Instance, pitDef: Config.PitDef)
 	local name = if pitDef.id == 1 then "EntradaSierra01" elseif pitDef.id == 2 then "EntradaCristalina02" elseif pitDef.id == 3 then "EntradaAurea03" elseif pitDef.id == 4 then "EntradaVolcan04" elseif pitDef.id == 5 then "EntradaGlaciar05" else nil
 	local template = if name then game:GetService("ServerStorage"):FindFirstChild(name) else nil
 	local slot = folder:GetAttribute("SlotSierra")
+	showPlatform(structure, not (typeof(slot) == "number" and template and template:GetAttribute("PlataformaPropia") == true),
+		Pit.Origin.Y)
 	if typeof(slot) == "number" then
 		if name and template and template:IsA("Model") then
 			if not folder:FindFirstChild(name) then

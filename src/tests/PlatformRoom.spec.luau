@@ -105,6 +105,41 @@ return {
 			end, pit)
 		end
 	end,
+	["la entrada del Pozo 1 esconde la plataforma común sin quitarle el choque, y otro pozo la recupera"] = function(t)
+		withSlot(function(structure)
+			local template = game:GetService("ServerStorage"):FindFirstChild("EntradaSierra01")
+			if not template or template:GetAttribute("PlataformaPropia") ~= true then
+				return -- el lugar aún tiene la entrada vieja, que usa la plataforma común
+			end
+			local function visible(): (number, number)
+				local platform = structure:FindFirstChild("Plataforma") :: Instance
+				local parts = platform:GetDescendants()
+				table.insert(parts, platform)
+				-- también los paneles por encima de la primera capa, que taparían la boca de piedra
+				local floorY = PitLayout.slotOrigin(SLOT).Y
+				local panels = structure:FindFirstChild("Paneles")
+				for _, part in (if panels then panels:GetDescendants() else {}) do
+					if part:IsA("BasePart") and part.Name ~= "Esquina" and part.Position.Y > floorY then
+						table.insert(parts, part)
+					end
+				end
+				local seen, solid = 0, 0
+				for _, part in parts do
+					if part:IsA("BasePart") then
+						seen += if part.Transparency < 1 then 1 else 0
+						solid += if part.CanCollide then 1 else 0
+					end
+				end
+				return seen, solid
+			end
+			local seen, solid = visible()
+			t.eq(seen, 0, "se ven la plataforma o los paneles comunes debajo de los nuevos")
+			t.truthy(solid > 0, "la plataforma perdió el choque")
+			PitService.build(SLOT, 1, STANDARD_PIT, 1, 1)
+			seen = visible()
+			t.truthy(seen > 0, "el pozo siguiente quedó sin plataforma")
+		end)
+	end,
 	["el recinto no tapa el sol ni se sale de su espacio"] = function(t)
 		for _, pit in { 1, STANDARD_PIT } do
 			withSlot(function(structure)
