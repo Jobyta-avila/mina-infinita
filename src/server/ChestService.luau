@@ -40,4 +40,17 @@ function ChestService.claim(state: PlayerState.State, chest: any, rootPosition: 
 	return true, nil
 end
 
+-- Quien cruza el portal de un pozo sin abrir su cofre se lleva igual el pico: sin él no podría picar en el siguiente.
+-- El cofre queda reclamado. Devuelve el tier que dio, o nil si no hacía falta.
+function ChestService.collectAtPortal(state: PlayerState.State, pit: number): number?
+	local def = Config.Pits[pit]
+	local tier = def and def.chestTier
+	if not tier or state.tier >= tier then
+		return nil
+	end
+	state.tier = tier
+	state.chestsClaimed[pit] = true
+	return tier
+end
+
 return ChestService

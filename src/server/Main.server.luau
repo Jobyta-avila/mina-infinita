@@ -540,6 +540,15 @@ Prompts.setup({
 			return
 		end
 		local to = portal:GetAttribute("PortalTo") :: number
+		-- Antes del viaje: si no hay lugar en el otro pozo, el portal ya está pagado y el pico también es suyo.
+		local pick = ChestService.collectAtPortal(state, to - 1)
+		if pick then
+			PlayerState.publish(player, state)
+			Kit.swap(player, pick)
+			if state.slot and state.pit == to - 1 then
+				PitService.markChestOpen(state.slot)
+			end
+		end
 		local travel = TravelService.toPlatform(player, state, to)
 		if travel == "NoSlot" then
 			Notify:FireClient(player, "NoSlot")
@@ -551,6 +560,9 @@ Prompts.setup({
 			if not Formulas.canExtract(state.tier, to) then
 				Notify:FireClient(player, "TierTooLow", Config.Pits[to].minTier)
 			end
+		end
+		if pick then
+			Notify:FireClient(player, "PickFromPortal", pick)
 		end
 	end,
 	TreasureChest = function(player: Player, part: BasePart)

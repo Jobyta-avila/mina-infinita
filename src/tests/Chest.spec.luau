@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PitService = require(Server.PitService)
 local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
 local PitAccent = require(ReplicatedStorage.Shared.PitAccent)
+local Formulas = require(ReplicatedStorage.Shared.Formulas)
+local Config = require(ReplicatedStorage.Shared.Config)
 local ChestService = require(Server.ChestService)
 local PlayerState = require(Server.PlayerState)
 local PrestigeService = require(Server.PrestigeService)
@@ -435,6 +437,46 @@ return {
 		t.eq(why, nil)
 		t.eq(state.tier, 2)
 		t.eq(state.chestsClaimed[1], true)
+	end,
+	["cruzar el portal sin abrir el cofre da su pico y lo deja reclamado"] = function(t)
+		local state = PlayerState.new(OWNER)
+		t.eq(ChestService.collectAtPortal(state, 1), 2)
+		t.eq(state.tier, 2)
+		t.eq(state.chestsClaimed[1], true)
+		t.eq(ChestService.collectAtPortal(state, 1), nil, "la segunda vez no da nada")
+		t.eq(state.tier, 2)
+	end,
+	["cruzar el portal con el cofre ya abierto no cambia nada"] = function(t)
+		local state, base, pos = claimSetup()
+		ChestService.claim(state, base, pos)
+		local tier = ChestService.collectAtPortal(state, 1)
+		PitService.clear(SLOT)
+		t.eq(tier, nil)
+		t.eq(state.tier, 2)
+	end,
+	["el portal nunca baja un pico mejor ni gasta ese cofre"] = function(t)
+		local state = PlayerState.new(OWNER)
+		state.tier = 5
+		t.eq(ChestService.collectAtPortal(state, 1), nil)
+		t.eq(state.tier, 5)
+		t.eq(state.chestsClaimed[1], nil)
+	end,
+	["en cada pozo con portal, cruzarlo deja el pico que pide el siguiente"] = function(t)
+		for pit, def in Config.Pits do
+			local to = def.portalTo
+			if to and Formulas.pitAvailable(to) then
+				local state = PlayerState.new(OWNER)
+				state.tier = def.minTier
+				ChestService.collectAtPortal(state, pit)
+				t.truthy(Formulas.canExtract(state.tier, to), "Pozo " .. to)
+			end
+		end
+	end,
+	["un pozo sin cofre no da pico"] = function(t)
+		local state = PlayerState.new(OWNER)
+		t.eq(ChestService.collectAtPortal(state, 10), nil)
+		t.eq(ChestService.collectAtPortal(state, 99), nil)
+		t.eq(state.tier, 1)
 	end,
 	["el cofre se abre una sola vez por ronda"] = function(t)
 		local state, base, pos = claimSetup()

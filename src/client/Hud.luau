@@ -41,6 +41,7 @@ local NOTICES: { [string]: string } = {
 	NeedPrestiges = "Necesitas %d prestigios para abrir este portal",
 	MaxLevel = "Nivel máximo",
 	ChestOpened = "¡%s! Daño %s",
+	PickFromPortal = "Te llevas el %s del cofre · Daño %s",
 	AlreadyClaimed = "Ya abriste este cofre en esta ronda",
 	AlreadyHaveTier = "Ya tienes este pico",
 	TooFar = "Acércate al cofre",
@@ -109,6 +110,7 @@ local NOTICE_ICON: { [string]: string } = {
 	NeedPrestiges = "ico_portal",
 	StartBought = "ico_portal",
 	ChestOpened = "ico_pick",
+	PickFromPortal = "ico_pick",
 	AlreadyHaveTier = "ico_pick",
 	TierTooLow = "ico_pick",
 	FinishUpper = "ico_pick",
@@ -233,6 +235,15 @@ function Hud.start()
 			end
 			if typeof(extra) == "Instance" and extra:IsA("BasePart") then
 				ChestAnim.playReward(extra)
+			end
+			return
+		end
+		if code == "PickFromPortal" then
+			local def = if typeof(amount) == "number" then Config.Tiers[amount] else nil
+			if def then
+				local text = string.format(NOTICES.PickFromPortal, def.name, Formulas.formatMult(def.powerMult))
+				-- Después del aviso de pozo desbloqueado, para que no lo tape.
+				task.delay(2.2, showNotice, text, 3.5, code)
 			end
 			return
 		end
