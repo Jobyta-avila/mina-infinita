@@ -15,7 +15,7 @@ local Formulas = require(Shared.Formulas)
 local DailyReward = require(Shared.DailyReward)
 local PitLayout = require(Shared.PitLayout)
 local Remotes = require(Shared.Remotes)
-local ChestEffects = require(script.Parent.ChestEffects)
+local ChestAnim = require(script.Parent.ChestAnim)
 local CelebrationEffects = require(script.Parent.CelebrationEffects)
 local FloatingText = require(script.Parent.FloatingText)
 local TravelMenu = require(script.Parent.TravelMenu)
@@ -232,7 +232,7 @@ function Hud.start()
 				showNotice(string.format(NOTICES.ChestOpened, def.name, Formulas.formatMult(def.powerMult)), nil, code)
 			end
 			if typeof(extra) == "Instance" and extra:IsA("BasePart") then
-				ChestEffects.play(extra)
+				ChestAnim.playReward(extra)
 			end
 			return
 		end

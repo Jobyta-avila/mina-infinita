@@ -4,6 +4,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PitService = require(Server.PitService)
 local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
+local PitAccent = require(ReplicatedStorage.Shared.PitAccent)
 local ChestService = require(Server.ChestService)
 local PlayerState = require(Server.PlayerState)
 local PrestigeService = require(Server.PrestigeService)
@@ -389,6 +390,41 @@ return {
 			t.truthy(hasLid, "falta la tapa")
 			t.truthy(tagged)
 			t.near(bottom, PitLayout.chestSpot(SLOT, 1, true).Y, 0.01, "base sobre el pedestal")
+		end)
+	end,
+	["la gema toma el color del pozo y el cofre guarda su pico, invisible"] = function(t)
+		local models = ServerStorage:FindFirstChild("Modelos")
+		local pick = models and models:FindFirstChild("PicoTier2")
+		local model = Instance.new("Model")
+		for _, name in { "Base", "Tapa", "Gema" } do
+			local part = Instance.new("Part")
+			part.Name = name
+			part.Parent = model
+		end
+		withChestTemplate(model, function()
+			PitService.build(SLOT, OWNER, 1, 1, 1)
+			local cofre = (PitService.chest(SLOT) :: BasePart).Parent :: Instance
+			local gem = cofre:FindFirstChild("Gema") :: BasePart
+			local prize = cofre:FindFirstChild("PicoPremio") :: BasePart?
+			local color = gem.Color
+			local clear, solid = prize and prize.Transparency, prize and prize.CanCollide
+			PitService.clear(SLOT)
+			t.eq(color, PitAccent.gem(1))
+			t.eq(prize ~= nil, pick ~= nil, "pico guardado")
+			if prize then
+				t.eq(clear, 1)
+				t.eq(solid, false)
+			end
+		end)
+	end,
+	["reclamado de entrada, no guarda pico; sin gema, se arma igual"] = function(t)
+		withChestTemplate(nil, function()
+			PitService.build(SLOT, OWNER, 1, 1, 1, nil, true)
+			local cofre = (PitService.chest(SLOT) :: BasePart).Parent :: Instance
+			local prize, gem = cofre:FindFirstChild("PicoPremio"), cofre:FindFirstChild("Gema")
+			PitService.clear(SLOT)
+			t.eq(prize, nil)
+			t.eq(gem, nil)
 		end)
 	end,
 	["abrir el cofre da el Pico de hierro"] = function(t)

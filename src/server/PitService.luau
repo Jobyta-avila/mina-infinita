@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
+local PitAccent = require(Shared.PitAccent)
 local PitMemory = require(script.Parent.PitMemory)
 local VeinService = require(script.Parent.VeinService)
 local Special = require(script.Parent.SpecialBlocks)
@@ -354,8 +355,8 @@ end
 -- El modelo mira a -Z; este giro lo pone mirando a +X.
 local CHEST_TURN = CFrame.Angles(0, -math.pi / 2, 0)
 local CHEST_GOLD = Color3.fromRGB(255, 205, 110)
-local CHEST_LIGHT_ON = 1.2
-local CHEST_LIGHT_OFF = 0.4
+local CHEST_LIGHT_ON = 0.6
+local CHEST_LIGHT_OFF = 0.25
 
 -- Luz dorada y destellos sobre el cofre (solo en salas con decoración).
 local function chestGlow(base: BasePart)
@@ -476,7 +477,26 @@ local function buildDecor(slot: number, pit: number, pitDef: Config.PitDef)
 	decor.Parent = slotFolder(slot)
 end
 
-local function buildChest(slot: number, ownerUserId: number, pit: number, tier: number, decorated: boolean)
+-- Copia invisible del pico que guarda el cofre: el cliente la hace subir al abrirlo (ChestAnim).
+local function addPrize(chest: Model, base: BasePart, tier: number)
+	local models = ServerStorage:FindFirstChild("Modelos")
+	local template = models and models:FindFirstChild("PicoTier" .. tier)
+	if not template or not template:IsA("BasePart") then
+		return
+	end
+	local prize = template:Clone()
+	prize.Name = "PicoPremio"
+	prize.Transparency = 1
+	prize.Anchored = true
+	prize.CanCollide = false
+	prize.CanQuery = false
+	prize.CanTouch = false
+	prize.CastShadow = false
+	prize.CFrame = base.CFrame
+	prize.Parent = chest
+end
+
+local function buildChest(slot: number, ownerUserId: number, pit: number, tier: number, decorated: boolean, claimed: boolean)
 	local spot = PitLayout.chestSpot(slot, pit, decorated)
 	local models = ServerStorage:FindFirstChild("Modelos")
 	local template = models and models:FindFirstChild("Prop_Chest")
@@ -512,6 +532,14 @@ local function buildChest(slot: number, ownerUserId: number, pit: number, tier: 
 	local base = chest:FindFirstChild("Base") :: BasePart
 	local lid = chest:FindFirstChild("Tapa") :: BasePart
 	lid.CanCollide = false
+	local gem = chest:FindFirstChild("Gema")
+	if gem and gem:IsA("BasePart") then
+		gem.CanCollide = false
+		gem.Color = PitAccent.gem(pit) or gem.Color
+	end
+	if not claimed then
+		addPrize(chest, base, tier)
+	end
 	base:SetAttribute("Owner", ownerUserId)
 	base:SetAttribute("ChestTier", tier)
 	base:SetAttribute("Pit", pit)
@@ -593,7 +621,7 @@ function PitService.build(slot: number, ownerUserId: number, pit: number, fromLa
 		buildDecor(slot, pit, pitDef)
 	end
 	if pitDef.chestTier then
-		buildChest(slot, ownerUserId, pit, pitDef.chestTier, pitDef.roomDecor == true)
+		buildChest(slot, ownerUserId, pit, pitDef.chestTier, pitDef.roomDecor == true, chestClaimed == true)
 		if chestClaimed then
 			PitService.markChestOpen(slot)
 		end

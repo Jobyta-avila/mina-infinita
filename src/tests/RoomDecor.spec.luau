@@ -87,8 +87,8 @@ return {
 		t.near(bottom, PitLayout.finishCenter(SLOT, 2).Y + Config.Room.ChestPedestalHeight, 0.01, "cofre sobre el pedestal")
 		t.eq(fxOn, true)
 		t.eq(fxAfter, false)
-		t.near(bright or 0, 1.2, 0.001)
-		t.near(brightAfter or 0, 0.4, 0.001)
+		t.near(bright or 0, 0.6, 0.001)
+		t.near(brightAfter or 0, 0.25, 0.001)
 		t.eq(decorAfterClear, nil)
 	end,
 	["el cofre ya reclamado se arma sin destellos"] = function(t)
