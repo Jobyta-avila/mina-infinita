@@ -39,6 +39,7 @@ export type PermData = {
 	blocksMined: number,
 	quests: Goals.Progress,
 	musicMuted: boolean,
+	feedbackAsked: boolean,
 	dailyLast: number,
 	dailyStreak: number,
 	parkour: { [string]: number }, -- pozo ("2") → mejor tiempo del parkour en ms; solo los vencidos
@@ -299,6 +300,7 @@ function SaveService.clean(raw: any): PermData
 		blocksMined = count(source.blocksMined),
 		quests = Goals.clean(source.quests),
 		musicMuted = source.musicMuted == true,
+		feedbackAsked = source.feedbackAsked == true,
 		dailyLast = count(source.dailyLast),
 		dailyStreak = math.min(count(source.dailyStreak), #DailyReward.Rewards),
 		parkour = parkourTimes(source.parkour),
@@ -324,6 +326,7 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		blocksMined = state.blocksMined,
 		quests = table.clone(state.quests),
 		musicMuted = state.musicMuted,
+		feedbackAsked = state.feedbackAsked,
 		dailyLast = state.dailyLast,
 		dailyStreak = state.dailyStreak,
 		parkour = state.parkour, -- clean lo pasa a claves de texto
@@ -431,6 +434,7 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	state.blocksMined = data.blocksMined
 	state.quests = Goals.clean(data.quests)
 	state.musicMuted = data.musicMuted
+	state.feedbackAsked = data.feedbackAsked
 	state.dailyLast = data.dailyLast
 	state.dailyStreak = data.dailyStreak
 	state.parkour = {}

@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local PitAccent = require(Shared.PitAccent)
 local UiStyle = require(Shared.UiStyle)
 local Sprites = require(script.Parent.VetaSprites)
 
@@ -26,6 +27,7 @@ VetaArt.Sheets = {
 	Reliquias1 = "rbxassetid://121155542214777",
 	Reliquias2 = "rbxassetid://102818146113757",
 	Album = "rbxassetid://104826465626282",
+	Opinion = "rbxassetid://128786381530626",
 } :: { [string]: string }
 
 VetaArt.Color = {
@@ -46,23 +48,10 @@ VetaArt.Color = {
 	Spawn = Color3.fromHex("F5C45C"),
 }
 
--- Color de las vetas en cada pozo. Dinero, cristales, mochila y alertas no cambian con el pozo.
-local ACCENT = {
-	Color3.fromHex("C68A58"),
-	Color3.fromHex("B08BFA"),
-	Color3.fromHex("F5C45C"),
-	Color3.fromHex("FF9A57"),
-	Color3.fromHex("74DEF4"),
-	Color3.fromHex("7CD3A4"),
-	Color3.fromHex("AFE85C"),
-	Color3.fromHex("BB93FF"),
-	Color3.fromHex("FFC767"),
-	Color3.fromHex("83DCEB"),
-}
-
+-- Color de las vetas en cada pozo (PitAccent). Dinero, cristales, mochila y alertas no cambian con el pozo.
 -- pit = nil en el spawn.
 function VetaArt.accent(pit: number?): Color3
-	return if pit then ACCENT[pit] or VetaArt.Color.Spawn else VetaArt.Color.Spawn
+	return PitAccent.of(pit) or VetaArt.Color.Spawn
 end
 
 -- Nombre del dibujo de un mineral, a partir de su modelo ("Block_Obsidian" -> "min_Obsidian").

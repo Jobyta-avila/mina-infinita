@@ -320,6 +320,15 @@ function Analytics.parkourDone(player: Player, state: State, pit: number, ms: nu
 	custom(player, state, "ParkourTerminado", seconds, fields("Pozo - " .. tostring(pit), if first then "Tipo - Primera vez" else "Tipo - Repetición"))
 end
 
+-- Pedir opinión: vio la tarjeta, tocó Opinar o Ahora no, o usó el botón fijo del menú lateral.
+local FEEDBACK: { [string]: string } = { shown = "Vista", open = "Opinar", later = "Ahora no", menu = "Menu" }
+function Analytics.feedback(player: Player, state: State, action: string)
+	local label = FEEDBACK[action]
+	if label then
+		custom(player, state, "Opinion", 1, fields("Accion - " .. label, Analytics.roundLabel(state.prestiges)))
+	end
+end
+
 -- Caídas sin mandar: jugador → pozo → cuántas. Se juntan para no gastar el límite de eventos.
 local falls: { [Player]: { [number]: number } } = {}
 

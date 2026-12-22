@@ -16,6 +16,9 @@ export type Metrics = {
 
 local HudScreen = {}
 
+-- La tarjeta de opinión ocupa el lado izquierdo: la misión rápida y la barra de combo se esconden mientras esté.
+HudScreen.leftBusy = false
+
 local COMPACT_HEIGHT = 500 -- pantallas más bajitas que esto usan el modo teléfono
 local COMPACT_WIDTH = 600 -- y las más estrechas que esto, también
 

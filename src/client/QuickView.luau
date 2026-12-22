@@ -2,7 +2,6 @@
 local player = game:GetService("Players").LocalPlayer
 local Storage = game:GetService("ReplicatedStorage")
 local Tags = game:GetService("CollectionService")
-local Tween = game:GetService("TweenService")
 local Shared = Storage.Shared
 local Config = require(Shared.Config)
 local Goals = require(Shared.QuickGoals)
@@ -11,14 +10,18 @@ local Rescue = require(script.Parent.MoleView)
 local Formulas = require(Shared.Formulas)
 local Remotes = require(Shared.Remotes)
 local Art = require(script.Parent.VetaArt)
+local Screen = require(script.Parent.HudScreen)
 local Floating = require(script.Parent.FloatingText)
 local Effects = require(script.Parent.HitEffects)
+local ChestAnim = require(script.Parent.ChestAnim)
+local PitAccent = require(Shared.PitAccent)
 local View = {}
 local gold = Color3.fromRGB(255,207,94)
 local mint = Color3.fromRGB(109,255,209)
 local notice, untilTime = "",0
+local buriedPit: number? = nil -- pozo del último cofre que asomó, para el color de su gema
 
-local function chest(parent: Instance, pos: Vector3): Model?
+local function chest(parent: Instance, pos: Vector3, pit: number?): Model?
 	local template = Storage:FindFirstChild("BuriedArt")
 	if not template or not template:IsA("Model") then return nil end
 	local model = template:Clone()
@@ -30,10 +33,13 @@ local function chest(parent: Instance, pos: Vector3): Model?
 			p.CanCollide,p.CanQuery,p.CanTouch,p.CastShadow = false,false,false,false
 		end
 	end
+	local jewel = model:FindFirstChild("Gema")
+	if jewel and jewel:IsA("BasePart") then jewel.Color = PitAccent.gem(pit) or jewel.Color end
 	local box = model:GetBoundingBox()
-	model:PivotTo(CFrame.new(pos)*box:ToObjectSpace(model:GetPivot()))
+	-- medio stud más arriba que la mitad, para que la gema asome de la roca
+	model:PivotTo(CFrame.new(pos+Vector3.yAxis*.5)*box:ToObjectSpace(model:GetPivot()))
 	local light = Instance.new("PointLight")
-	light.Color,light.Range,light.Brightness = gold,8,2
+	light.Color,light.Range,light.Brightness = gold,8,.6
 	light.Parent = model:FindFirstChild("Tapa")
 	model.Parent = parent
 	return model
@@ -42,7 +48,8 @@ end
 local function reveal(p: Instance)
 	if not p:IsA("BasePart") or p:GetAttribute("Owner") ~= player.UserId or p:FindFirstChild("PistaCofre") then return end
 	local pos = p.Position + Vector3.yAxis*(p.Size.Y/2)
-	local model = chest(p,pos)
+	buriedPit = p:GetAttribute("Pit") :: number?
+	local model = chest(p,pos,buriedPit)
 	if model then
 		local glow = Instance.new("Highlight")
 		glow.Adornee,glow.FillTransparency,glow.OutlineColor = model,.82,gold
@@ -62,21 +69,16 @@ end
 
 local function open(position: Vector3, coins: number, gem: boolean?)
 	local pos = position + Vector3.yAxis*(Config.Pit.BlockSize/2)
-	local model = chest(workspace,pos)
-	if model then
-		local lid = model:FindFirstChild("Tapa")
-		local base = model:FindFirstChild("Base")
-		local info = TweenInfo.new(.45,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
-		if lid and lid:IsA("BasePart") and base and base:IsA("BasePart") then
-			local hinge = lid.CFrame*CFrame.new(0,-lid.Size.Y/2,lid.Size.Z/2)
-			local raised = hinge*CFrame.Angles(math.rad(Config.Room.LidOpenDegrees),0,0)*hinge:Inverse()*lid.CFrame
-			Tween:Create(lid,info,{CFrame=raised+Vector3.yAxis}):Play()
-			Tween:Create(base,info,{CFrame=base.CFrame+Vector3.yAxis}):Play()
-		end
-		game:GetService("Debris"):AddItem(model,1.45)
+	local function celebrate()
+		Effects.special(pos,"Chest",gold,{})
+		Floating.world(pos+Vector3.yAxis*2.2,"+$"..Formulas.formatMoney(coins)..(if gem then "  +1 CRISTAL" else ""),gold,true)
 	end
-	Effects.special(pos,"Chest",gold,{})
-	Floating.world(pos+Vector3.yAxis*2.2,"+$"..Formulas.formatMoney(coins)..(if gem then "  +1 CRISTAL" else ""),gold,true)
+	local model = chest(workspace,pos,buriedPit)
+	if model then
+		ChestAnim.playBuried(model,gem == true,celebrate)
+	else
+		celebrate()
+	end
 end
 
 function View.start()
@@ -143,7 +145,7 @@ function View.mount(root: Frame, compact: boolean, margin: number): Frame
 		local n = player:GetAttribute("QuickProgress") or 0
 		local left = player:GetAttribute("BuriedLeft") or 0
 		local inside = player:GetAttribute("InPit")==true
-		box.Visible = win or inside or item.key=="sold" or item.key=="upgrade"
+		box.Visible = not Screen.leftBusy and (win or inside or item.key=="sold" or item.key=="upgrade")
 		local progress = player:GetAttribute("MoleProgress") or Mole.Done
 		if inside and progress>=Mole.Start and progress<Mole.Done and not win then
 			local done = progress-Mole.Start

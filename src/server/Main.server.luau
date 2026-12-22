@@ -30,6 +30,7 @@ local SpecialBlocks = require(script.Parent.SpecialBlocks)
 local Excavation = require(script.Parent.Excavation)
 local Rescue = require(script.Parent.MoleRescue)
 local ShopService = require(script.Parent.ShopService)
+local FeedbackService = require(script.Parent.FeedbackService)
 local Prompts = require(script.Parent.Prompts)
 local BenchService = require(script.Parent.BenchService)
 local TravelService = require(script.Parent.TravelService)
@@ -439,7 +440,23 @@ Remotes.get("ToggleMusic").OnServerEvent:Connect(function(player: Player)
 	PlayerState.publish(player, state)
 end)
 
+-- Pedir opinión: el cliente avisa que vio la tarjeta o qué botón tocó. La ventana la pone Roblox.
+local feedbackSent: { [Player]: { [string]: boolean } } = {}
+Remotes.get("Feedback").OnServerEvent:Connect(function(player: Player, action: any)
+	local state = PlayerState.get(player)
+	if not state then
+		return
+	end
+	local sent = feedbackSent[player] or {}
+	feedbackSent[player] = sent
+	if FeedbackService.record(state, sent, action) then
+		Analytics.feedback(player, state, action)
+		PlayerState.publish(player, state)
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player: Player)
+	feedbackSent[player] = nil
 	lastEquip[player] = nil
 	lastMusic[player] = nil
 	lastDeposit[player] = nil
@@ -523,6 +540,15 @@ Prompts.setup({
 			return
 		end
 		local to = portal:GetAttribute("PortalTo") :: number
+		-- Antes del viaje: si no hay lugar en el otro pozo, el portal ya está pagado y el pico también es suyo.
+		local pick = ChestService.collectAtPortal(state, to - 1)
+		if pick then
+			PlayerState.publish(player, state)
+			Kit.swap(player, pick)
+			if state.slot and state.pit == to - 1 then
+				PitService.markChestOpen(state.slot)
+			end
+		end
 		local travel = TravelService.toPlatform(player, state, to)
 		if travel == "NoSlot" then
 			Notify:FireClient(player, "NoSlot")
@@ -534,6 +560,9 @@ Prompts.setup({
 			if not Formulas.canExtract(state.tier, to) then
 				Notify:FireClient(player, "TierTooLow", Config.Pits[to].minTier)
 			end
+		end
+		if pick then
+			Notify:FireClient(player, "PickFromPortal", pick)
 		end
 	end,
 	TreasureChest = function(player: Player, part: BasePart)

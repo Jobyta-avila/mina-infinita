@@ -5,6 +5,7 @@ local cfg = require(Shared.Config).Fever
 local powerFactor = require(Shared.Config).Special.Power
 local Fever = require(Shared.Fever)
 local Art = require(script.Parent.VetaArt)
+local Screen = require(script.Parent.HudScreen)
 local Music = require(script.Parent.MusicPlayer)
 local View = {}
 
@@ -50,7 +51,7 @@ function View.mount(parent: Frame, position: UDim2, width: number, mobile: boole
 		elapsed = 0
 		local n, left, paused = read()
 		local power = math.ceil((player:GetAttribute("RainbowEnds") or 0) - workspace:GetServerTimeNow())
-		base.Visible = n > 0 or power > 0
+		base.Visible = not Screen.leftBusy and (n > 0 or power > 0)
 		if not base.Visible then return end
 		local hot = n >= cfg.Goal
 		local caption = if hot then "FRENESÍ  ·  " .. math.ceil(left) .. " s"

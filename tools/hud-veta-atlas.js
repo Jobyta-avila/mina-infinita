@@ -8,7 +8,7 @@ const libFile = path.join(SRC, 'fuente/lib.js'), mod = { exports: {} };
 new Function('module', fs.readFileSync(libFile, 'utf8').replace('const api = {', 'const api = { slab, inset, shard, badge, pts, pg, ink, PITS, '))(mod);
 const { slab, inset, shard, badge, pts, pg, ink, PITS } = mod.exports;
 const I = '#241D30', STD = '#2A2539', ST = '#4A4363', STL = '#6C6285', SH = '#1C1728', W = '#FFFFFF', FULL = '#F58D92';
-const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [] };
+const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [], Opinion: [] };
 // add(lámina, nombre, escala, x, y, ancho, alto, svg): x,y,ancho,alto = zona de la pieza, en medidas de diseño.
 const add = (s, n, k, x, y, w, h, svg, slice) => sheets[s].push({ n, k, x, y, w, h, svg, slice });
 const P = 4;
@@ -194,6 +194,9 @@ for (let p = 1; p <= 10; p++) for (let i = 1; i <= 4; i++) { const n = 'rel_P' +
   add('Album', 'Peana', 2, -64, -14, 128, 30, `<path d="M-62,0 L-52,-10 H52 L62,0 L56,12 H-56 Z" fill="#4A4363" ${ink(3)}/><path d="M-52,-10 H52 L62,0 H-62 Z" fill="#6C6285"/>`);
   add('Album', 'Segmento', 3, -2, -2, 40, 26, `<path d="${cut(0, 0, 36, 22, 5)}" fill="#fff" ${ink(2)}/>`, [6, 6, 34, 18]);
 }
+
+// Pedir opinión: el globo con la estrella (Blender: assets/ui/propuestas-opinion/fuente/icono-opinar.py).
+add('Opinion', 'ico_opinar', 1, 0, 0, 236, 236, pic(path.join(ROOT, 'assets/ui/propuestas-opinion/iconos/ico_opinar.png'), 236));
 
 // ---------- acomodo por filas y captura ----------
 const browser = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((f) => fs.existsSync(f));

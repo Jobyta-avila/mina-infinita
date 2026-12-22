@@ -308,4 +308,25 @@ return {
 		t.eq(#calls, 1)
 		t.eq(calls[1].args[3], 1)
 	end,
+	["cada paso de pedir opinión manda su evento"] = function(t)
+		for action, label in { shown = "Vista", open = "Opinar", later = "Ahora no", menu = "Menu" } do
+			local custom = ofKind(capture(function(player, s)
+				Analytics.feedback(player, s, action)
+			end, joined()), "Custom")
+			t.eq(#custom, 1, action)
+			t.eq(custom[1].args[2], "Opinion")
+			t.eq(custom[1].args[3], 1)
+			t.eq(custom[1].args[4][F1], "Accion - " .. label)
+		end
+	end,
+	["pedir opinión no manda nada en modo prueba ni con una acción desconocida"] = function(t)
+		local s = joined()
+		t.eq(#capture(function(player, st)
+			Analytics.feedback(player, st, "otra")
+		end, s), 0)
+		s.testMode = true
+		t.eq(#capture(function(player, st)
+			Analytics.feedback(player, st, "shown")
+		end, s), 0)
+	end,
 }

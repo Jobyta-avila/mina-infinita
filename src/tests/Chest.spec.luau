@@ -4,6 +4,9 @@ local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PitService = require(Server.PitService)
 local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
+local PitAccent = require(ReplicatedStorage.Shared.PitAccent)
+local Formulas = require(ReplicatedStorage.Shared.Formulas)
+local Config = require(ReplicatedStorage.Shared.Config)
 local ChestService = require(Server.ChestService)
 local PlayerState = require(Server.PlayerState)
 local PrestigeService = require(Server.PrestigeService)
@@ -391,6 +394,41 @@ return {
 			t.near(bottom, PitLayout.chestSpot(SLOT, 1, true).Y, 0.01, "base sobre el pedestal")
 		end)
 	end,
+	["la gema toma el color del pozo y el cofre guarda su pico, invisible"] = function(t)
+		local models = ServerStorage:FindFirstChild("Modelos")
+		local pick = models and models:FindFirstChild("PicoTier2")
+		local model = Instance.new("Model")
+		for _, name in { "Base", "Tapa", "Gema" } do
+			local part = Instance.new("Part")
+			part.Name = name
+			part.Parent = model
+		end
+		withChestTemplate(model, function()
+			PitService.build(SLOT, OWNER, 1, 1, 1)
+			local cofre = (PitService.chest(SLOT) :: BasePart).Parent :: Instance
+			local gem = cofre:FindFirstChild("Gema") :: BasePart
+			local prize = cofre:FindFirstChild("PicoPremio") :: BasePart?
+			local color = gem.Color
+			local clear, solid = prize and prize.Transparency, prize and prize.CanCollide
+			PitService.clear(SLOT)
+			t.eq(color, PitAccent.gem(1))
+			t.eq(prize ~= nil, pick ~= nil, "pico guardado")
+			if prize then
+				t.eq(clear, 1)
+				t.eq(solid, false)
+			end
+		end)
+	end,
+	["reclamado de entrada, no guarda pico; sin gema, se arma igual"] = function(t)
+		withChestTemplate(nil, function()
+			PitService.build(SLOT, OWNER, 1, 1, 1, nil, true)
+			local cofre = (PitService.chest(SLOT) :: BasePart).Parent :: Instance
+			local prize, gem = cofre:FindFirstChild("PicoPremio"), cofre:FindFirstChild("Gema")
+			PitService.clear(SLOT)
+			t.eq(prize, nil)
+			t.eq(gem, nil)
+		end)
+	end,
 	["abrir el cofre da el Pico de hierro"] = function(t)
 		local state, base, pos = claimSetup()
 		local ok, why = ChestService.claim(state, base, pos)
@@ -399,6 +437,46 @@ return {
 		t.eq(why, nil)
 		t.eq(state.tier, 2)
 		t.eq(state.chestsClaimed[1], true)
+	end,
+	["cruzar el portal sin abrir el cofre da su pico y lo deja reclamado"] = function(t)
+		local state = PlayerState.new(OWNER)
+		t.eq(ChestService.collectAtPortal(state, 1), 2)
+		t.eq(state.tier, 2)
+		t.eq(state.chestsClaimed[1], true)
+		t.eq(ChestService.collectAtPortal(state, 1), nil, "la segunda vez no da nada")
+		t.eq(state.tier, 2)
+	end,
+	["cruzar el portal con el cofre ya abierto no cambia nada"] = function(t)
+		local state, base, pos = claimSetup()
+		ChestService.claim(state, base, pos)
+		local tier = ChestService.collectAtPortal(state, 1)
+		PitService.clear(SLOT)
+		t.eq(tier, nil)
+		t.eq(state.tier, 2)
+	end,
+	["el portal nunca baja un pico mejor ni gasta ese cofre"] = function(t)
+		local state = PlayerState.new(OWNER)
+		state.tier = 5
+		t.eq(ChestService.collectAtPortal(state, 1), nil)
+		t.eq(state.tier, 5)
+		t.eq(state.chestsClaimed[1], nil)
+	end,
+	["en cada pozo con portal, cruzarlo deja el pico que pide el siguiente"] = function(t)
+		for pit, def in Config.Pits do
+			local to = def.portalTo
+			if to and Formulas.pitAvailable(to) then
+				local state = PlayerState.new(OWNER)
+				state.tier = def.minTier
+				ChestService.collectAtPortal(state, pit)
+				t.truthy(Formulas.canExtract(state.tier, to), "Pozo " .. to)
+			end
+		end
+	end,
+	["un pozo sin cofre no da pico"] = function(t)
+		local state = PlayerState.new(OWNER)
+		t.eq(ChestService.collectAtPortal(state, 10), nil)
+		t.eq(ChestService.collectAtPortal(state, 99), nil)
+		t.eq(state.tier, 1)
 	end,
 	["el cofre se abre una sola vez por ronda"] = function(t)
 		local state, base, pos = claimSetup()

@@ -211,4 +211,11 @@ return {
 		t.eq(s.parkour[1], nil)
 		t.eq(s.parkour[2], 50000)
 	end,
+	["apagar el modo prueba olvida la opinión pedida en prueba"] = function(t)
+		local s = midRound()
+		AdminService.enable(s)
+		s.feedbackAsked = true
+		AdminService.disable(s)
+		t.eq(s.feedbackAsked, false)
+	end,
 }

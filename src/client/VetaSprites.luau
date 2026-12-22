@@ -260,4 +260,5 @@ return {
 	Rombo = { sheet = "Album", rect = Rect.new(110, 242, 174, 306), box = Rect.new(-8, -8, 8, 8), slice = nil, scale = 4 },
 	Peana = { sheet = "Album", rect = Rect.new(4, 4, 260, 64), box = Rect.new(-64, -14, 64, 16), slice = nil, scale = 2 },
 	Segmento = { sheet = "Album", rect = Rect.new(786, 4, 906, 82), box = Rect.new(-2, -2, 38, 24), slice = Rect.new(24, 24, 108, 60), scale = 3 },
+	ico_opinar = { sheet = "Opinion", rect = Rect.new(4, 4, 240, 240), box = Rect.new(0, 0, 236, 236), slice = nil, scale = 1 },
 } :: { [string]: Sprite }
