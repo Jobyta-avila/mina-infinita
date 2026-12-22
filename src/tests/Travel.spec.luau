@@ -520,12 +520,43 @@ return {
 		t.eq(result, "Ok")
 		t.near((position - expected).Magnitude, 0, 0.01)
 	end,
-	["volver a la sala ya vencido deja en la meta"] = function(t)
+	["vencido en otra ronda pero sin terminarlo en esta deja en el inicio"] = function(t)
+		-- 2026-12-21: la marca del parkour es permanente; volver del spawn a media ronda no debe saltarse el recorrido.
+		local player, model = fakePlayer()
+		local s = PlayerState.new(7023)
+		s.unlockedPit = 2
+		s.deepest[2] = 30
+		s.parkour[2] = 45000
+		local mem = PitMemory.forPit(s.memory, 2)
+		PitMemory.record(mem, 30, 1, 1, 0)
+		TravelService.toDeepest(player, s, 2)
+		local slot = s.slot :: number
+		local position = model:GetPivot().Position
+		local expected = PitLayout.startStand(slot)
+		cleanup(s, model)
+		t.near((position - expected).Magnitude, 0, 0.01)
+	end,
+	["finishedThisRound: cofre abierto o portal cruzado en esta ronda"] = function(t)
+		local s = PlayerState.new(7024)
+		s.unlockedPit = 2
+		t.eq(TravelService.finishedThisRound(s, 1), false, "nunca vencido")
+		s.parkour[1] = 13000
+		t.eq(TravelService.finishedThisRound(s, 1), true, "portal cruzado")
+		s.unlockedPit = 1
+		t.eq(TravelService.finishedThisRound(s, 1), false, "marca de otra ronda")
+		s.chestsClaimed[1] = true
+		t.eq(TravelService.finishedThisRound(s, 1), true, "cofre abierto")
+		s.chestsClaimed[1] = nil
+		s.startPit, s.unlockedPit = 3, 3
+		t.eq(TravelService.finishedThisRound(s, 1), false, "abierto por empezar en el Pozo 3")
+	end,
+	["volver a la sala con el cofre de esta ronda abierto deja en la meta"] = function(t)
 		local player, model = fakePlayer()
 		local s = PlayerState.new(7022)
 		s.unlockedPit = 2
 		s.deepest[2] = 30
 		s.parkour[2] = 45000
+		s.chestsClaimed[2] = true
 		local mem = PitMemory.forPit(s.memory, 2)
 		PitMemory.record(mem, 30, 1, 1, 0)
 		TravelService.toDeepest(player, s, 2)

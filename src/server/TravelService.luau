@@ -296,7 +296,16 @@ function TravelService.roomOpen(state: PlayerState.State, pit: number): boolean
 	return false
 end
 
--- Menú de viajar. Con la caverna abierta: a la meta si ya venció el parkour, si no al inicio.
+-- ¿Ya pasó por la meta de ese pozo en esta ronda? state.parkour no sirve: es la mejor marca y sobrevive al prestigio.
+-- Lo dicen el cofre abierto o el portal cruzado (un pozo anterior al inicial está abierto sin haber pasado por él).
+function TravelService.finishedThisRound(state: PlayerState.State, pit: number): boolean
+	if not state.parkour[pit] then
+		return false
+	end
+	return state.chestsClaimed[pit] == true or (pit >= state.startPit and state.unlockedPit > pit)
+end
+
+-- Menú de viajar. Con la caverna abierta: a la meta si ya la alcanzó en esta ronda, si no al inicio (ahí está el atajo).
 -- Si no, a la plataforma de arriba, como por el marco del spawn (desde el 2026-12-20; antes, a la capa más honda).
 function TravelService.toDeepest(player: Player, state: PlayerState.State, pit: number): TravelResult
 	if TravelService.roomOpen(state, pit) then
@@ -304,7 +313,7 @@ function TravelService.toDeepest(player: Player, state: PlayerState.State, pit: 
 			TravelService.ensurePit(state, pit)
 			state.pit = pit
 			local slot = state.slot :: number
-			return if state.parkour[pit] then PitLayout.finishStand(slot, pit) else PitLayout.startStand(slot)
+			return if TravelService.finishedThisRound(state, pit) then PitLayout.finishStand(slot, pit) else PitLayout.startStand(slot)
 		end)
 	end
 	return TravelService.toPlatform(player, state, pit)
