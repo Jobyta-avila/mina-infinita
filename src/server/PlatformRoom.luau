@@ -151,7 +151,7 @@ function PlatformRoom.paint(structure: Instance, pitDef: Config.PitDef)
 	if not folder then
 		return
 	end
-	local name = if pitDef.id == 1 then "EntradaSierra01" elseif pitDef.id == 2 then "EntradaCristalina02" elseif pitDef.id == 3 then "EntradaAurea03" elseif pitDef.id == 4 then "EntradaVolcan04" elseif pitDef.id == 5 then "EntradaGlaciar05" else nil
+	local name = if pitDef.id == 1 then "EntradaSierra01" elseif pitDef.id == 2 then "EntradaCristalina02" elseif pitDef.id == 3 then "EntradaAurea03" elseif pitDef.id == 4 then "EntradaVolcan04" elseif pitDef.id == 5 then "EntradaGlaciar05" elseif pitDef.id == 6 then "EntradaRuinas06" else nil
 	local template = if name then game:GetService("ServerStorage"):FindFirstChild(name) else nil
 	local slot = folder:GetAttribute("SlotSierra")
 	showPlatform(structure, not (typeof(slot) == "number" and template and template:GetAttribute("PlataformaPropia") == true),
@@ -172,8 +172,9 @@ function PlatformRoom.paint(structure: Instance, pitDef: Config.PitDef)
 				folder:SetAttribute("Aurea03", pitDef.id == 3)
 				folder:SetAttribute("Volcan04", pitDef.id == 4)
 				folder:SetAttribute("Glaciar05", pitDef.id == 5)
+				folder:SetAttribute("Ruinas06", pitDef.id == 6)
 			end
-		elseif folder:GetAttribute("Sierra01") or folder:GetAttribute("Cristalina02") or folder:GetAttribute("Aurea03") or folder:GetAttribute("Volcan04") or folder:GetAttribute("Glaciar05") then
+		elseif folder:GetAttribute("Sierra01") or folder:GetAttribute("Cristalina02") or folder:GetAttribute("Aurea03") or folder:GetAttribute("Volcan04") or folder:GetAttribute("Glaciar05") or folder:GetAttribute("Ruinas06") then
 			local models = game:GetService("ServerStorage"):FindFirstChild("Modelos")
 			local panel = models and models:FindFirstChild("Wall_Panel")
 			local lamp = models and models:FindFirstChild("Prop_WallLantern")

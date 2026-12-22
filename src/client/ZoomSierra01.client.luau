@@ -17,7 +17,7 @@ local function atEntrance()
 	local slot = pits and pits:FindFirstChild("Slot_" .. (index + 1))
 	local structure = slot and slot:FindFirstChild("Structure")
 	local room = structure and structure:FindFirstChild("Recinto")
-	return room and (room:GetAttribute("Sierra01") or room:GetAttribute("Cristalina02") or room:GetAttribute("Aurea03") or room:GetAttribute("Volcan04") or room:GetAttribute("Glaciar05"))
+	return room and (room:GetAttribute("Sierra01") or room:GetAttribute("Cristalina02") or room:GetAttribute("Aurea03") or room:GetAttribute("Volcan04") or room:GetAttribute("Glaciar05") or room:GetAttribute("Ruinas06"))
 end
 RunService:BindToRenderStep("ZoomSierra01", Enum.RenderPriority.Camera.Value - 1, function()
 	if atEntrance() then

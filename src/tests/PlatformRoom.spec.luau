@@ -9,9 +9,9 @@ local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
 local PitService = require(ServerScriptService.Server.PitService)
 
 local SLOT = 15
--- Los pozos 1 a 5 cambian la cueva por su escena de entrada (ver "Diseño técnico - Entradas de los pozos 1 a 5");
--- el 6 aún usa el recinto estándar.
-local STANDARD_PIT = 6
+-- Los pozos 1 a 6 cambian la cueva por su escena de entrada (ver "Diseño técnico - Entradas de los pozos 1 a 5");
+-- el 7 aún usa el recinto estándar.
+local STANDARD_PIT = 7
 
 local function withSlot(fn: (Instance) -> (), pit: number?)
 	local function reset()
@@ -85,8 +85,8 @@ return {
 	end,
 	-- Las entradas tienen cielo abierto a propósito: lo que no debe verse es el spawn ni los pozos vecinos,
 	-- así que se mira del horizonte hacia abajo, desde la plataforma y con la cámara alejada al máximo (22 studs).
-	["en las entradas de los pozos 1 a 5, las montañas tapan el horizonte"] = function(t)
-		for pit = 1, 5 do
+	["en las entradas de los pozos 1 a 6, las montañas tapan el horizonte"] = function(t)
+		for pit = 1, 6 do
 			withSlot(function(structure)
 				local scene = (structure:FindFirstChild("Recinto") :: Instance):FindFirstChildOfClass("Model")
 				if not scene then
