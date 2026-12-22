@@ -13,7 +13,7 @@ local UiStyle = require(game:GetService("ReplicatedStorage"):WaitForChild("Share
 local SideMenu = {}
 
 -- Medidas de diseño (ver HudScreen).
-local CLUSTER_W, CLUSTER_H = 259, 376
+local CLUSTER_W, CLUSTER_H = 259, 462
 -- Lugar de cada botón del panal según su orden: Teletransportar grande; los demás, alrededor.
 local SPOTS: { Vector2 } = {
 	Vector2.new(0, 66),
@@ -21,6 +21,7 @@ local SPOTS: { Vector2 } = {
 	Vector2.new(155, 132),
 	Vector2.new(23, 218),
 	Vector2.new(155, 264),
+	Vector2.new(23, 350),
 }
 local COLUMNS = 3
 local PITCH_X, PITCH_Y = 64, 70
@@ -235,7 +236,7 @@ function SideMenu.setAccent(color: Color3)
 	end
 end
 
--- Registra un botón hecho con AccessButton. order: 1 Teletransportar, 2 Álbum, 3 Diario, 4 Música, 5 Auto.
+-- Registra un botón hecho con AccessButton. order: 1 Teletransportar, 2 Álbum, 3 Diario, 4 Música, 5 Auto, 6 Opinar.
 function SideMenu.add(button: ImageButton, order: number)
 	table.insert(entries, { button = button, order = order })
 	AccessButton.setAccent(button, accent)

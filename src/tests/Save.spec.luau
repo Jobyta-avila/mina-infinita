@@ -767,4 +767,22 @@ return {
 		t.eq(s.musicMuted, false)
 		t.eq(SaveService.clean({ musicMuted = "sí" }).musicMuted, false)
 	end,
+	["haber pedido la opinión se guarda y vuelve al cargar"] = function(t)
+		local store = fakeStore(0)
+		local s = PlayerState.new(1)
+		claim(store, s)
+		s.feedbackAsked = true
+		s.permDirty = true
+		SaveService.save(store, s, noWait)
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(store, s2, noWait)
+		t.eq(s2.feedbackAsked, true)
+	end,
+	["un perfil viejo carga sin opinión pedida"] = function(t)
+		local store = fakeStore(0, { u_1 = { version = 9, crystals = 1 } })
+		local s = PlayerState.new(1)
+		SaveService.loadInto(store, s, noWait)
+		t.eq(s.feedbackAsked, false)
+		t.eq(SaveService.clean({ feedbackAsked = "sí" }).feedbackAsked, false)
+	end,
 }

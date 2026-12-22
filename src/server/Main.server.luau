@@ -30,6 +30,7 @@ local SpecialBlocks = require(script.Parent.SpecialBlocks)
 local Excavation = require(script.Parent.Excavation)
 local Rescue = require(script.Parent.MoleRescue)
 local ShopService = require(script.Parent.ShopService)
+local FeedbackService = require(script.Parent.FeedbackService)
 local Prompts = require(script.Parent.Prompts)
 local BenchService = require(script.Parent.BenchService)
 local TravelService = require(script.Parent.TravelService)
@@ -439,7 +440,23 @@ Remotes.get("ToggleMusic").OnServerEvent:Connect(function(player: Player)
 	PlayerState.publish(player, state)
 end)
 
+-- Pedir opinión: el cliente avisa que vio la tarjeta o qué botón tocó. La ventana la pone Roblox.
+local feedbackSent: { [Player]: { [string]: boolean } } = {}
+Remotes.get("Feedback").OnServerEvent:Connect(function(player: Player, action: any)
+	local state = PlayerState.get(player)
+	if not state then
+		return
+	end
+	local sent = feedbackSent[player] or {}
+	feedbackSent[player] = sent
+	if FeedbackService.record(state, sent, action) then
+		Analytics.feedback(player, state, action)
+		PlayerState.publish(player, state)
+	end
+end)
+
 Players.PlayerRemoving:Connect(function(player: Player)
+	feedbackSent[player] = nil
 	lastEquip[player] = nil
 	lastMusic[player] = nil
 	lastDeposit[player] = nil

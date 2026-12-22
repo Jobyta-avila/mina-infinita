@@ -11,6 +11,7 @@ local Rescue = require(script.Parent.MoleView)
 local Formulas = require(Shared.Formulas)
 local Remotes = require(Shared.Remotes)
 local Art = require(script.Parent.VetaArt)
+local Screen = require(script.Parent.HudScreen)
 local Floating = require(script.Parent.FloatingText)
 local Effects = require(script.Parent.HitEffects)
 local View = {}
@@ -143,7 +144,7 @@ function View.mount(root: Frame, compact: boolean, margin: number): Frame
 		local n = player:GetAttribute("QuickProgress") or 0
 		local left = player:GetAttribute("BuriedLeft") or 0
 		local inside = player:GetAttribute("InPit")==true
-		box.Visible = win or inside or item.key=="sold" or item.key=="upgrade"
+		box.Visible = not Screen.leftBusy and (win or inside or item.key=="sold" or item.key=="upgrade")
 		local progress = player:GetAttribute("MoleProgress") or Mole.Done
 		if inside and progress>=Mole.Start and progress<Mole.Done and not win then
 			local done = progress-Mole.Start

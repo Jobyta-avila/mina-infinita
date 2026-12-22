@@ -51,6 +51,7 @@ export type State = {
 	quests: Goals.Progress,
 	moleProgress: number,
 	musicMuted: boolean, -- permanente: el jugador apagó música y ambiente
+	feedbackAsked: boolean, -- permanente: ya vio la tarjeta que pide su opinión
 	dailyLast: number, -- permanente: día (desde 1970, UTC) del último reclamo de la recompensa diaria; 0 = nunca
 	dailyStreak: number, -- permanente: día de la racha reclamado ese día (0 a 7)
 	roundEarned: number, -- dinero cobrado en esta ronda (se reinicia al prestigiar)
@@ -116,6 +117,7 @@ function PlayerState.new(userId: number): State
 		quests = Goals.clean(nil),
 		moleProgress = Mole.Done,
 		musicMuted = false,
+		feedbackAsked = false,
 		dailyLast = 0,
 		dailyStreak = 0,
 		roundEarned = 0,
@@ -228,6 +230,7 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("EquippedPet", state.equippedPet)
 	player:SetAttribute("MoleProgress", state.moleProgress)
 	player:SetAttribute("MusicMuted", state.musicMuted)
+	player:SetAttribute("FeedbackAsked", state.feedbackAsked)
 	player:SetAttribute("DailyLast", state.dailyLast)
 	player:SetAttribute("DailyStreak", state.dailyStreak)
 	local q = state.quests
