@@ -543,4 +543,4 @@ if __name__ == "__main__":
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "Pozo02_Geoda.blend"))
     if "export" in args:
-        p1.export(scene, out)
+        p1.export(scene, out, "P2_", "Entrada2")
