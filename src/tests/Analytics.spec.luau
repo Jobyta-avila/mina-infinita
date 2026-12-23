@@ -568,4 +568,17 @@ return {
 		t.eq(sum.Monedas, s.money)
 		t.eq(sum.Cristales, s.crystals)
 	end,
+	["ganar un emblema manda su evento y no toca los embudos"] = function(t)
+		local s = joined()
+		local calls = capture(function(player, st)
+			Analytics.achievement(player, st, "Inicio_Mina", false)
+			Analytics.achievement(player, st, "Inicio_Venta", true)
+		end, s)
+		t.eq(#calls, 2)
+		t.eq(calls[1].kind, "Custom")
+		t.eq(calls[1].args[2], "EmblemaGanado")
+		t.eq(calls[1].args[4][F1], "Emblema - Inicio_Mina")
+		t.eq(calls[1].args[4][F2], "Tipo - Al momento")
+		t.eq(calls[2].args[4][F2], "Tipo - Partida anterior")
+	end,
 }

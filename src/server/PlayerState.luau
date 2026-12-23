@@ -53,6 +53,7 @@ export type State = {
 	moleProgress: number,
 	musicMuted: boolean, -- permanente: el jugador apagó música y ambiente
 	feedbackAsked: boolean, -- permanente: ya vio la tarjeta que pide su opinión
+	achievements: { [string]: number }, -- permanente: emblemas (1 = ganado, 2 = entregado a Roblox)
 	dailyLast: number, -- permanente: día (desde 1970, UTC) del último reclamo de la recompensa diaria; 0 = nunca
 	dailyStreak: number, -- permanente: día de la racha reclamado ese día (0 a 7)
 	roundEarned: number, -- dinero cobrado en esta ronda (se reinicia al prestigiar)
@@ -120,6 +121,7 @@ function PlayerState.new(userId: number): State
 		moleProgress = Mole.Done,
 		musicMuted = false,
 		feedbackAsked = false,
+		achievements = {},
 		dailyLast = 0,
 		dailyStreak = 0,
 		roundEarned = 0,

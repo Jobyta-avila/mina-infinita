@@ -461,6 +461,11 @@ end
 
 -- Pedir opinión: vio la tarjeta, tocó Opinar o Ahora no, o usó el botón fijo del menú lateral.
 local FEEDBACK: { [string]: string } = { shown = "Vista", open = "Opinar", later = "Ahora no", menu = "Menu" }
+-- before: lo ganó en una partida anterior a los emblemas (o en otra sesión) y se marcó al cargar.
+function Analytics.achievement(player: Player, state: State, id: string, before: boolean)
+	custom(player, state, "EmblemaGanado", 1, fields("Emblema - " .. id, if before then "Tipo - Partida anterior" else "Tipo - Al momento"))
+end
+
 function Analytics.feedback(player: Player, state: State, action: string)
 	local label = FEEDBACK[action]
 	if label then

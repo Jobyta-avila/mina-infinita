@@ -33,6 +33,7 @@ local Excavation = require(script.Parent.Excavation)
 local Rescue = require(script.Parent.MoleRescue)
 local ShopService = require(script.Parent.ShopService)
 local FeedbackService = require(script.Parent.FeedbackService)
+local AchievementService = require(script.Parent.AchievementService)
 local Prompts = require(script.Parent.Prompts)
 local BenchService = require(script.Parent.BenchService)
 local TravelService = require(script.Parent.TravelService)
@@ -58,11 +59,12 @@ local LeaderboardService = require(script.Parent.LeaderboardService)
 local CosmeticConfig = require(ReplicatedStorage.Shared.CosmeticConfig)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local MarketplaceService = game:GetService("MarketplaceService")
+local BadgeService = game:GetService("BadgeService")
 local Analytics = require(script.Parent.Analytics)
 local TxShop = Enum.AnalyticsEconomyTransactionType.Shop
 local TxGameplay = Enum.AnalyticsEconomyTransactionType.Gameplay
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined", "ToggleMusic", "Landing" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined", "ToggleMusic", "Landing", "Achievement" } do
 	Remotes.get(name)
 end
 
@@ -70,6 +72,7 @@ local Notify = Remotes.get("Notify")
 local RelicFound = Remotes.get("RelicFound")
 local MythicAnnounce = Remotes.get("MythicAnnounce")
 local OreMined = Remotes.get("OreMined")
+local AchievementRemote = Remotes.get("Achievement")
 local relicRng = Random.new()
 
 local models = ServerStorage:FindFirstChild("Modelos")
@@ -85,6 +88,30 @@ local function announce(player: Player, state: PlayerState.State, pay: Excavatio
 	Analytics.quickPaid(player, state, pay)
 	if pay and (pay.completed > 0 or pay.chest) then
 		Notify:FireClient(player,"QuickReward",pay,pos)
+	end
+end
+
+-- Entrega a Roblox los emblemas ganados que falten, sin frenar nada. En Studio no: ahí Roblox no los da de verdad.
+local function deliverAchievements(player: Player, state: PlayerState.State)
+	if RunService:IsStudio() then
+		return
+	end
+	task.spawn(AchievementService.deliver, state, function(badgeId: number): boolean
+		if player.Parent ~= Players then
+			return false -- se fue: se reintenta la próxima vez que entre
+		end
+		-- Da false (o error) si ya lo tenía: entonces también cuenta como entregado.
+		local ok, given = pcall(BadgeService.AwardBadgeAsync, BadgeService, player.UserId, badgeId)
+		return (ok and given) or BadgeService:UserHasBadgeAsync(player.UserId, badgeId)
+	end)
+end
+
+-- El jugador acaba de lograr algo que da emblema. Se puede llamar siempre: solo la primera vez hace algo.
+local function achieve(player: Player, state: PlayerState.State, id: string)
+	if AchievementService.earn(state, id) then
+		Analytics.achievement(player, state, id, false)
+		AchievementRemote:FireClient(player, { id })
+		deliverAchievements(player, state)
 	end
 end
 
@@ -143,6 +170,7 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	if result == "Broken" then
 		OreMined:FireClient(player, oreId, position, math.max(veinUnits, 1) + #report.hits, report.wave, if report.kind then report else nil)
 		Analytics.afterBreak(player, state, report.kind ~= nil, moleBefore)
+		achieve(player, state, "Inicio_Mineral")
 	end
 	-- Veta Sobrecargada rota a tiempo: aviso con las unidades que entraron.
 	if veinUnits > 0 then
@@ -208,6 +236,7 @@ Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: a
 		announce(player, state, Excavation.action(state,"upgrade"),nil)
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Upgraded", stat)
+		achieve(player, state, "Inicio_Mejora")
 	else
 		Notify:FireClient(player, reason)
 	end
@@ -494,6 +523,7 @@ Remotes.get("Travel").OnServerEvent:Connect(function(player: Player, dest: any)
 		Notify:FireClient(player, "Teleported")
 		if dest ~= "Spawn" then
 			Analytics.enteredMine(player, state)
+			achieve(player, state, "Inicio_Mina")
 		end
 		if dest ~= "Spawn" and not Formulas.canExtract(state.tier, dest :: number) then
 			Notify:FireClient(player, "TierTooLow", Config.Pits[dest :: number].minTier)
@@ -517,6 +547,7 @@ Prompts.setup({
 		elseif result == "Ok" then
 			Notify:FireClient(player, "Teleported")
 			Analytics.enteredMine(player, state)
+			achieve(player, state, "Inicio_Mina")
 		end
 	end,
 	Portal = function(player: Player, portal: BasePart)
@@ -633,6 +664,9 @@ Prompts.setup({
 		if earned > 0 then announce(player, state, Excavation.action(state,"sold"),nil) end
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Sold", earned)
+		if earned > 0 then
+			achieve(player, state, "Inicio_Venta")
+		end
 	end,
 })
 
@@ -976,6 +1010,16 @@ local function onPlayerAdded(player: Player)
 		TitleService.apply(player, state)
 		MuseumService.apply(player, state)
 		Analytics.join(player, state)
+
+		-- Emblemas: el de entrar y los que la partida guardada ya demuestra, en un solo aviso. Sin partida cargada, ninguno.
+		local achieved = AchievementService.catchUp(state)
+		for _, id in achieved do
+			Analytics.achievement(player, state, id, id ~= "Inicio_Entrar")
+		end
+		if #achieved > 0 then
+			AchievementRemote:FireClient(player, achieved)
+		end
+		deliverAchievements(player, state)
 
 		-- Pases del stand: la primera consulta no avisa (ya los tenía). Si Roblox no responde, se reintenta
 		-- cada 30 s hasta 3 veces; lo que aparezca entonces sí se avisa.
