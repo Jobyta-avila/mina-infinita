@@ -178,7 +178,7 @@ function BossArena.showClimb(arena: Arena, steps: { BossClimb.Step }, yaw: numbe
 	local movers: { PrismaticConstraint } = {}
 	for i, s in steps do
 		local p = disc("P" .. i, s.size / 2, 1.2, arena.center + Vector3.new(s.x, s.y, s.z), if s.moving then Color3.fromRGB(120, 170, 255) else Color3.fromRGB(120, 230, 235), arena.steps)
-		BossRoom.skin(p, if i == #steps then "Final" elseif s.moving then "Movil" else "Fija", arena.kit)
+		BossRoom.skin(p, if i == #steps then "Final" elseif s.moving then "Movil" else "Fija", arena.kit, arena.center.Y)
 		if s.moving then
 			table.insert(movers, makeMover(p, s.angle, spec, arena.steps))
 		end

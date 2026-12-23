@@ -8,7 +8,9 @@ local BossConfig = require(Shared.BossConfig)
 local S = BossConfig.Brumito
 local AT = Vector3.new(0, 3000, 0)
 local NAMES = {
-	"Pared_1", "Pared_2", "Suelo_Detalle", "Anillo", "Cristales", "Cristal_Luz", "Marco", "Repisa", "Esquina",
+	"Arena", "Anillo", "Arco", "Marco", "Repisa", "Lateral", "Fondo",
+	"Pared_1", "Pared_2", "Pared_3", "Pared_4", "Techo_1", "Techo_2", "Techo_3", "Techo_4",
+	"Racimos_1", "Racimos_2", "Racimos_3", "Racimos_4",
 	"Plataforma_Fija", "Plataforma_Movil", "Plataforma_Final",
 }
 
@@ -45,9 +47,45 @@ return {
 		local art = folder:FindFirstChild("Sala")
 		t.truthy(art, "falta la sala")
 		if art then
-			t.eq(#art:GetChildren(), 21)
+			t.eq(#art:GetChildren(), 23)
 			for _, p in art:GetChildren() do
 				t.truthy(p.Anchored and not p.CanCollide and not p.CanQuery and not p.CanTouch, p.Name)
+			end
+		end
+		folder:Destroy()
+	end,
+	-- El suelo se pisa a la misma altura, invisible; debajo, un fondo opaco para los surcos que además frena la cámara.
+	groovedFloor = function(t)
+		local _, folder = build(fakeKit())
+		local floor, bed = folder:FindFirstChild("Suelo"), folder:FindFirstChild("SueloFondo")
+		t.eq(floor.Transparency, 1)
+		t.eq(floor.CanCollide, true)
+		t.near(floor.Position.Y + floor.Size.X / 2 - AT.Y, 0, 0.001)
+		t.truthy(bed, "sin fondo")
+		if bed then
+			t.eq(bed.Transparency, 0)
+			t.eq(bed.CanCollide, true)
+			t.near(bed.Position.Y + bed.Size.X / 2 - AT.Y, -0.6, 0.001)
+		end
+		folder:Destroy()
+	end,
+	-- Sombra bajo cada témpano: en la arena, justo debajo y del mismo ancho. Solo se ve.
+	shadows = function(t)
+		local arena, folder = build(fakeKit())
+		local steps = BossClimb.steps(S, 3, 0.5)
+		BossArena.showClimb(arena, steps, 0.5)
+		for i, s in steps do
+			local p = arena.steps:FindFirstChild("P" .. i)
+			local shade = p:FindFirstChild("Sombra")
+			t.truthy(shade, "sin sombra " .. i)
+			if shade then
+				t.near(shade.Position.X, p.Position.X, 0.01)
+				t.near(shade.Position.Z, p.Position.Z, 0.01)
+				t.near(shade.Position.Y - AT.Y, 0.07, 0.03)
+				t.near(shade.Size.Y, s.size, 0.01)
+				t.eq(shade.Anchored, false)
+				t.truthy(shade.Massless and not shade.CanCollide and not shade.CanQuery and not shade.CanTouch)
+				t.truthy(shade:FindFirstChildOfClass("WeldConstraint"))
 			end
 		end
 		folder:Destroy()
