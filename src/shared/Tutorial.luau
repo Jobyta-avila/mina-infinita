@@ -6,21 +6,26 @@ local Formulas = require(script.Parent.Formulas)
 
 local Tutorial = {}
 
-export type Step = "Mine" | "Dig" | "Return" | "Sell" | "Upgrade" | "Prestige"
+export type Step = "Mine" | "Descend" | "Dig" | "Return" | "Sell" | "Upgrade" | "Back" | "Prestige"
 
 export type Info = {
 	inPit: boolean,
+	above: boolean?, -- en la plataforma del pozo, todavía sin bajar
 	used: number, -- minerales en la mochila
 	capacity: number,
 	money: number,
 	veteran: boolean, -- ya compró una mejora, hizo prestigio o desbloqueó el pozo 2
 	prestiges: number,
 	canPrestige: boolean,
+	firstUpgrade: boolean?, -- acaba de comprar su primera mejora y aún no vuelve al pozo
 }
 
 function Tutorial.step(info: Info): Step?
 	if not info.inPit and info.canPrestige and info.prestiges == 0 then
 		return "Prestige"
+	end
+	if info.firstUpgrade and not info.inPit then
+		return if info.used > 0 then "Sell" else "Back"
 	end
 	if info.veteran then
 		return nil
@@ -28,6 +33,8 @@ function Tutorial.step(info: Info): Step?
 	if info.inPit then
 		if info.used >= info.capacity then
 			return "Return"
+		elseif info.above then
+			return "Descend"
 		elseif info.used == 0 then
 			return "Dig"
 		end

@@ -57,4 +57,15 @@ return {
 		t.eq(Tutorial.turn(Vector3.new(10, 0, 20), 1, "Left"), "Right", "ya no está justo detrás")
 		t.truthy(Tutorial.turn(Vector3.new(0, 0, 20), 1, nil), "siempre hay un lado")
 	end,
+	["en la plataforma del pozo primero hay que bajar"] = function(t)
+		t.eq(Tutorial.step(info({ inPit = true, above = true })), "Descend")
+		t.eq(Tutorial.step(info({ inPit = true, above = true, used = 5 })), "Descend")
+		t.eq(Tutorial.step(info({ inPit = true, above = true, used = 20 })), "Return", "con la mochila llena no se baja")
+		t.eq(Tutorial.step(info({ inPit = true, above = true, veteran = true })), nil)
+	end,
+	["tras la primera mejora toca volver a la mina"] = function(t)
+		t.eq(Tutorial.step(info({ veteran = true, firstUpgrade = true })), "Back")
+		t.eq(Tutorial.step(info({ veteran = true, firstUpgrade = true, used = 5 })), "Sell", "antes vende lo que trae")
+		t.eq(Tutorial.step(info({ veteran = true, firstUpgrade = true, inPit = true, above = true })), nil, "ya volvió")
+	end,
 }

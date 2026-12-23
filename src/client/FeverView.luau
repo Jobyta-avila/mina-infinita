@@ -38,7 +38,7 @@ local fire = Color3.fromRGB(255, 117, 48)
 function View.mount(parent: Frame, position: UDim2, width: number, mobile: boolean)
 	local base = rounded(parent, Color3.fromRGB(40, 32, 63))
 	base.Name = "FiebreMinera"
-	base.Size = UDim2.fromOffset(width, 31)
+	base.Size = UDim2.fromOffset(width, Screen.Left.ComboHeight)
 	base.Position = position
 	base.Visible = false
 	local label = Art.text(base, "Racha", 2, 12, width - 4, if mobile then 13 else 16, gold, Enum.TextXAlignment.Center)

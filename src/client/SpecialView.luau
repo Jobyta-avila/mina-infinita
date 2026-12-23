@@ -83,7 +83,7 @@ function View.show(position: Vector3, report: any)
 	local style = styles[kind]
 	if not style then return end
 	local color = style[3]
-	local message = if report.reward == "Gold" then "+$" .. Formulas.formatMoney(report.bonus)
+	local message = if report.reward == "Gold" then Formulas.formatGain(report.bonus)
 		elseif report.reward == "Crystal" then "+1 CRISTAL"
 		elseif report.reward == "Rainbow" then "PODER x" .. cfg.Power .. " · " .. cfg.Seconds .. " s"
 		elseif kind == "Bolt" then "RAYO" else "¡BOOM!"

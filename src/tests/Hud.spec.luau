@@ -36,4 +36,9 @@ return {
 			end
 		end
 	end,
+	["la barra de combo cabe entre la misión y el medidor de capas"] = function(t)
+		local left = HudScreen.Left
+		local combo = left.QuestTop + left.QuestHeight + left.Gap
+		t.truthy(combo + left.ComboHeight + left.Gap <= left.ShaftTop, "el medidor empieza en " .. left.ShaftTop)
+	end,
 }

@@ -71,7 +71,7 @@ local function open(position: Vector3, coins: number, gem: boolean?)
 	local pos = position + Vector3.yAxis*(Config.Pit.BlockSize/2)
 	local function celebrate()
 		Effects.special(pos,"Chest",gold,{})
-		Floating.world(pos+Vector3.yAxis*2.2,"+$"..Formulas.formatMoney(coins)..(if gem then "  +1 CRISTAL" else ""),gold,true)
+		Floating.world(pos+Vector3.yAxis*2.2,Formulas.formatGain(coins)..(if gem then "  +1 CRISTAL" else ""),gold,true)
 	end
 	local model = chest(workspace,pos,buriedPit)
 	if model then
@@ -95,7 +95,7 @@ function View.start()
 		if code ~= "QuickReward" then return end
 		if pay.chest and typeof(pos) == "Vector3" then open(pos,pay.chest,pay.gem) end
 		if pay.completed > 0 then
-			local prize = if pay.coins > 0 then "+$"..Formulas.formatMoney(pay.coins) else ""
+			local prize = if pay.coins > 0 then Formulas.formatGain(pay.coins) else ""
 			if pay.crystals > 0 then prize ..= " +1 cristal" end
 			notice = (if pay.completed > 1 then "¡"..pay.completed.." misiones! " else "¡Misión lista! ")..prize
 			untilTime = os.clock()+2.1
@@ -118,8 +118,8 @@ function View.mount(root: Frame, compact: boolean, margin: number): Frame
 	local box = panel(root,Color3.fromHex("312947"))
 	box.Name = "MisionRapida"
 	box.Visible = false
-	box.Size = UDim2.fromOffset(238,70)
-	box.Position = UDim2.fromOffset(if compact then 12 else 28+margin,if compact then 51 else 190+margin)
+	box.Size = UDim2.fromOffset(238,Screen.Left.QuestHeight)
+	box.Position = UDim2.fromOffset(if compact then 12 else 28+margin,if compact then 51 else Screen.Left.QuestTop+margin)
 	local scale = Instance.new("UIScale")
 	scale.Scale = if compact then .69 else 1
 	scale.Parent = box

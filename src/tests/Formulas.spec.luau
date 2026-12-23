@@ -431,4 +431,7 @@ return {
 			before = def.startMoney
 		end
 	end,
+	["una ganancia lleva un solo signo de dinero"] = function(t)
+		t.eq(F.formatGain(15), "+$15"); t.eq(F.formatGain(2500), "+$2,500"); t.eq(F.formatGain(1250000), "+$1.25M")
+	end,
 }

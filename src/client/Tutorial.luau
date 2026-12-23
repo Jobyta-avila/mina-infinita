@@ -11,6 +11,8 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local PitLayout = require(Shared.PitLayout)
+local Remotes = require(Shared.Remotes)
 local Tutorial = require(Shared.Tutorial)
 local UiStyle = require(Shared.UiStyle)
 local SideMenu = require(script.Parent.SideMenu)
@@ -22,16 +24,19 @@ local REACH = 30 -- radio para buscar el bloque de la manita (al llegar al pozo 
 
 local TEXT: { [string]: string } = {
 	Mine = "Entra a la mina",
+	Descend = "Baja al pozo",
 	Dig = "Toca los bloques para minar",
 	Return = "¡Mochila llena! Vuelve al Spawn",
 	Sell = "Vende tus minerales",
 	Upgrade = "Compra tu primera mejora",
+	Back = "¡Vuelve a la mina!",
 	Prestige = "¡Ya puedes hacer prestigio!",
 }
 local TAG: { [string]: string } = {
 	Mine = "MineEntrance",
 	Sell = "SellPoint",
 	Upgrade = "UpgradeStand",
+	Back = "MineEntrance",
 	Prestige = "PrestigeAltar",
 }
 
@@ -42,7 +47,12 @@ local function icon(name: string): string
 	return if typeof(id) == "string" then id else ""
 end
 
-local function readInfo(): Tutorial.Info?
+-- La primera mejora: hace un momento no tenía ninguna y el servidor avisa que compró. Se apaga al volver al pozo.
+local FIRST_WINDOW = 2 -- segundos: antes de cargar la partida todos parecen no tener mejoras
+local noUpgradesAt = -math.huge
+local firstUpgrade = false
+
+local function readInfo(root: Instance?): Tutorial.Info?
 	local money = player:GetAttribute("Money")
 	if typeof(money) ~= "number" then
 		return nil -- todavía no cargó la partida
@@ -56,16 +66,25 @@ local function readInfo(): Tutorial.Info?
 			veteran = true
 		end
 	end
+	local inPit = player:GetAttribute("InPit") == true
+	if not veteran then
+		noUpgradesAt = os.clock()
+	end
+	if inPit then
+		firstUpgrade = false
+	end
 	local used = player:GetAttribute("BackpackUsed")
 	local capacity = player:GetAttribute("BackpackCapacity")
 	return {
-		inPit = player:GetAttribute("InPit") == true,
+		inPit = inPit,
+		above = inPit and root ~= nil and root:IsA("BasePart") and PitLayout.onPlatform(root.Position.Y),
 		used = if typeof(used) == "number" then used else 0,
 		capacity = if typeof(capacity) == "number" then capacity else math.huge,
 		money = money,
 		veteran = veteran,
 		prestiges = if typeof(prestiges) == "number" then prestiges else 0,
 		canPrestige = player:GetAttribute("CanPrestige") == true,
+		firstUpgrade = firstUpgrade,
 	}
 end
 
@@ -247,9 +266,7 @@ function TutorialView.start()
 		banner.Text = TEXT[step] or ""
 		banner.Visible = true
 		goal = target(step)
-		if goal then
-			beam.Enabled = true
-		end
+		beam.Enabled = goal ~= nil or step == "Descend"
 		if step == "Return" then
 			SideMenu.reveal() -- en teléfono, que el botón no quede escondido en el panel
 			local button = gui.Parent and gui.Parent:FindFirstChild("Teletransportar", true)
@@ -263,6 +280,12 @@ function TutorialView.start()
 		end
 	end
 
+	Remotes.get("Notify").OnClientEvent:Connect(function(code: any)
+		if code == "Upgraded" and os.clock() - noUpgradesAt < FIRST_WINDOW then
+			firstUpgrade = true
+		end
+	end)
+
 	local lastCheck = 0
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
@@ -270,7 +293,7 @@ function TutorialView.start()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if now - lastCheck > 0.3 then
 			lastCheck = now
-			local info = readInfo()
+			local info = readInfo(root)
 			local step = if info then Tutorial.step(info) else nil
 			if step ~= current then
 				show(step)
@@ -290,6 +313,12 @@ function TutorialView.start()
 				-- vive en el terreno (no en el personaje) para no destruirse al reaparecer
 				a0.WorldPosition = root.Position - Vector3.new(0, 2.4, 0)
 			end
+		end
+		if current == "Descend" and root and root:IsA("BasePart") then
+			local mouth = PitLayout.mouthNear(root.Position)
+			pointArrow(mouth + Vector3.new(0, 1 + p * 1.2, 0), p)
+			a0.WorldPosition = root.Position - Vector3.new(0, 2.4, 0)
+			a1.WorldPosition = mouth
 		end
 		local block = handBlock
 		if block and block.Parent then

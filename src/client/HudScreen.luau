@@ -19,6 +19,9 @@ local HudScreen = {}
 -- La tarjeta de opinión ocupa el lado izquierdo: la misión rápida y la barra de combo se esconden mientras esté.
 HudScreen.leftBusy = false
 
+-- Columna izquierda en computadora y consola, en medidas de diseño: misión rápida, barra de combo y medidor de capas.
+HudScreen.Left = { QuestTop = 190, QuestHeight = 70, Gap = 8, ComboHeight = 31, ShaftTop = 316 }
+
 local COMPACT_HEIGHT = 500 -- pantallas más bajitas que esto usan el modo teléfono
 local COMPACT_WIDTH = 600 -- y las más estrechas que esto, también
 
