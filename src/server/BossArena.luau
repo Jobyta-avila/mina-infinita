@@ -90,7 +90,7 @@ function BossArena.build(spec: BossConfig.Spec, center: Vector3, ownerUserId: nu
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(205, 232, 255)
 		light.Range = 50
-		light.Brightness = 1
+		light.Brightness = 0.35 -- se suman sobre el jefe: más, y se ve blanco
 		light.Parent = lamp
 	end
 

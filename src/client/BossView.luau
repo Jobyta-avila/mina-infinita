@@ -1,8 +1,9 @@
 --!strict
--- Lo que se ve de una pelea contra un jefe (con figuras simples: falta el arte): Brumito, las marcas en el suelo,
--- los corazones, la barra, el reloj y los avisos. El servidor decide todo; aquí solo se dibujan sus eventos.
+-- Lo que se ve de una pelea contra un jefe: Brumito, las marcas en el suelo, los corazones, la barra, el reloj y los
+-- avisos. El servidor decide todo; aquí solo se dibujan sus eventos. Las piezas de Brumito son ReplicatedStorage.KitBrumito.
 
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BossAttacks = require(Shared.BossAttacks)
 local BossClimb = require(Shared.BossClimb)
 local BossConfig = require(Shared.BossConfig)
+local BrumitoRig = require(Shared.BrumitoRig)
 local Remotes = require(Shared.Remotes)
 local UiStyle = require(Shared.UiStyle)
 local HudScreen = require(script.Parent.HudScreen)
@@ -22,26 +24,31 @@ local SPEC = BossConfig.Brumito
 local WHITE = Color3.new(1, 1, 1)
 local ORANGE = Color3.fromRGB(255, 120, 20)
 local ICE = Color3.fromRGB(165, 210, 238)
-local SAPPHIRE = Color3.fromRGB(40, 100, 200)
 local DARK = Color3.fromRGB(20, 26, 44)
 local HEART = Color3.fromRGB(255, 80, 95)
+local GEM = Color3.fromRGB(0, 245, 212)
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
 local SLICES = 4 -- triángulos por rebanada de la ola
 local KNOCKBACK = 40
+local BLEND = 0.15 -- segundos para pasar de una animación a otra sin saltos
+local GLOW_CALM, GLOW_TIRED = 0.4, 1.4 -- luz del cristal: cansado llama la atención
 
-type Limb = { part: BasePart, offset: CFrame }
+type Limb = { part: BasePart, bone: string, offset: CFrame }
 type Warning = { folder: Folder, startT: number, untilT: number, grow: (f: number) -> () }
 type View = {
 	center: Vector3,
 	model: Folder,
 	limbs: { Limb },
-	eyes: { Limb },
-	arms: { BasePart },
+	gem: BasePart?, -- el cristal que se ve
+	glow: PointLight?,
+	clip: string,
+	clipT: number, -- hora del servidor en que empezó
+	pose: BrumitoRig.Pose, -- la última dibujada
+	from: BrumitoRig.Pose, -- la que tenía al cambiar de animación
+	blendT: number,
+	face: string,
 	yaw: number,
-	fixedYaw: number?, -- cansado, dormido o vencido: no gira
-	raise: number, -- giro de los brazos ahora y al que van
-	raiseTo: number,
-	shakeUntil: number,
+	fixedYaw: number?, -- cansado, dormido, vencido o apuntando el puño: no sigue al jugador
 	warning: Warning?,
 	phase: number,
 	climbing: boolean,
@@ -53,7 +60,12 @@ type View = {
 
 local BossView = {}
 
+-- Golpea con el puño derecho, que cae a un lado del frente: gira de más para que baje hacia la marca.
+local punch = BrumitoRig.solve(BrumitoRig.sample("Golpe", SPEC.warnSeconds.Punch)).Mano_D * Vector3.new(0, -3, 0)
+local PUNCH_SIDE = math.atan2(punch.X, punch.Z)
+
 local view: View? = nil
+local haze: number? = nil -- la niebla del mundo mientras se está en la sala
 
 -- Pantalla provisional ------------------------------------------------------------------------------------------------
 
@@ -181,61 +193,91 @@ local function piece(size: Vector3, color: Color3, parent: Instance, shape: Enum
 	return p
 end
 
--- Esfera estirada: la pieza redonda de Roblox solo hace esferas parejas.
-local function egg(size: Vector3, color: Color3, parent: Instance): BasePart
-	local p = piece(size, color, parent)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = p
-	return p
+local function ownCore(): BasePart?
+	for _, core in CollectionService:GetTagged("BossCore") do
+		if core:IsA("BasePart") and core:GetAttribute("Owner") == player.UserId then
+			return core
+		end
+	end
+	return nil
 end
 
 local function buildBoss(v: View)
-	local function add(part: BasePart, offset: CFrame)
-		table.insert(v.limbs, { part = part, offset = offset })
+	local kit = ReplicatedStorage:FindFirstChild("KitBrumito")
+	if not kit then
+		-- el kit solo existe en el lugar guardado: sin él, la pelea sigue con un bulto y el núcleo del servidor a la vista
+		warn("Falta ReplicatedStorage.KitBrumito")
+		local body = piece(Vector3.new(16, 24, 16), ICE, v.model, Enum.PartType.Ball)
+		table.insert(v.limbs, { part = body, bone = "Torso", offset = CFrame.new(0, 6, 0) })
+		return
 	end
-	add(egg(Vector3.new(19, 24, 18), ICE, v.model), CFrame.new(0, 9, 0))
-	add(egg(Vector3.new(13, 11, 12), ICE:Lerp(WHITE, 0.3), v.model), CFrame.new(0, 23, 0.5))
-	for _, x in { -6, 6 } do
-		local crystal = piece(Vector3.new(3, 8, 3), SAPPHIRE, v.model)
-		add(crystal, CFrame.new(x, 21, -3) * CFrame.Angles(math.rad(-20), math.rad(45), math.rad(-x * 4)))
-	end
-	for _, x in { -2.6, 2.6 } do
-		local eye = egg(Vector3.new(1.8, 2.6, 1), DARK, v.model)
-		table.insert(v.eyes, { part = eye, offset = CFrame.new(x, 23.6, 6) })
-	end
-	for _ = 1, 2 do
-		table.insert(v.arms, egg(Vector3.new(6, 15, 6), ICE:Lerp(SAPPHIRE, 0.2), v.model))
-	end
-end
-
-local function eyesOpen(v: View, open: boolean)
-	for _, eye in v.eyes do
-		local mesh = eye.part:FindFirstChildOfClass("SpecialMesh")
-		if mesh then
-			mesh.Scale = if open then Vector3.one else Vector3.new(1, 0.15, 1)
+	for _, source in kit:GetChildren() do
+		if source:IsA("BasePart") then
+			local bone = BrumitoRig.boneOf(source.Name)
+			local part = source:Clone()
+			part.Parent = v.model
+			table.insert(v.limbs, { part = part, bone = bone, offset = CFrame.new(-BrumitoRig.Joints[bone]) * source.CFrame })
+			if source.Name == "Nucleo" then
+				local front = Instance.new("Attachment") -- delante, para que alumbre sus facetas
+				front.Parent = part
+				front.WorldPosition = part.Position + Vector3.new(0, 0, 4)
+				local glow = Instance.new("PointLight")
+				glow.Color = GEM
+				glow.Range = 10
+				glow.Brightness = GLOW_CALM
+				glow.Parent = front
+				v.gem, v.glow = part, glow
+			end
 		end
 	end
 end
 
-local function pose(v: View, now: number)
-	local wobble = if now < v.shakeUntil then math.sin(now * 60) * 0.5 else 0
-	local breath = math.sin(now * 2) * 0.25
-	local base = CFrame.new(v.center) * CFrame.Angles(0, v.yaw, 0) * CFrame.new(wobble, breath, 0)
+local function setFace(v: View, face: string)
+	if v.face == face then
+		return
+	end
+	v.face = face
+	local shown = BrumitoRig.Faces[face]
 	for _, limb in v.limbs do
-		limb.part.CFrame = base * limb.offset
+		if not BrumitoRig.Joints[limb.part.Name] then
+			limb.part.Transparency = if table.find(shown, limb.part.Name) then 0 else 1
+		end
 	end
-	for _, eye in v.eyes do
-		eye.part.CFrame = base * eye.offset
+end
+
+-- startT: hora del servidor en que empieza, para que el golpe caiga cuando se llena la marca.
+local function play(v: View, clip: string, startT: number)
+	v.clip = clip
+	v.clipT = startT
+	v.from = v.pose
+	v.blendT = workspace:GetServerTimeNow()
+end
+
+local function drawBoss(v: View, now: number)
+	local after = BrumitoRig.After[v.clip]
+	if after and now - v.clipT >= BrumitoRig.length(v.clip) then
+		play(v, after, v.clipT + BrumitoRig.length(v.clip))
 	end
-	for i, arm in v.arms do
-		local side = if i == 1 then -1 else 1
-		arm.CFrame = base * CFrame.new(side * 10.5, 16, 0) * CFrame.Angles(math.rad(v.raise), 0, 0) * CFrame.new(0, -6, 0)
+	local t = math.max(now - v.clipT, 0)
+	v.pose = BrumitoRig.mix(v.from, BrumitoRig.sample(v.clip, t), math.clamp((now - v.blendT) / BLEND, 0, 1))
+	setFace(v, BrumitoRig.face(v.clip, t))
+	local base = CFrame.new(v.center) * CFrame.Angles(0, v.yaw, 0)
+	local bones = BrumitoRig.solve(v.pose)
+	local parts, frames = table.create(#v.limbs), table.create(#v.limbs)
+	for i, limb in v.limbs do
+		parts[i] = limb.part
+		frames[i] = base * bones[limb.bone] * limb.offset
 	end
-	-- el núcleo es del servidor (hay que poder golpearlo); aquí solo sigue al cuerpo mientras gira
-	for _, core in CollectionService:GetTagged("BossCore") do
-		if core:IsA("BasePart") and core:GetAttribute("Owner") == player.UserId then
-			core.CFrame = base * CFrame.new(0, SPEC.coreHeight, SPEC.coreRadius)
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	if v.glow then
+		v.glow.Brightness = if v.climbing then GLOW_TIRED * (0.75 + 0.25 * math.sin(now * 5)) else GLOW_CALM
+	end
+	-- el núcleo que se golpea es del servidor: aquí sigue al cuerpo mientras gira, escondido dentro del cristal
+	local core = ownCore()
+	if core then
+		core.CFrame = base * CFrame.new(0, SPEC.coreHeight, SPEC.coreRadius)
+		if v.gem then
+			core.LocalTransparencyModifier = 1
 		end
 	end
 end
@@ -358,43 +400,44 @@ local function onEvent(v: View, e: any)
 	if e.kind == "Wake" then
 		screen().gui.Enabled = true -- en la repisa todavía no: ahí se lee el letrero del récord
 		v.startT = e.untilT - SPEC.wakeSeconds
-		eyesOpen(v, true)
 		v.fixedYaw = nil
-		v.shakeUntil = now + 0.6
+		play(v, "Despertar", e.untilT - SPEC.wakeSeconds)
 	elseif e.kind == "PhaseStart" then
 		v.fixedYaw = nil
 		say(v, "Fase " .. e.phase, 1.2)
 	elseif e.kind == "Warn" then
-		v.raiseTo = -165
-		showWarning(v, e.attack, e.untilT)
+		local attack = e.attack
+		play(v, BrumitoRig.AttackClip[attack.kind], e.untilT - SPEC.warnSeconds[attack.kind])
+		if attack.kind == "Punch" then -- el puño baja sobre la marca, no sobre el jugador que ya se movió
+			v.fixedYaw = math.atan2(attack.circles[1].x, attack.circles[1].z) - PUNCH_SIDE
+		end
+		showWarning(v, attack, e.untilT)
 		sayOnce(v, "¡Esquiva!")
 	elseif e.kind == "Strike" then
 		clearWarning(v)
-		v.raise = -20
-		v.raiseTo = 0
+		v.fixedYaw = nil
 		if e.hurt then
 			push(v)
 		end
 	elseif e.kind == "Tired" then
 		v.fixedYaw = e.yaw
-		v.raiseTo = 12
 		v.climbing = true
+		play(v, "Cansarse", now)
 		sayOnce(v, "¡Está cansado, trepa!")
 	elseif e.kind == "Recover" then
 		v.fixedYaw = nil
 		v.climbing = false
+		play(v, "Recuperar", now)
 	elseif e.kind == "CoreHit" then
-		v.shakeUntil = now + 0.2
+		play(v, "GolpeNucleo", now)
 	elseif e.kind == "PhaseDone" then
 		v.climbing = false
-		v.shakeUntil = now + 1.5
+		play(v, "Sacudida", now)
 	elseif e.kind == "Retry" then
 		say(v, "¡Otra vez! Repites la fase " .. e.phase, 2)
 	elseif e.kind == "Won" then
 		v.climbing = false
-		v.shakeUntil = now + 0.5
-		v.raiseTo = 0
-		eyesOpen(v, false)
+		play(v, "Vencido", now)
 		screen().gui.Enabled = false -- el tiempo y los premios los dice el aviso normal
 	end
 end
@@ -412,8 +455,7 @@ local function frame(v: View, dt: number)
 		local d = (goal - v.yaw + math.pi) % (2 * math.pi) - math.pi
 		v.yaw += d * math.min(dt * 6, 1)
 	end
-	v.raise += (v.raiseTo - v.raise) * math.min(dt * 7, 1)
-	pose(v, now)
+	drawBoss(v, now)
 	local w = v.warning
 	if w then
 		w.grow(math.clamp((now - w.startT) / (w.untilT - w.startT), 0, 1))
@@ -434,9 +476,25 @@ local function frame(v: View, dt: number)
 	s.flash.BackgroundTransparency = math.min(s.flash.BackgroundTransparency + dt * 1.5, 1)
 end
 
+-- La niebla del mundo lava los colores de Brumito desde la repisa: en su sala se quita, solo para este jugador.
+local function clearAir(on: boolean)
+	local air = Lighting:FindFirstChildOfClass("Atmosphere")
+	if not air then
+		return
+	end
+	if on and not haze then
+		haze = air.Density
+		air.Density = 0
+	elseif not on and haze then
+		air.Density = haze
+		haze = nil
+	end
+end
+
 local function leave()
 	local v = view
 	view = nil
+	clearAir(false)
 	if v then
 		if v.loop then
 			v.loop:Disconnect()
@@ -453,15 +511,17 @@ local function enter(center: Vector3)
 	local model = Instance.new("Folder")
 	model.Name = "Brumito"
 	model.Parent = workspace
+	local asleep = BrumitoRig.sample("Dormido", 0)
 	local v: View = {
-		center = center, model = model, limbs = {}, eyes = {}, arms = {},
-		yaw = math.pi, fixedYaw = math.pi, raise = 0, raiseTo = 0, shakeUntil = 0,
+		center = center, model = model, limbs = {}, gem = nil, glow = nil,
+		clip = "Dormido", clipT = workspace:GetServerTimeNow(), pose = asleep, from = asleep, blendT = 0, face = "",
+		yaw = math.pi, fixedYaw = math.pi,
 		warning = nil, phase = 1, climbing = false, startT = nil,
 		said = {}, messageUntil = 0, loop = nil,
 	}
 	buildBoss(v)
-	eyesOpen(v, false)
 	view = v
+	clearAir(true)
 	local s = screen()
 	s.clock.Text = ""
 	s.message.Text = ""
@@ -470,6 +530,11 @@ local function enter(center: Vector3)
 	v.loop = RunService.RenderStepped:Connect(function(dt)
 		frame(v, dt)
 	end)
+end
+
+-- El cristal de Brumito que se ve, para resaltarlo al apuntarle.
+function BossView.gem(): BasePart?
+	return view and view.gem
 end
 
 function BossView.start()

@@ -14,6 +14,7 @@ local Formulas = require(Shared.Formulas)
 local MineralFx = require(Shared.MineralFx)
 local MiningInput = require(Shared.MiningInput)
 local Remotes = require(Shared.Remotes)
+local BossView = require(script.Parent.BossView)
 local SideMenu = require(script.Parent.SideMenu)
 local AccessButton = require(script.Parent.AccessButton)
 local HudView = require(script.Parent.HudView)
@@ -98,6 +99,7 @@ local function updateVisuals()
 		highlight.Adornee = target
 		highlight.Parent = target
 		if isBossCore(target) then
+			highlight.Adornee = BossView.gem() or target -- el núcleo que se golpea va escondido dentro del cristal
 			health.gui.Parent = nil -- su vida va en la barra del jefe
 			return
 		end

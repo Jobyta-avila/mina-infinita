@@ -24,3 +24,11 @@ Versión independiente: la 1 sigue en `assets/models/Brumito.blend` y `assets/mo
 
 ## Falta
 Importar en Studio, conectar a la pelea y probar en celular y iPad.
+
+## En Roblox (2026-12-22)
+
+- Modelo `Brumito_v2_Kit`: asset 84139385995912. Textura `PaletaBrumito_v2`: 124341921427042. Aprobados; no volver a subirlos.
+- Colocado en `ReplicatedStorage.KitBrumito` (solo existe en el lugar guardado): 22 MeshPart con el nombre sin `Kit_`, frente a +Z, origen en el suelo, ancladas, sin colisión ni consultas, `TextureID` = la paleta, color blanco, `SmoothPlastic`.
+- El importador entregó tamaño y pivotes exactos, giradas media vuelta: cada pieza queda en `CFrame.new(articulación) * CFrame.Angles(0, math.pi, 0)` por su pivote.
+- Las animaciones no se subieron: `tools/brumito-a-luau.js` las pasa a `src/shared/BrumitoClips.luau` y `BrumitoRig` mueve las piezas.
+- La niebla del mundo y las lámparas de la sala lavaban los colores: en la sala no hay niebla y las lámparas están a 0.35.
