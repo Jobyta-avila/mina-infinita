@@ -8,7 +8,7 @@ local SaveService = require(Server.SaveService)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
 local CosmeticConfig = require(ReplicatedStorage.Shared.CosmeticConfig)
 
-local PETS = { "Pet_Mole", "Pet_QuartzBat", "Pet_LavaGolem", "Pet_IceFox", "Pet_CosmicSpirit" }
+local PETS = { "Pet_Mole", "Pet_QuartzBat", "Pet_LavaGolem", "Pet_IceFox", "Pet_CosmicSpirit", "Pet_MiniBrumito" }
 
 local function loaded(): PlayerState.State
 	local s = PlayerState.new(1)
@@ -17,7 +17,7 @@ local function loaded(): PlayerState.State
 end
 
 return {
-	["las 5 mascotas están en la ranura Pet"] = function(t)
+	["las 6 mascotas están en la ranura Pet"] = function(t)
 		for _, id in PETS do
 			local item = CosmeticConfig.byId[id]
 			t.truthy(item, "falta " .. id)

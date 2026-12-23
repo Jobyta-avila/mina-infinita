@@ -1,52 +1,52 @@
--- Mini Brumito provisional (figuras simples), mientras llega el modelo de Blender. Se corre en Edit, en Studio:
--- deja ReplicatedStorage.Cosmetics.Pet_MiniBrumito. Mira hacia -Z, como las demás mascotas.
-local folder = game:GetService("ReplicatedStorage").Cosmetics
+-- Mini Brumito: la mascota, con las mismas piezas del jefe (ReplicatedStorage.KitBrumito) en pequeño. Se corre en Edit, en
+-- Studio: deja ReplicatedStorage.Cosmetics.Pet_MiniBrumito. Mira hacia -Z, como las demás mascotas.
+local RS = game:GetService("ReplicatedStorage")
+local kit, folder = RS.KitBrumito, RS.Cosmetics
+local HEIGHT = 1.75
+local HEAD = 1.2 -- cabeza más grande que la del jefe: se ve bebé
+local NECK = Vector3.new(0, 18, 0)
+local PARTS = {
+	Torso = "Body", Cabeza = "Cabeza", Brazo_D = "Brazo_D", Brazo_I = "Brazo_I", Mano_D = "Mano_D", Mano_I = "Mano_I",
+	Pierna_D = "Pierna_D", Pierna_I = "Pierna_I", Nucleo = "Nucleo", Ojos_Abiertos = "Ojos", Boca_Sonrisa = "Boca",
+}
+local onHead = { Cabeza = true, Ojos_Abiertos = true, Boca_Sonrisa = true }
+
+local pieces, top = {}, 0
+for source, name in PARTS do
+	local p = kit[source]:Clone()
+	p.Name = name
+	if onHead[source] then
+		p.Size *= HEAD
+		p.CFrame = CFrame.new(NECK + (p.Position - NECK) * HEAD) * p.CFrame.Rotation
+	end
+	top = math.max(top, p.Position.Y + p.Size.Y / 2)
+	table.insert(pieces, p)
+end
+
+local scale = HEIGHT / top
+local model = Instance.new("Model")
+model.Name = "Pet_MiniBrumito"
+local at = folder.Pet_LavaGolem:GetPivot() * CFrame.new(4, -HEIGHT / 2, 0) * CFrame.Angles(0, math.pi, 0)
+for _, p in pieces do
+	p.PivotOffset = CFrame.identity
+	p.Size *= scale
+	p.CFrame = at * CFrame.new(p.Position * scale) * p.CFrame.Rotation
+	p.RenderFidelity = Enum.RenderFidelity.Automatic
+	p.CastShadow = false
+	p.Massless = true
+	p.Parent = model
+end
+local light = Instance.new("PointLight")
+light.Color = Color3.fromRGB(0, 245, 212)
+light.Range = 5
+light.Brightness = 0.5
+light.Parent = model.Nucleo
+model.PrimaryPart = model.Body
 local old = folder:FindFirstChild("Pet_MiniBrumito")
 if old then
 	old:Destroy()
 end
-local model = Instance.new("Model")
-model.Name = "Pet_MiniBrumito"
-local at = folder.Pet_LavaGolem:GetPivot() * CFrame.new(4, 0, 0)
-
-local function piece(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, round: boolean?): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Massless = true
-	p.Size = size
-	p.CFrame = at * offset
-	p.Color = color
-	p.Material = material or Enum.Material.SmoothPlastic
-	if round ~= false then
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = p
-	end
-	p.Parent = model
-	return p
-end
-
-local ICE = Color3.fromRGB(165, 210, 238)
-local PALE = Color3.fromRGB(205, 230, 245)
-local SAPPHIRE = Color3.fromRGB(40, 100, 200)
-local DARK = Color3.fromRGB(20, 26, 44)
-local body = piece("Body", Vector3.new(1, 1.05, 0.9), CFrame.new(0, -0.15, 0), ICE)
-piece("Cabeza", Vector3.new(0.8, 0.68, 0.74), CFrame.new(0, 0.52, -0.04), PALE)
-for _, x in { -1, 1 } do
-	piece("Brazo", Vector3.new(0.34, 0.68, 0.34), CFrame.new(x * 0.56, -0.2, -0.04) * CFrame.Angles(0, 0, math.rad(x * 14)), ICE)
-	piece("Pie", Vector3.new(0.4, 0.26, 0.46), CFrame.new(x * 0.24, -0.66, -0.06), PALE)
-	piece("Ojo", Vector3.new(0.13, 0.19, 0.08), CFrame.new(x * 0.17, 0.54, -0.39), DARK)
-	piece("Cristal", Vector3.new(0.16, 0.42, 0.16), CFrame.new(x * 0.34, 0.68, 0.2) * CFrame.Angles(math.rad(20), math.rad(45), math.rad(-x * 22)), SAPPHIRE, nil, false)
-end
-local core = piece("Nucleo", Vector3.new(0.3, 0.3, 0.16), CFrame.new(0, -0.08, -0.42), Color3.fromRGB(0, 245, 212), Enum.Material.Neon)
-local light = Instance.new("PointLight")
-light.Color = core.Color
-light.Range = 6
-light.Brightness = 0.8
-light.Parent = core
-model.PrimaryPart = body
 model.Parent = folder
+game:GetService("ChangeHistoryService"):SetWaypoint("Mini Brumito")
+local _, size = model:GetBoundingBox()
+return tostring(size) .. " mira " .. tostring(model:GetPivot().LookVector)
