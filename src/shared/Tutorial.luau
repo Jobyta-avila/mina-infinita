@@ -41,4 +41,21 @@ function Tutorial.step(info: Info): Step?
 	return "Mine"
 end
 
+export type Turn = "Left" | "Right"
+
+local BEHIND = 0.1 -- justo detrás (menos de unos 6° a cada lado) se queda con el lado que ya mostraba
+
+-- Hacia qué lado girar para ver el objetivo, o nil si ya cabe a lo ancho de la pantalla.
+-- relative: el objetivo visto desde la cámara (CFrame:PointToObjectSpace); halfWidth: tangente de medio campo de visión.
+function Tutorial.turn(relative: Vector3, halfWidth: number, previous: Turn?): Turn?
+	local front = -relative.Z
+	if front > 0 and math.abs(relative.X) <= front * halfWidth then
+		return nil
+	end
+	if previous and math.abs(relative.X) < BEHIND * relative.Magnitude then
+		return previous
+	end
+	return if relative.X < 0 then "Left" else "Right"
+end
+
 return Tutorial

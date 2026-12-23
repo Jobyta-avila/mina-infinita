@@ -40,4 +40,21 @@ return {
 		t.eq(Tutorial.step(info({ veteran = true, canPrestige = true, inPit = true })), nil)
 		t.eq(Tutorial.step(info({ veteran = true, canPrestige = true, prestiges = 1 })), nil)
 	end,
+	-- turn: el objetivo visto desde la cámara (x a la derecha, z negativa al frente). 1 = se ve hasta 45° a cada lado.
+	["con el objetivo a la vista no hay que girar"] = function(t)
+		t.eq(Tutorial.turn(Vector3.new(0, 0, -20), 1, nil), nil)
+		t.eq(Tutorial.turn(Vector3.new(15, 0, -20), 1, nil), nil)
+	end,
+	["fuera de la vista, la flecha va al lado más corto"] = function(t)
+		t.eq(Tutorial.turn(Vector3.new(30, 0, -20), 1, nil), "Right")
+		t.eq(Tutorial.turn(Vector3.new(-30, 0, -20), 1, nil), "Left")
+		t.eq(Tutorial.turn(Vector3.new(10, 0, 20), 1, nil), "Right")
+		t.eq(Tutorial.turn(Vector3.new(-10, 0, 20), 1, nil), "Left")
+	end,
+	["justo detrás no salta de un lado al otro"] = function(t)
+		t.eq(Tutorial.turn(Vector3.new(0.5, 0, 20), 1, "Left"), "Left")
+		t.eq(Tutorial.turn(Vector3.new(-0.5, 0, 20), 1, "Right"), "Right")
+		t.eq(Tutorial.turn(Vector3.new(10, 0, 20), 1, "Left"), "Right", "ya no está justo detrás")
+		t.truthy(Tutorial.turn(Vector3.new(0, 0, 20), 1, nil), "siempre hay un lado")
+	end,
 }
