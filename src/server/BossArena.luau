@@ -1,13 +1,15 @@
 --!strict
--- Arena de un jefe, hecha con figuras simples (falta el arte): suelo redondo, repisa de llegada bajo la boca del pozo
+-- Arena de un jefe, hecha con figuras simples que BossRoom viste con el kit de Blender: suelo redondo, repisa de llegada bajo la boca del pozo
 -- (−Z), balcón con el cofre y el portal (+Z) tapado con hielo, el cuerpo invisible que choca, el núcleo y las plataformas.
 -- El jefe que se ve lo dibuja el cliente (client/BossView).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BossClimb = require(Shared.BossClimb)
 local BossConfig = require(Shared.BossConfig)
+local BossRoom = require(script.Parent.BossRoom)
 
 export type Arena = {
 	spec: BossConfig.Spec,
@@ -18,6 +20,7 @@ export type Arena = {
 	core: BasePart,
 	ice: BasePart, -- tapa el balcón
 	steps: Folder,
+	kit: Instance?, -- arte de la sala
 	climb: number, -- cambia al mostrar o quitar plataformas: para los bucles viejos
 }
 
@@ -51,8 +54,9 @@ local function disc(name: string, radius: number, height: number, top: Vector3, 
 	return p
 end
 
--- Arma la arena dentro de "folder". center: centro del suelo.
-function BossArena.build(spec: BossConfig.Spec, center: Vector3, ownerUserId: number, folder: Instance): Arena
+-- Arma la arena dentro de "folder". center: centro del suelo. kit: el arte (sin él, el de ServerStorage).
+function BossArena.build(spec: BossConfig.Spec, center: Vector3, ownerUserId: number, folder: Instance, kit: Instance?): Arena
+	local art = kit or ServerStorage:FindFirstChild(BossRoom.KIT)
 	local R, SIDE, LEDGE_HEIGHT = spec.arenaRadius, spec.sideSize, spec.ledgeHeight
 	local mid = R + SIDE / 2 -- centro de la repisa y del balcón
 
@@ -107,6 +111,8 @@ function BossArena.build(spec: BossConfig.Spec, center: Vector3, ownerUserId: nu
 	core:SetAttribute("Owner", ownerUserId)
 	CollectionService:AddTag(core, "BossCore")
 
+	BossRoom.dress(folder, center, art)
+
 	local steps = Instance.new("Folder")
 	steps.Name = "Plataformas"
 	steps.Parent = folder
@@ -120,6 +126,7 @@ function BossArena.build(spec: BossConfig.Spec, center: Vector3, ownerUserId: nu
 		core = core,
 		ice = ice,
 		steps = steps,
+		kit = art,
 		climb = 0,
 	}
 end
@@ -171,6 +178,7 @@ function BossArena.showClimb(arena: Arena, steps: { BossClimb.Step }, yaw: numbe
 	local movers: { PrismaticConstraint } = {}
 	for i, s in steps do
 		local p = disc("P" .. i, s.size / 2, 1.2, arena.center + Vector3.new(s.x, s.y, s.z), if s.moving then Color3.fromRGB(120, 170, 255) else Color3.fromRGB(120, 230, 235), arena.steps)
+		BossRoom.skin(p, if i == #steps then "Final" elseif s.moving then "Movil" else "Fija", arena.kit)
 		if s.moving then
 			table.insert(movers, makeMover(p, s.angle, spec, arena.steps))
 		end
@@ -203,7 +211,8 @@ function BossArena.blink(arena: Arena)
 			dim = not dim
 			for _, p in arena.steps:GetChildren() do
 				if p:IsA("BasePart") and p.CanCollide then
-					p.Transparency = if dim then 0.7 else 0
+					local shown = p:FindFirstChild("Piel") or p;
+					(shown :: BasePart).Transparency = if dim then 0.7 else 0
 				end
 			end
 			task.wait(0.2)
