@@ -228,6 +228,18 @@ function SideMenu.reveal()
 	end
 end
 
+-- Durante la pelea contra un jefe el cajón se pliega solo; al acabar vuelve a como estaba.
+local folded = false
+function SideMenu.setFolded(on: boolean)
+	if on and metrics.compact and isOpen then
+		folded = true
+		SideMenu.setOpen(false)
+	elseif not on and folded then
+		folded = false
+		SideMenu.setOpen(true)
+	end
+end
+
 -- Color de las vetas del pozo en que está el jugador.
 function SideMenu.setAccent(color: Color3)
 	accent = color

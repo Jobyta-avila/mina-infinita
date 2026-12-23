@@ -14,8 +14,7 @@ local BossClimb = require(Shared.BossClimb)
 local BossConfig = require(Shared.BossConfig)
 local BrumitoRig = require(Shared.BrumitoRig)
 local Remotes = require(Shared.Remotes)
-local UiStyle = require(Shared.UiStyle)
-local HudScreen = require(script.Parent.HudScreen)
+local BossHud = require(script.Parent.BossHud)
 local Leaderboard = require(script.Parent.Leaderboard)
 
 local player = Players.LocalPlayer
@@ -24,8 +23,6 @@ local SPEC = BossConfig.Brumito
 local WHITE = Color3.new(1, 1, 1)
 local ORANGE = Color3.fromRGB(255, 120, 20)
 local ICE = Color3.fromRGB(165, 210, 238)
-local DARK = Color3.fromRGB(20, 26, 44)
-local HEART = Color3.fromRGB(255, 80, 95)
 local GEM = Color3.fromRGB(0, 245, 212)
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
 local SLICES = 4 -- triángulos por rebanada de la ola
@@ -67,109 +64,23 @@ local PUNCH_SIDE = math.atan2(punch.X, punch.Z)
 local view: View? = nil
 local haze: number? = nil -- la niebla del mundo mientras se está en la sala
 
--- Pantalla provisional ------------------------------------------------------------------------------------------------
+-- Avisos ---------------------------------------------------------------------------------------------------------------
 
-type Ui = { gui: ScreenGui, hearts: { TextLabel }, bars: { Frame }, clock: TextLabel, message: TextLabel, flash: Frame }
-local ui: Ui? = nil
+type Notice = { text: string, icon: string, danger: boolean? }
+local DODGE: Notice = { text = "¡Esquiva!", icon = "ico_puno", danger = true }
+local CLIMB: Notice = { text = "¡Está cansado, trepa!", icon = "ico_tempano" }
+local CORE: Notice = { text = "¡Golpea el núcleo!", icon = "ico_pick" }
+local PICK: Notice = { text = "Saca tu pico", icon = "ico_pick" }
 
-local function label(name: string, size: UDim2, position: UDim2, parent: Instance): TextLabel
-	local l = Instance.new("TextLabel")
-	l.Name = name
-	l.BackgroundTransparency = 1
-	l.Size = size
-	l.Position = position
-	l.Font = UiStyle.Font
-	l.TextColor3 = WHITE
-	l.TextScaled = true
-	l.Text = ""
-	UiStyle.outline(l, 2)
-	l.Parent = parent
-	return l
-end
-
-local function screen(): Ui
-	if ui then
-		return ui
-	end
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "JefeHud"
-	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	gui.Enabled = false
-	local panel = Instance.new("Frame")
-	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0)
-	panel.Size = UDim2.fromOffset(320, 92)
-	panel.BackgroundTransparency = 1
-	panel.Parent = gui
-	local scale = Instance.new("UIScale")
-	scale.Parent = panel
-	label("Nombre", UDim2.fromOffset(150, 24), UDim2.fromOffset(0, 0), panel).Text = SPEC.name
-	local clock = label("Reloj", UDim2.fromOffset(110, 24), UDim2.fromOffset(210, 0), panel)
-	local bars = {}
-	local n = #SPEC.phases
-	for i = 1, n do
-		local back = Instance.new("Frame")
-		back.Size = UDim2.new(1 / n, -4, 0, 14)
-		back.Position = UDim2.new((i - 1) / n, 2, 0, 28)
-		back.BackgroundColor3 = DARK
-		back.BorderSizePixel = 0
-		back.Parent = panel
-		local fill = Instance.new("Frame")
-		fill.Size = UDim2.fromScale(1, 1)
-		fill.BackgroundColor3 = Color3.fromRGB(0, 225, 200)
-		fill.BorderSizePixel = 0
-		fill.Parent = back
-		bars[i] = fill
-	end
-	local hearts = {}
-	for i = 1, SPEC.hearts do
-		local h = label("Corazon" .. i, UDim2.fromOffset(40, 40), UDim2.fromOffset(160 + (i - (SPEC.hearts + 1) / 2) * 46 - 20, 48), panel)
-		h.Text = "♥"
-		hearts[i] = h
-	end
-	local message = label("Aviso", UDim2.new(0.6, 0, 0, 40), UDim2.new(0.2, 0, 0, 0), gui)
-	message.TextColor3 = Color3.fromRGB(255, 225, 110)
-	local flash = Instance.new("Frame")
-	flash.Name = "Golpe"
-	flash.Size = UDim2.fromScale(1, 1)
-	flash.BackgroundColor3 = HEART
-	flash.BackgroundTransparency = 1
-	flash.BorderSizePixel = 0
-	flash.ZIndex = -1
-	flash.Parent = gui
-	HudScreen.onChange(function(metrics)
-		scale.Scale = metrics.scale
-		panel.Position = UDim2.new(0.5, 0, 0, metrics.noticeTop)
-		message.Position = UDim2.new(0.2, 0, 0, metrics.noticeTop + 96 * metrics.scale)
-		message.Size = UDim2.new(0.6, 0, 0, 34 * metrics.scale)
-	end)
-	gui.Parent = player:WaitForChild("PlayerGui")
-	local built: Ui = { gui = gui, hearts = hearts, bars = bars, clock = clock, message = message, flash = flash }
-	ui = built
-	return built
-end
-
-local function paint(phase: number, hearts: number, hits: number)
-	local s = screen()
-	for i, h in s.hearts do
-		h.TextColor3 = if i <= hearts then HEART else DARK
-	end
-	for i, fill in s.bars do
-		local left = if i < phase then 0 elseif i > phase then 1 else 1 - hits / SPEC.phases[phase].hits
-		fill.Size = UDim2.fromScale(math.clamp(left, 0, 1), 1)
-	end
-end
-
-local function say(v: View, text: string, seconds: number)
-	screen().message.Text = text
+local function say(v: View, notice: Notice, seconds: number)
+	BossHud.say(notice.text, notice.icon, notice.danger == true)
 	v.messageUntil = workspace:GetServerTimeNow() + seconds
 end
 
-local function sayOnce(v: View, text: string)
-	if not v.said[text] then
-		v.said[text] = true
-		say(v, text, 2.5)
+local function sayOnce(v: View, notice: Notice)
+	if not v.said[notice.text] then
+		v.said[notice.text] = true
+		say(v, notice, 2.5)
 	end
 end
 
@@ -390,21 +301,21 @@ local function push(v: View)
 	if away.Magnitude > 0.1 then
 		root.AssemblyLinearVelocity = away.Unit * KNOCKBACK + Vector3.new(0, 25, 0)
 	end
-	screen().flash.BackgroundTransparency = 0.55
+	BossHud.hurt()
 end
 
 local function onEvent(v: View, e: any)
 	local now = workspace:GetServerTimeNow()
 	v.phase = e.phase
-	paint(e.phase, e.hearts, e.hits)
+	BossHud.paint(e.phase, e.hearts, e.hits)
 	if e.kind == "Wake" then
-		screen().gui.Enabled = true -- en la repisa todavía no: ahí se lee el letrero del récord
+		BossHud.show(true) -- en la repisa todavía no: ahí se lee el letrero del récord
 		v.startT = e.untilT - SPEC.wakeSeconds
 		v.fixedYaw = nil
 		play(v, "Despertar", e.untilT - SPEC.wakeSeconds)
 	elseif e.kind == "PhaseStart" then
 		v.fixedYaw = nil
-		say(v, "Fase " .. e.phase, 1.2)
+		say(v, { text = "Fase " .. e.phase, icon = "ico_brumito" }, 1.2)
 	elseif e.kind == "Warn" then
 		local attack = e.attack
 		play(v, BrumitoRig.AttackClip[attack.kind], e.untilT - SPEC.warnSeconds[attack.kind])
@@ -412,7 +323,7 @@ local function onEvent(v: View, e: any)
 			v.fixedYaw = math.atan2(attack.circles[1].x, attack.circles[1].z) - PUNCH_SIDE
 		end
 		showWarning(v, attack, e.untilT)
-		sayOnce(v, "¡Esquiva!")
+		sayOnce(v, DODGE)
 	elseif e.kind == "Strike" then
 		clearWarning(v)
 		v.fixedYaw = nil
@@ -423,7 +334,7 @@ local function onEvent(v: View, e: any)
 		v.fixedYaw = e.yaw
 		v.climbing = true
 		play(v, "Cansarse", now)
-		sayOnce(v, "¡Está cansado, trepa!")
+		sayOnce(v, CLIMB)
 	elseif e.kind == "Recover" then
 		v.fixedYaw = nil
 		v.climbing = false
@@ -434,18 +345,17 @@ local function onEvent(v: View, e: any)
 		v.climbing = false
 		play(v, "Sacudida", now)
 	elseif e.kind == "Retry" then
-		say(v, "¡Otra vez! Repites la fase " .. e.phase, 2)
+		say(v, { text = "¡Otra vez! Repites la fase " .. e.phase, icon = "ico_corazon", danger = true }, 2)
 	elseif e.kind == "Won" then
 		v.climbing = false
 		play(v, "Vencido", now)
-		screen().gui.Enabled = false -- el tiempo y los premios los dice el aviso normal
+		BossHud.show(false) -- el tiempo y los premios los dice el aviso normal
 	end
 end
 
 local function frame(v: View, dt: number)
 	local now = workspace:GetServerTimeNow()
 	local root = rootPart()
-	local s = screen()
 	-- gira por el lado corto hacia el jugador
 	local goal = v.fixedYaw
 	if not goal and root then
@@ -461,19 +371,21 @@ local function frame(v: View, dt: number)
 		w.grow(math.clamp((now - w.startT) / (w.untilT - w.startT), 0, 1))
 	end
 	if v.startT then
-		s.clock.Text = Leaderboard.formatValue("Parkour", math.max((now - v.startT) * 1000, 0))
+		BossHud.setClock(Leaderboard.formatValue("Parkour", math.max((now - v.startT) * 1000, 0)))
 	end
 	-- en la última plataforma: qué hacer
 	if v.climbing and root and v.fixedYaw and BossClimb.onFinal(SPEC, v.phase, v.fixedYaw, root.Position - v.center) then
 		local character = player.Character
 		if character and not character:FindFirstChild("Pico") then
-			say(v, "Saca tu pico", 0.3)
+			say(v, PICK, 0.3)
 		else
-			sayOnce(v, "¡Golpea el núcleo!")
+			sayOnce(v, CORE)
 		end
 	end
-	s.message.Visible = now < v.messageUntil
-	s.flash.BackgroundTransparency = math.min(s.flash.BackgroundTransparency + dt * 1.5, 1)
+	BossHud.setTired(v.climbing)
+	if now >= v.messageUntil then
+		BossHud.quiet()
+	end
 end
 
 -- La niebla del mundo lava los colores de Brumito desde la repisa: en su sala se quita, solo para este jugador.
@@ -501,9 +413,8 @@ local function leave()
 		end
 		v.model:Destroy()
 	end
-	if ui then
-		ui.gui.Enabled = false
-	end
+	BossHud.quiet()
+	BossHud.show(false)
 end
 
 local function enter(center: Vector3)
@@ -522,11 +433,9 @@ local function enter(center: Vector3)
 	buildBoss(v)
 	view = v
 	clearAir(true)
-	local s = screen()
-	s.clock.Text = ""
-	s.message.Text = ""
-	paint(1, SPEC.hearts, 0)
-	s.gui.Enabled = false
+	BossHud.setClock("")
+	BossHud.setTired(false)
+	BossHud.paint(1, SPEC.hearts, 0)
 	v.loop = RunService.RenderStepped:Connect(function(dt)
 		frame(v, dt)
 	end)
@@ -544,7 +453,7 @@ function BossView.start()
 		elseif code == "Leave" then
 			leave()
 		elseif code == "Rest" and view then -- llegó por el atajo: Brumito sigue dormido
-			screen().gui.Enabled = false
+			BossHud.show(false)
 		elseif code == "Event" and view then
 			onEvent(view, data)
 		end

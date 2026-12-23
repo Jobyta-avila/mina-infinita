@@ -28,6 +28,7 @@ VetaArt.Sheets = {
 	Reliquias2 = "rbxassetid://102818146113757",
 	Album = "rbxassetid://104826465626282",
 	Opinion = "rbxassetid://128786381530626",
+	Jefe = "rbxassetid://71208856555613",
 } :: { [string]: string }
 
 VetaArt.Color = {
