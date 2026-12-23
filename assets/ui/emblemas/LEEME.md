@@ -3,6 +3,8 @@
 Imágenes de 512 × 512 con fondo transparente, hechas con `tools/blender-emblemas.py` y los modelos del juego.
 `Vista.png` es solo para verlas juntas: no se sube.
 
+Los 5 se crearon el 2026-12-23 y ya están conectados. Los pasos quedan para los siguientes.
+
 ## Crear cada emblema (gratis: hasta 5 al día por juego)
 
 1. Entra a https://create.roblox.com/dashboard/creations con la cuenta dueña del juego.
@@ -11,13 +13,13 @@ Imágenes de 512 × 512 con fondo transparente, hechas con `tools/blender-emblem
 4. Pulsa **Create Badge** solo si dice que es gratis. Si pide 100 Robux, ya se usaron los 5 del día: espera al siguiente.
 5. Repite en este orden, que es el que verán los jugadores.
 
-| Imagen | Nombre | Descripción |
-|---|---|---|
-| `Inicio_Entrar.png` | ¡Comienza la aventura! | Entra a la mina infinita por primera vez. |
-| `Inicio_Mina.png` | Hacia las profundidades | Baja a tu primer pozo. |
-| `Inicio_Mineral.png` | El primer golpe | Rompe un bloque y saca tu primer mineral. |
-| `Inicio_Venta.png` | Mi primera fortuna | Vende tus minerales por primera vez. |
-| `Inicio_Mejora.png` | ¡Más poder! | Compra tu primera mejora. |
+| Imagen | Nombre | Descripción | Badge ID |
+|---|---|---|---|
+| `Inicio_Entrar.png` | ¡Comienza la aventura! | Entra a la mina infinita por primera vez. | 2653866401067316 |
+| `Inicio_Mina.png` | Hacia las profundidades | Baja a tu primer pozo. | 3530672844945195 |
+| `Inicio_Mineral.png` | El primer golpe | Rompe un bloque y saca tu primer mineral. | 4422815112175024 |
+| `Inicio_Venta.png` | Mi primera fortuna | Vende tus minerales por primera vez. | 32176857060861 |
+| `Inicio_Mejora.png` | ¡Más poder! | Compra tu primera mejora. | 192649880360171 |
 
 ## Conectarlos con el juego
 

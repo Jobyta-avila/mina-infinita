@@ -22,11 +22,11 @@ AchievementConfig.RarityColor = {
 } :: { [string]: Color3 }
 
 AchievementConfig.List = {
-	{ id = "Inicio_Entrar", name = "¡Comienza la aventura!", detail = "Entraste a la mina infinita.", rarity = "Comun", badgeId = 0, icon = "pz_Hat_ClassicMiner" },
-	{ id = "Inicio_Mina", name = "Hacia las profundidades", detail = "Bajaste a tu primer pozo.", rarity = "Comun", badgeId = 0, icon = "ico_lantern" },
-	{ id = "Inicio_Mineral", name = "El primer golpe", detail = "Sacaste tu primer mineral.", rarity = "Comun", badgeId = 0, icon = "min_Copper" },
-	{ id = "Inicio_Venta", name = "Mi primera fortuna", detail = "Vendiste tus minerales por primera vez.", rarity = "Comun", badgeId = 0, icon = "ico_money" },
-	{ id = "Inicio_Mejora", name = "¡Más poder!", detail = "Compraste tu primera mejora.", rarity = "PocoComun", badgeId = 0, icon = "ico_power" },
+	{ id = "Inicio_Entrar", name = "¡Comienza la aventura!", detail = "Entraste a la mina infinita.", rarity = "Comun", badgeId = 2653866401067316, icon = "pz_Hat_ClassicMiner" },
+	{ id = "Inicio_Mina", name = "Hacia las profundidades", detail = "Bajaste a tu primer pozo.", rarity = "Comun", badgeId = 3530672844945195, icon = "ico_lantern" },
+	{ id = "Inicio_Mineral", name = "El primer golpe", detail = "Sacaste tu primer mineral.", rarity = "Comun", badgeId = 4422815112175024, icon = "min_Copper" },
+	{ id = "Inicio_Venta", name = "Mi primera fortuna", detail = "Vendiste tus minerales por primera vez.", rarity = "Comun", badgeId = 32176857060861, icon = "ico_money" },
+	{ id = "Inicio_Mejora", name = "¡Más poder!", detail = "Compraste tu primera mejora.", rarity = "PocoComun", badgeId = 192649880360171, icon = "ico_power" },
 } :: { Achievement }
 
 AchievementConfig.byId = {} :: { [string]: Achievement }
