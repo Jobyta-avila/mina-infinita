@@ -35,6 +35,9 @@ local AMBIENCE: { [number]: Track } = {
 	[10] = { id = "rbxassetid://1837629627", volume = 0.25 }, -- Dimensión Cósmica: Open Space
 }
 
+-- La pelea contra el jefe, en bucle.
+Soundscape.Fight = { id = "rbxassetid://9043602056", volume = 0.2 } :: Track -- Ghost Ship (a 60): aventura fantástica de orquesta
+
 -- La lista de la zona: la del spawn o la de la mina (la misma tabla para todos los pozos).
 function Soundscape.playlistFor(pit: number): { Track }
 	return if pit == 0 then SPAWN else MINE

@@ -61,6 +61,8 @@ local function fadeIn(track: Soundscape.Track, looping: boolean): AudioPlayer
 	return player
 end
 
+local fighting = false -- durante la pelea del jefe suena su música
+
 -- Cruza a otra canción de la lista de la zona actual, distinta de la última.
 local boosted = false
 function MusicPlayer.frenzy(on: boolean)
@@ -70,6 +72,9 @@ function MusicPlayer.frenzy(on: boolean)
 end
 
 local function nextSong()
+	if fighting then
+		return
+	end
 	local zone = music.zone or 0
 	local track = Soundscape.nextTrack(Soundscape.playlistFor(zone), music.lastId, rng)
 	music.lastId = track.id
@@ -87,6 +92,20 @@ local function nextSong()
 			nextSong()
 		end
 	end)
+end
+
+-- Entra la música del jefe en bucle; al terminar vuelve la lista de la zona.
+function MusicPlayer.fight(on: boolean)
+	if fighting == on or not fader then
+		return
+	end
+	fighting = on
+	if on then
+		fadeOut(music.current)
+		music.current = fadeIn(Soundscape.Fight, true)
+	else
+		nextSong()
+	end
 end
 
 local function refresh(player: Player)

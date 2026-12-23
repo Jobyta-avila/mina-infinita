@@ -12,10 +12,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BossAttacks = require(Shared.BossAttacks)
 local BossClimb = require(Shared.BossClimb)
 local BossConfig = require(Shared.BossConfig)
+local BossSounds = require(Shared.BossSounds)
 local BrumitoRig = require(Shared.BrumitoRig)
 local Remotes = require(Shared.Remotes)
+local BossAudio = require(script.Parent.BossAudio)
 local BossHud = require(script.Parent.BossHud)
 local Leaderboard = require(script.Parent.Leaderboard)
+local MusicPlayer = require(script.Parent.MusicPlayer)
 
 local player = Players.LocalPlayer
 local SPEC = BossConfig.Brumito
@@ -31,7 +34,7 @@ local BLEND = 0.15 -- segundos para pasar de una animación a otra sin saltos
 local GLOW_CALM, GLOW_TIRED = 0.4, 1.4 -- luz del cristal: cansado llama la atención
 
 type Limb = { part: BasePart, bone: string, offset: CFrame }
-type Warning = { folder: Folder, startT: number, untilT: number, grow: (f: number) -> () }
+type Warning = { folder: Folder, startT: number, untilT: number, grow: (f: number) -> (), attack: BossAttacks.Attack, landed: boolean }
 type View = {
 	center: Vector3,
 	model: Folder,
@@ -281,7 +284,7 @@ local function showWarning(v: View, attack: BossAttacks.Attack, untilT: number)
 			end
 		end
 	end
-	v.warning = { folder = folder, startT = untilT - SPEC.warnSeconds[attack.kind], untilT = untilT, grow = grow }
+	v.warning = { folder = folder, startT = untilT - SPEC.warnSeconds[attack.kind], untilT = untilT, grow = grow, attack = attack, landed = false }
 end
 
 -- Eventos del servidor ------------------------------------------------------------------------------------------------
@@ -304,13 +307,45 @@ local function push(v: View)
 	BossHud.hurt()
 end
 
+-- El golpe suena cuando se llena la marca, no cuando llega el aviso del servidor.
+local function land(v: View, w: Warning)
+	if w.landed then
+		return
+	end
+	w.landed = true
+	local position = v.center + Vector3.new(0, 4, 0)
+	if #w.attack.circles > 0 then -- la lluvia, desde el medio de sus círculos
+		local sum = Vector3.zero
+		for _, c in w.attack.circles do
+			sum += Vector3.new(c.x, 0, c.z)
+		end
+		position = v.center + sum / #w.attack.circles
+	end
+	BossAudio.play(BossSounds.impact(w.attack.kind), position)
+end
+
+local function sound(v: View, e: any, now: number)
+	local position = v.center + Vector3.new(0, SPEC.coreHeight, 0)
+	if e.kind == "CoreHit" and v.gem then
+		position = v.gem.Position
+	end
+	if e.kind == "PhaseDone" or e.kind == "Won" or e.kind == "Retry" then
+		BossAudio.forget()
+	end
+	local elapsed = if e.kind == "Warn" then math.max(now - (e.untilT - SPEC.warnSeconds[e.attack.kind]), 0) else 0
+	BossAudio.play(BossSounds.forEvent(SPEC, e), position, elapsed)
+end
+
 local function onEvent(v: View, e: any)
 	local now = workspace:GetServerTimeNow()
 	v.phase = e.phase
 	BossHud.paint(e.phase, e.hearts, e.hits)
+	sound(v, e, now)
 	if e.kind == "Wake" then
 		BossHud.show(true) -- en la repisa todavía no: ahí se lee el letrero del récord
 		v.startT = e.untilT - SPEC.wakeSeconds
+		BossAudio.wake()
+		MusicPlayer.fight(true)
 		v.fixedYaw = nil
 		play(v, "Despertar", e.untilT - SPEC.wakeSeconds)
 	elseif e.kind == "PhaseStart" then
@@ -325,6 +360,9 @@ local function onEvent(v: View, e: any)
 		showWarning(v, attack, e.untilT)
 		sayOnce(v, DODGE)
 	elseif e.kind == "Strike" then
+		if v.warning then
+			land(v, v.warning)
+		end
 		clearWarning(v)
 		v.fixedYaw = nil
 		if e.hurt then
@@ -349,6 +387,7 @@ local function onEvent(v: View, e: any)
 	elseif e.kind == "Won" then
 		v.climbing = false
 		play(v, "Vencido", now)
+		MusicPlayer.fight(false)
 		BossHud.show(false) -- el tiempo y los premios los dice el aviso normal
 	end
 end
@@ -369,6 +408,9 @@ local function frame(v: View, dt: number)
 	local w = v.warning
 	if w then
 		w.grow(math.clamp((now - w.startT) / (w.untilT - w.startT), 0, 1))
+		if now >= w.untilT then
+			land(v, w)
+		end
 	end
 	if v.startT then
 		BossHud.setClock(Leaderboard.formatValue("Parkour", math.max((now - v.startT) * 1000, 0)))
@@ -407,6 +449,8 @@ local function leave()
 	local v = view
 	view = nil
 	clearAir(false)
+	BossAudio.stop()
+	MusicPlayer.fight(false)
 	if v then
 		if v.loop then
 			v.loop:Disconnect()
@@ -433,6 +477,7 @@ local function enter(center: Vector3)
 	buildBoss(v)
 	view = v
 	clearAir(true)
+	BossAudio.enter(center + Vector3.new(0, SPEC.coreHeight, 0))
 	BossHud.setClock("")
 	BossHud.setTired(false)
 	BossHud.paint(1, SPEC.hearts, 0)
