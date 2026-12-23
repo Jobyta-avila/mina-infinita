@@ -1,6 +1,7 @@
 --!strict
 -- Mini tutorial (ver "Diseño técnico - Mini tutorial"): línea con flechas hacia el objetivo, flecha que rebota
--- encima, manita sobre el bloque más cercano, botón Teletransportar que pulsa y un aviso corto arriba.
+-- encima (o a un lado de la pantalla, hacia donde hay que girar, si el objetivo no se ve), manita sobre el bloque más
+-- cercano, botón Teletransportar que pulsa y un aviso corto arriba.
 -- El paso lo decide shared/Tutorial con los atributos del jugador; no se guarda nada.
 
 local CollectionService = game:GetService("CollectionService")
@@ -107,7 +108,9 @@ function TutorialView.start()
 	banner.BackgroundTransparency = 0.3
 	banner.ZIndex = 2 -- encima de la flecha cuando coinciden
 	banner.AnchorPoint = Vector2.new(0.5, 0)
+	local compact = false
 	HudScreen.onChange(function(metrics)
+		compact = metrics.compact
 		banner.Position = UDim2.new(0.5, 0, 0, metrics.belowNotice) -- bajo la ubicación y los avisos
 	end)
 	banner.Size = UDim2.fromScale(0.32, 0.065)
@@ -164,6 +167,30 @@ function TutorialView.start()
 		element.Position = UDim2.fromOffset(point.X - inset.X, point.Y - inset.Y)
 	end
 
+	-- La flecha: encima del objetivo o, si no cabe a lo ancho de la pantalla, a un lado y apuntando hacia dónde girar.
+	-- Queda a media altura y por dentro de los botones laterales; en teléfono, más chica y más al centro (el panel es ancho).
+	local turning: Tutorial.Turn? = nil
+	local function pointArrow(world: Vector3, p: number)
+		local camera = workspace.CurrentCamera
+		local view = camera.ViewportSize
+		local halfWidth = math.tan(math.rad(camera.FieldOfView) / 2) * view.X / math.max(view.Y, 1)
+		turning = Tutorial.turn(camera.CFrame:PointToObjectSpace(world), halfWidth, turning)
+		if turning then
+			local side = if turning == "Left" then -1 else 1
+			arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+			arrow.Rotation = -90 * side
+			local size = if compact then 56 else 84
+			arrow.Size = UDim2.fromOffset(size, size)
+			arrow.Position = UDim2.new(0.5 + (if compact then 0.14 else 0.3) * side, p * size / 6 * side, 0.48, 0)
+			arrow.Visible = true
+		else
+			arrow.AnchorPoint = Vector2.new(0.5, 1)
+			arrow.Rotation = 0
+			arrow.Size = UDim2.fromOffset(60, 60)
+			pin(arrow, world)
+		end
+	end
+
 	-- Línea del personaje al objetivo.
 	local beam = Instance.new("Beam")
 	beam.Name = "LineaTutorial"
@@ -203,6 +230,7 @@ function TutorialView.start()
 		handBlock = nil
 		beam.Enabled = false
 		goal = nil
+		turning = nil
 		if pulseScale then
 			pulseScale:Destroy()
 			pulseScale = nil
@@ -256,7 +284,7 @@ function TutorialView.start()
 			-- El altar lleva la corona flotando encima: su altura real viene en el atributo "AlturaFlecha".
 			local custom = goal:GetAttribute("AlturaFlecha")
 			local top = if typeof(custom) == "number" then custom else goal.Size.Y / 2
-			pin(arrow, goal.Position + Vector3.new(0, top + 1 + p * 1.2, 0))
+			pointArrow(goal.Position + Vector3.new(0, top + 1 + p * 1.2, 0), p)
 			a1.WorldPosition = goal.Position - Vector3.new(0, goal.Size.Y / 2 - 0.4, 0)
 			if root and root:IsA("BasePart") then
 				-- vive en el terreno (no en el personaje) para no destruirse al reaparecer
