@@ -20,9 +20,13 @@ Analytics.Money = "Monedas"
 Analytics.Crystals = "Cristales"
 Analytics.RoundFunnel = "Ronda"
 Analytics.MuseumFunnel = "Museo"
+Analytics.ArrivalFunnel = "Llegada"
 Analytics.RoundPrestigeStep = 11 -- los pasos 1 a 10 son los pozos
 
--- Pasos del embudo de inicio (jugadores sin prestigios). Los números no se reutilizan: si cambia, se agregan al final.
+-- Pasos del embudo de inicio (jugadores sin prestigios). Los números no se reutilizan: el próximo libre es el 12.
+-- Roblox da por hechos todos los pasos anteriores al que llega: aquí solo van pasos que ocurren siempre en este orden.
+-- Del 2026-12-21 al 2026-12-23 los pasos 8 a 11 fueron los hitos de Fiebre Minera e inflaban del 4 al 7; ahora son
+-- el evento "HitoInicio" (Analytics.afterBreak).
 Analytics.Step = {
 	Joined = 1,
 	EnteredMine = 2,
@@ -31,11 +35,6 @@ Analytics.Step = {
 	FirstUpgrade = 5,
 	Pit2 = 6,
 	FirstPrestige = 7,
-	-- 2026-12-21: hitos de Fiebre Minera (ver "Pendientes - Fiebre Minera").
-	FirstSpecial = 8,
-	FirstFrenzy = 9,
-	RescueStarted = 10,
-	MoleFreed = 11,
 }
 local STEP_NAMES = {
 	"Entró al juego",
@@ -45,11 +44,30 @@ local STEP_NAMES = {
 	"Primera mejora",
 	"Abrió el Pozo 2",
 	"Primer prestigio",
-	"Primer bloque especial",
-	"Primer frenesí",
-	"Encontró al topo",
-	"Rescató al topo",
 }
+
+-- Pasos del embudo "Llegada": qué hace un jugador nuevo desde que carga hasta su primera venta.
+Analytics.Arrival = {
+	Loaded = 1,
+	Moved = 2,
+	AtEntrance = 3,
+	EnteredMine = 4,
+	FirstHit = 5,
+	FirstOre = 6,
+	BackWithOre = 7,
+	FirstSale = 8,
+}
+local ARRIVAL_NAMES = {
+	"Cargó la partida",
+	"Se movió",
+	"Llegó a la entrada",
+	"Entró a la mina",
+	"Golpeó un bloque",
+	"Primer mineral",
+	"Volvió con mineral",
+	"Primera venta",
+}
+local MOVED_STUDS = 4 -- cuánto se aleja, en el suelo, de donde apareció para contar que se movió
 
 -- Para las pruebas: si está puesto, recibe cada evento en vez de mandarlo a Roblox.
 -- kind: "Economy" | "Onboarding" | "Funnel" | "Custom"; args en el orden de la función de AnalyticsService.
@@ -139,13 +157,18 @@ function Analytics.crystalsOut(player: Player, state: State, amount: number, tx:
 end
 
 -- Embudos: lo ya enviado en esta sesión no se repite (Roblox lo ignoraría, pero gastaría del límite).
-type Session = { onboarding: boolean, sent: { [string]: boolean } }
+type Session = {
+	onboarding: boolean,
+	arrival: boolean, -- le faltan pasos del embudo "Llegada"
+	origin: Vector3?, -- dónde se le vio por primera vez en el spawn
+	sent: { [string]: boolean },
+}
 local sessions: { [Player]: Session } = {}
 
 local function session(player: Player): Session
 	local s = sessions[player]
 	if not s then
-		s = { onboarding = false, sent = {} }
+		s = { onboarding = false, arrival = false, origin = nil, sent = {} }
 		sessions[player] = s
 	end
 	return s
@@ -171,26 +194,91 @@ function Analytics.onboard(player: Player, state: State, step: number)
 	end
 	emit("Onboarding", { player, step, STEP_NAMES[step] })
 	if step == Analytics.Step.FirstPrestige then
-		-- Los hitos 8 a 11 que no llegaron antes del primer prestigio ya no cuentan como inicio.
 		s.onboarding = false -- ya no es nuevo
 	end
 end
 
--- Después de un bloque roto: hitos de Fiebre Minera del embudo de inicio.
+-- Paso del embudo "Llegada". El id es siempre el del jugador: es un embudo de una sola vez.
+local function arrive(player: Player, state: State, step: number)
+	local s = sessions[player]
+	if state.testMode or not s or not s.arrival then
+		return
+	end
+	if once(player, "Llegada:" .. step) then
+		emit("Funnel", { player, Analytics.ArrivalFunnel, tostring(state.userId), step, ARRIVAL_NAMES[step] })
+	end
+	if step == Analytics.Arrival.FirstSale then
+		s.arrival = false -- embudo completo
+	end
+end
+
+-- ¿Hay que seguir mirando dónde está? (Main solo busca la posición de estos jugadores.)
+function Analytics.arrivalPending(player: Player): boolean
+	local s = sessions[player]
+	return s ~= nil and s.arrival
+end
+
+-- Dónde está un jugador nuevo en el spawn: si se movió, si llegó a la entrada y si volvió con mineral.
+-- reach: distancia a la que sale el botón de entrar.
+function Analytics.sampleArrival(player: Player, state: State, position: Vector3, entrance: Vector3?, reach: number)
+	local s = sessions[player]
+	if not s or not s.arrival or state.pit ~= nil or state.travelling then
+		return
+	end
+	local origin = s.origin
+	if not origin then
+		s.origin = position
+	elseif Vector3.new(position.X - origin.X, 0, position.Z - origin.Z).Magnitude >= MOVED_STUDS then
+		arrive(player, state, Analytics.Arrival.Moved)
+	end
+	if entrance and (position - entrance).Magnitude <= reach then
+		arrive(player, state, Analytics.Arrival.AtEntrance)
+	end
+	if state.backpack.used > 0 then
+		arrive(player, state, Analytics.Arrival.BackWithOre)
+	end
+end
+
+-- Entró a la mina, por el marco del spawn o por el menú Teletransportar.
+function Analytics.enteredMine(player: Player, state: State)
+	Analytics.onboard(player, state, Analytics.Step.EnteredMine)
+	arrive(player, state, Analytics.Arrival.EnteredMine)
+end
+
+-- Golpe aceptado a un bloque; gotOre: lo rompió y el mineral entró en la mochila.
+function Analytics.hitBlock(player: Player, state: State, gotOre: boolean)
+	arrive(player, state, Analytics.Arrival.FirstHit)
+	if gotOre then
+		Analytics.onboard(player, state, Analytics.Step.FirstOre)
+		arrive(player, state, Analytics.Arrival.FirstOre)
+	end
+end
+
+-- Hito de Fiebre Minera antes del primer prestigio: evento propio, una vez por sesión. No tienen un orden fijo, así que
+-- no son pasos de un embudo. En el panel se miran por usuarios únicos.
+local function milestone(player: Player, state: State, name: string)
+	local s = sessions[player]
+	if state.testMode or not s or not s.onboarding or not once(player, "Hito:" .. name) then
+		return
+	end
+	emit("Custom", { player, "HitoInicio", 1, fields("Hito - " .. name) })
+end
+
+-- Después de un bloque roto: hitos de Fiebre Minera.
 -- special: el bloque era especial; moleBefore: state.moleProgress antes del golpe.
 function Analytics.afterBreak(player: Player, state: State, special: boolean, moleBefore: number)
 	if special then
-		Analytics.onboard(player, state, Analytics.Step.FirstSpecial)
+		milestone(player, state, "Primer bloque especial")
 	end
 	local chain = state.fever
 	if chain and chain.count >= FeverGoal then
-		Analytics.onboard(player, state, Analytics.Step.FirstFrenzy)
+		milestone(player, state, "Primer frenesí")
 	end
 	if moleBefore < Mole.Start and state.moleProgress >= Mole.Start then
-		Analytics.onboard(player, state, Analytics.Step.RescueStarted)
+		milestone(player, state, "Encontró al topo")
 	end
 	if moleBefore < Mole.Done and state.moleProgress >= Mole.Done then
-		Analytics.onboard(player, state, Analytics.Step.MoleFreed)
+		milestone(player, state, "Rescató al topo")
 	end
 end
 
@@ -217,11 +305,26 @@ function Analytics.roundPit(player: Player, state: State, pit: number)
 	})
 end
 
--- Al terminar de cargar el guardado: abre el embudo de inicio si no tiene prestigios y anota el pozo de la ronda.
+-- Todavía está empezando: sin prestigios, sin mejoras compradas y con solo el Pozo 1 (como en shared/Tutorial).
+local function justArrived(state: State): boolean
+	if state.prestiges > 0 or state.unlockedPit > 1 then
+		return false
+	end
+	for _, level in state.levels do
+		if level > 0 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Al terminar de cargar el guardado: abre los embudos de inicio y de llegada si es nuevo y anota el pozo de la ronda.
 function Analytics.join(player: Player, state: State)
 	local s = session(player)
 	s.onboarding = state.saveEnabled and state.prestiges == 0
+	s.arrival = state.saveEnabled and justArrived(state)
 	Analytics.onboard(player, state, Analytics.Step.Joined)
+	arrive(player, state, Analytics.Arrival.Loaded)
 	Analytics.roundPit(player, state, state.unlockedPit)
 end
 
@@ -232,6 +335,7 @@ function Analytics.sold(player: Player, state: State, earned: number)
 	end
 	Analytics.moneyIn(player, state, earned, Enum.AnalyticsEconomyTransactionType.Shop, "Venta")
 	Analytics.onboard(player, state, Analytics.Step.FirstSale)
+	arrive(player, state, Analytics.Arrival.FirstSale)
 end
 
 -- Portal abierto: el paso del pozo en la ronda y, si es el 2, el paso del inicio.

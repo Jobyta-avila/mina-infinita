@@ -1,6 +1,7 @@
 --!strict
 -- Punto de entrada del servidor.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -134,10 +135,10 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 		Excavation.reveal(state,position)
 	end
 	PlayerState.publish(player, state)
+	Analytics.hitBlock(player, state, result == "Broken")
 	-- Solo si el mineral entró en la mochila: el cliente muestra "+1 <mineral>".
 	if result == "Broken" then
 		OreMined:FireClient(player, oreId, position, math.max(veinUnits, 1) + #report.hits, report.wave, if report.kind then report else nil)
-		Analytics.onboard(player, state, Analytics.Step.FirstOre)
 		Analytics.afterBreak(player, state, report.kind ~= nil, moleBefore)
 	end
 	-- Veta Sobrecargada rota a tiempo: aviso con las unidades que entraron.
@@ -488,6 +489,9 @@ Remotes.get("Travel").OnServerEvent:Connect(function(player: Player, dest: any)
 		Notify:FireClient(player, "NoSlot")
 	elseif result == "Ok" then
 		Notify:FireClient(player, "Teleported")
+		if dest ~= "Spawn" then
+			Analytics.enteredMine(player, state)
+		end
 		if dest ~= "Spawn" and not Formulas.canExtract(state.tier, dest :: number) then
 			Notify:FireClient(player, "TierTooLow", Config.Pits[dest :: number].minTier)
 		end
@@ -509,7 +513,7 @@ Prompts.setup({
 			Notify:FireClient(player, "NoSlot")
 		elseif result == "Ok" then
 			Notify:FireClient(player, "Teleported")
-			Analytics.onboard(player, state, Analytics.Step.EnteredMine)
+			Analytics.enteredMine(player, state)
 		end
 	end,
 	Portal = function(player: Player, portal: BasePart)
@@ -694,6 +698,31 @@ task.spawn(function()
 			local ok, err = pcall(sampleParkour, player, now)
 			if not ok then
 				warn("Parkour: " .. tostring(err))
+			end
+		end
+	end
+end)
+
+-- Embudo "Llegada": dos veces por segundo mira dónde están los jugadores nuevos, hasta su primera venta.
+local function mineEntrance(): Vector3?
+	for _, part in CollectionService:GetTagged("MineEntrance") do
+		if part:IsA("BasePart") and part:IsDescendantOf(workspace) then
+			return part.Position
+		end
+	end
+	return nil
+end
+
+task.spawn(function()
+	local reach = Prompts.distanceFor("MineEntrance")
+	while true do
+		task.wait(0.5)
+		for _, player in Players:GetPlayers() do
+			local state = PlayerState.get(player)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if state and root and root:IsA("BasePart") and Analytics.arrivalPending(player) then
+				Analytics.sampleArrival(player, state, root.Position, mineEntrance(), reach)
 			end
 		end
 	end

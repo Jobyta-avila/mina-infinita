@@ -32,6 +32,25 @@ local function ofKind(calls, kind: string)
 	return out
 end
 
+-- Los eventos de un solo embudo.
+local function ofFunnel(calls, name: string)
+	local out = {}
+	for _, c in ofKind(calls, "Funnel") do
+		if c.args[2] == name then
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+
+local function arrivalSteps(calls): string
+	local out = {}
+	for _, c in ofFunnel(calls, "Llegada") do
+		table.insert(out, c.args[4])
+	end
+	return table.concat(out, ",")
+end
+
 local function joined(): PlayerState.State
 	local s = PlayerState.new(7)
 	s.saveEnabled = true
@@ -80,7 +99,7 @@ return {
 		t.eq(#onb, 1)
 		t.eq(onb[1].args[2], 1)
 		t.eq(onb[1].args[3], "Entró al juego")
-		local fun = ofKind(calls, "Funnel")
+		local fun = ofFunnel(calls, "Ronda")
 		t.eq(#fun, 1)
 		t.eq(fun[1].args[2], "Ronda")
 		t.eq(fun[1].args[3], "7:0")
@@ -94,7 +113,7 @@ return {
 			Analytics.sold(player, st, 5)
 		end, s)
 		t.eq(#ofKind(calls, "Onboarding"), 0)
-		t.eq(ofKind(calls, "Funnel")[1].args[3], "7:2")
+		t.eq(ofFunnel(calls, "Ronda")[1].args[3], "7:2")
 	end,
 	["si la carga falló no abre el embudo de inicio"] = function(t)
 		local s = PlayerState.new(7)
@@ -122,7 +141,7 @@ return {
 			Analytics.portalUnlocked(player, s, 2)
 		end, joined())
 		t.eq(#ofKind(calls, "Economy"), 0)
-		local fun = ofKind(calls, "Funnel")
+		local fun = ofFunnel(calls, "Ronda")
 		t.eq(fun[#fun].args[4], 2)
 		t.eq(fun[#fun].args[5], "Pozo 2")
 		local onb = ofKind(calls, "Onboarding")
@@ -153,7 +172,7 @@ return {
 		t.eq(eco[3].args[7], "InicioRonda")
 		t.eq(eco[3].args[5], 100)
 		t.eq(eco[3].args[8][F2], "Ronda - 2")
-		local fun = ofKind(calls, "Funnel")
+		local fun = ofFunnel(calls, "Ronda")
 		t.eq(fun[2].args[3], "7:0")
 		t.eq(fun[2].args[4], Analytics.RoundPrestigeStep)
 		t.eq(fun[3].args[3], "7:1")
@@ -216,7 +235,7 @@ return {
 		t.eq(calls[3].args[4][F2], "Pico - 2")
 		t.eq(calls[4].args[4][F2], "Pieza - Hat_X")
 	end,
-	["los hitos de Fiebre Minera van al embudo de inicio una sola vez"] = function(t)
+	["los hitos de Fiebre Minera son eventos propios, una vez por sesión, y no tocan el embudo de inicio"] = function(t)
 		local Mole = require(game:GetService("ReplicatedStorage").Shared.MoleProgress)
 		local goal = require(game:GetService("ReplicatedStorage").Shared.Config).Fever.Goal
 		local calls = capture(function(player, s)
@@ -236,18 +255,149 @@ return {
 			s.moleProgress = Mole.Done
 			Analytics.afterBreak(player, s, false, before)
 		end, joined())
+		-- Un paso 8 o más daría por hechos la venta, la mejora, el Pozo 2 y el prestigio.
+		t.eq(#ofKind(calls, "Onboarding"), 1, "solo Entró al juego")
+		local seen = {}
+		for _, c in ofKind(calls, "Custom") do
+			t.eq(c.args[2], "HitoInicio")
+			t.eq(c.args[3], 1)
+			table.insert(seen, c.args[4][F1])
+		end
+		t.eq(table.concat(seen, ","), "Hito - Primer bloque especial,Hito - Primer frenesí,Hito - Encontró al topo,Hito - Rescató al topo")
+	end,
+	["los hitos no cuentan para quien ya hizo prestigio"] = function(t)
+		local s = joined()
+		s.prestiges = 1
+		local calls = capture(function(player, st)
+			Analytics.join(player, st)
+			Analytics.afterBreak(player, st, true, st.moleProgress)
+		end, s)
+		t.eq(#ofKind(calls, "Custom"), 0)
+	end,
+	["el embudo Llegada empieza al cargar la partida de un jugador nuevo"] = function(t)
+		local arrival = ofFunnel(capture(function(player, s)
+			Analytics.join(player, s)
+		end, joined()), "Llegada")
+		t.eq(#arrival, 1)
+		t.eq(arrival[1].args[3], "7", "el mismo id siempre: es un embudo de una sola vez")
+		t.eq(arrival[1].args[4], 1)
+		t.eq(arrival[1].args[5], "Cargó la partida")
+	end,
+	["el embudo Llegada no cuenta a quien ya avanzó, no cargó o está en modo prueba"] = function(t)
+		local changes: { [string]: (any) -> () } = {
+			prestigio = function(s)
+				s.prestiges = 1
+			end,
+			pozo2 = function(s)
+				s.unlockedPit = 2
+			end,
+			mejora = function(s)
+				s.levels.Power = 1
+			end,
+			sinGuardado = function(s)
+				s.saveEnabled = false
+			end,
+			prueba = function(s)
+				s.testMode = true
+			end,
+		}
+		for label, change in changes do
+			local s = joined()
+			change(s)
+			local calls = capture(function(player, st)
+				Analytics.join(player, st)
+				Analytics.enteredMine(player, st)
+			end, s)
+			t.eq(arrivalSteps(calls), "", label)
+		end
+	end,
+	["caer al suelo o un paso corto no es moverse"] = function(t)
+		local calls = capture(function(player, s)
+			Analytics.join(player, s)
+			Analytics.sampleArrival(player, s, Vector3.new(0, 10, 0), nil, 10)
+			Analytics.sampleArrival(player, s, Vector3.new(0, 3, 0), nil, 10)
+			Analytics.sampleArrival(player, s, Vector3.new(2, 3, 0), nil, 10)
+		end, joined())
+		t.eq(arrivalSteps(calls), "1")
+	end,
+	["caminar desde donde apareció cuenta como moverse"] = function(t)
+		local calls = capture(function(player, s)
+			Analytics.join(player, s)
+			Analytics.sampleArrival(player, s, Vector3.new(0, 3, 0), nil, 10)
+			Analytics.sampleArrival(player, s, Vector3.new(6, 3, 0), nil, 10)
+		end, joined())
+		t.eq(arrivalSteps(calls), "1,2")
+	end,
+	["llegar a la entrada es estar donde sale el botón de entrar"] = function(t)
+		local entrance = Vector3.new(0, 3, -45)
+		local calls = capture(function(player, s)
+			Analytics.join(player, s)
+			Analytics.sampleArrival(player, s, Vector3.new(0, 3, 0), entrance, 10)
+			Analytics.sampleArrival(player, s, Vector3.new(0, 3, -34), entrance, 10)
+			t.eq(Analytics.arrivalPending(player), true, "a 11 todavía falta")
+			Analytics.sampleArrival(player, s, Vector3.new(0, 3, -36), entrance, 10)
+		end, joined())
+		t.eq(arrivalSteps(calls), "1,2,3")
+	end,
+	["en el pozo no se mide la llegada al spawn"] = function(t)
+		local calls = capture(function(player, s)
+			Analytics.join(player, s)
+			s.pit = 1
+			s.backpack.used = 4
+			Analytics.sampleArrival(player, s, Vector3.new(0, 3, 0), nil, 10)
+			Analytics.sampleArrival(player, s, Vector3.new(500, 3, 0), nil, 10)
+		end, joined())
+		t.eq(arrivalSteps(calls), "1")
+	end,
+	["durante un viaje no se mide nada"] = function(t)
+		local calls = capture(function(player, s)
+			Analytics.join(player, s)
+			Analytics.sampleArrival(player, s, Vector3.new(0, 3, 0), nil, 10)
+			s.travelling = true
+			Analytics.sampleArrival(player, s, Vector3.new(500, 3, 0), nil, 10)
+		end, joined())
+		t.eq(arrivalSteps(calls), "1")
+	end,
+	["estar en el spawn con mineral es haber vuelto"] = function(t)
+		local calls = capture(function(player, s)
+			Analytics.join(player, s)
+			s.backpack.used = 4
+			Analytics.sampleArrival(player, s, Vector3.new(0, 3, 0), nil, 10)
+		end, joined())
+		t.eq(arrivalSteps(calls), "1,7")
+	end,
+	["el embudo Llegada completo manda cada paso una sola vez"] = function(t)
+		local entrance = Vector3.new(0, 3, -45)
+		local calls = capture(function(player, s)
+			Analytics.join(player, s)
+			for _ = 1, 2 do
+				Analytics.sampleArrival(player, s, Vector3.new(0, 3, 0), entrance, 10)
+				Analytics.sampleArrival(player, s, Vector3.new(0, 3, -40), entrance, 10)
+				Analytics.enteredMine(player, s)
+				s.pit = 1
+				Analytics.hitBlock(player, s, false)
+				Analytics.hitBlock(player, s, true)
+				s.backpack.used = 3
+				s.pit = nil
+				Analytics.sampleArrival(player, s, Vector3.new(0, 3, 0), entrance, 10)
+				Analytics.sold(player, s, 5)
+				s.backpack.used = 0
+			end
+			t.eq(Analytics.arrivalPending(player), false, "después de vender ya no se mide")
+		end, joined())
+		local names = {}
+		for _, c in ofFunnel(calls, "Llegada") do
+			table.insert(names, c.args[4] .. " " .. c.args[5])
+		end
+		t.eq(
+			table.concat(names, ", "),
+			"1 Cargó la partida, 2 Se movió, 3 Llegó a la entrada, 4 Entró a la mina, 5 Golpeó un bloque, 6 Primer mineral, 7 Volvió con mineral, 8 Primera venta"
+		)
 		local steps = {}
 		for _, c in ofKind(calls, "Onboarding") do
 			table.insert(steps, c.args[2])
 		end
-		t.eq(table.concat(steps, ","), table.concat({
-			Analytics.Step.Joined,
-			Analytics.Step.FirstSpecial,
-			Analytics.Step.FirstFrenzy,
-			Analytics.Step.RescueStarted,
-			Analytics.Step.MoleFreed,
-		}, ","))
-		t.eq(ofKind(calls, "Onboarding")[3].args[3], "Primer frenesí")
+		t.eq(table.concat(steps, ","), "1,2,3,4", "el embudo de inicio sigue con sus pasos")
 	end,
 	["la ronda 10 en adelante se junta"] = function(t)
 		t.eq(Analytics.roundLabel(0), "Ronda - 1")
