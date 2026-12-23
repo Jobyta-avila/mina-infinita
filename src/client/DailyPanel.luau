@@ -194,7 +194,7 @@ function DailyPanel.start()
 			return
 		end
 		gui.Enabled = true
-		HudView.setCovered("Cristales")
+		HudView.setCovered("Cristales", closeMenu)
 		build()
 		view:open()
 		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then

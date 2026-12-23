@@ -275,7 +275,7 @@ function RelicAlbum.start()
 		refreshButton()
 		table.clear(seen)
 		gui.Enabled = true
-		HudView.setCovered("Album")
+		HudView.setCovered("Album", closeMenu)
 		build()
 		view:open()
 		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then

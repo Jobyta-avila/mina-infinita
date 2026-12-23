@@ -288,7 +288,7 @@ function PrestigePanel.start()
 		end
 		resetConfirm()
 		gui.Enabled = true
-		HudView.setCovered("Cristales")
+		HudView.setCovered("Cristales", closePanel)
 		build()
 		view:open()
 		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then

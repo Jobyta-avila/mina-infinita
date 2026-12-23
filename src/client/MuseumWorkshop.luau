@@ -205,7 +205,7 @@ function MuseumWorkshop.start()
 			return
 		end
 		gui.Enabled = true
-		HudView.setCovered("Mochila")
+		HudView.setCovered("Mochila", closeMenu)
 		build()
 		view:open()
 		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then
