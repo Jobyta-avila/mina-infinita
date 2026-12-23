@@ -36,7 +36,8 @@ end
 local function lookAround(t: any, structure: Instance, eye: Vector3, maxPitch: number, label: string?)
 	local visible: { Instance } = {}
 	for _, d in structure:GetDescendants() do
-		if d:IsA("BasePart") and d.Transparency < 1 then
+		-- el freno de la cámara es opaco para Roblox, pero no se dibuja
+		if d:IsA("BasePart") and d.Transparency < 1 and d.Name ~= "FrenoCamara" then
 			table.insert(visible, d)
 		end
 	end
@@ -139,6 +140,54 @@ return {
 			seen = visible()
 			t.truthy(seen > 0, "el pozo siguiente quedó sin plataforma")
 		end)
+	end,
+	-- La cámara de Roblox solo se detiene ante piezas opacas con choque. Con los paneles escondidos llegaba hasta la
+	-- pared lisa y quedaba detrás de las vigas del brocal: casi toda la pantalla café.
+	["en las entradas propias, la cámara se detiene delante de las vigas del brocal"] = function(t)
+		for pit = 1, 6 do
+			withSlot(function(structure)
+				local scene = (structure:FindFirstChild("Recinto") :: Instance):FindFirstChildOfClass("Model")
+				if not scene then
+					return
+				end
+				local stops: { Instance } = {}
+				for _, d in structure:GetDescendants() do
+					if d:IsA("BasePart") and d.CanCollide and d.Transparency < 0.25 then
+						table.insert(stops, d)
+					end
+				end
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Include
+				params.FilterDescendantsInstances = stops
+				local face = 11.5 -- las vigas del brocal asoman hasta 11.52 del centro (medido en su malla)
+				for _, height in { 1, 6, 11 } do
+					for _, side in { -9, 0, 9 } do
+						for _, out in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+							local from = PitLayout.slotOrigin(SLOT) + Vector3.new(out.Z * side, height, out.X * side)
+							local hit = workspace:Raycast(from, out * 40, params)
+							t.truthy(hit, scene.Name .. ": nada frena la cámara")
+							t.near((hit :: RaycastResult).Distance, face, 0.05, scene.Name .. " a " .. height)
+						end
+					end
+				end
+			end, pit)
+		end
+	end,
+	["el freno de la cámara no se ve ni estorba a la mira del pico"] = function(t)
+		withSlot(function(structure)
+			local found = 0
+			for _, d in structure:GetDescendants() do
+				if d.Name == "FrenoCamara" then
+					found += 1
+					local mesh = d:FindFirstChildOfClass("SpecialMesh")
+					t.truthy(mesh and mesh.Scale == Vector3.zero, "se dibujaría")
+					t.truthy(d:HasTag(Config.PlatformRoom.BarrierTag), "taparía la mira")
+				end
+			end
+			t.eq(found, 4)
+			PitService.build(SLOT, 1, STANDARD_PIT, 1, 1)
+			t.eq(structure:FindFirstChild("FrenoCamara", true), nil, "el pozo siguiente ya tiene sus paneles")
+		end, 1)
 	end,
 	["el recinto no tapa el sol ni se sale de su espacio"] = function(t)
 		for _, pit in { 1, STANDARD_PIT } do

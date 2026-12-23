@@ -4,6 +4,7 @@ local PitService = require(Server.PitService)
 local PlayerState = require(Server.PlayerState)
 local PitMemory = require(Server.PitMemory)
 local PitLayout = require(game:GetService("ReplicatedStorage").Shared.PitLayout)
+local Kit = require(Server.Kit)
 
 -- Jugador falso: un personaje con HumanoidRootPart y los métodos que usa el viaje.
 local function fakePlayer(): (any, Model)
@@ -307,6 +308,22 @@ return {
 		cleanup(s, model)
 		t.eq(current, 1)
 		t.eq(others, 0)
+	end,
+	["al llegar al pozo el pico queda en la mano"] = function(t)
+		local player, model = fakePlayer()
+		Instance.new("Humanoid").Parent = model
+		model.Parent = workspace
+		local backpack = Instance.new("Backpack")
+		Kit.make(1).Parent = backpack
+		player.FindFirstChildOfClass = function(_, class: string)
+			return if class == "Backpack" then backpack else nil
+		end
+		local s = PlayerState.new(7008)
+		TravelService.enterMine(player, s)
+		local held = model:FindFirstChild("Pico") ~= nil
+		cleanup(s, model)
+		backpack:Destroy()
+		t.truthy(held, "el pico sigue guardado")
 	end,
 	["la entrada lleva a la plataforma"] = function(t)
 		local player, model = fakePlayer()

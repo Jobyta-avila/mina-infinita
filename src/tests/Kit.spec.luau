@@ -72,7 +72,52 @@ local function checkLamp(t, character: Model, hand: BasePart, main: BasePart?)
 	t.near(light.Brightness, Config.Lamp.LightBrightness, 0.001)
 end
 
+-- Jugador falso con el pico guardado, como queda al aparecer; el personaje va en workspace para poder equipar.
+local function withStoredPick(fn: (any, Model, Instance) -> ())
+	local character = Instance.new("Model")
+	Instance.new("Humanoid").Parent = character
+	character.Parent = workspace
+	local backpack = Instance.new("Backpack")
+	Kit.make(1).Parent = backpack
+	local player = {
+		Character = character,
+		FindFirstChildOfClass = function(_, class: string)
+			return if class == "Backpack" then backpack else nil
+		end,
+	}
+	local ok, err = pcall(fn, player, character, backpack)
+	character:Destroy()
+	backpack:Destroy()
+	if not ok then
+		error(err, 0)
+	end
+end
+
 return {
+	["equipar pone en la mano el pico guardado"] = function(t)
+		withStoredPick(function(player, character, backpack)
+			Kit.equip(player)
+			t.truthy(character:FindFirstChild("Pico") ~= nil, "el pico no está en la mano")
+			t.eq(backpack:FindFirstChild("Pico"), nil, "quedó otro pico guardado")
+		end)
+	end,
+	["equipar con el pico ya en la mano lo deja ahí"] = function(t)
+		withStoredPick(function(player, character)
+			Kit.equip(player)
+			local held = character:FindFirstChild("Pico")
+			Kit.equip(player)
+			t.eq(character:FindFirstChild("Pico"), held)
+		end)
+	end,
+	["equipar sin personaje o sin pico no falla"] = function(t)
+		withStoredPick(function(player, character, backpack)
+			backpack:ClearAllChildren()
+			Kit.equip(player)
+			t.eq(character:FindFirstChild("Pico"), nil)
+			player.Character = nil
+			Kit.equip(player)
+		end)
+	end,
 	["el pico armado de los tiers 3 a 10 tiene su propio color de cabeza"] = function(t)
 		local folder = ServerStorage:FindFirstChild("Modelos")
 		local stash = {}
