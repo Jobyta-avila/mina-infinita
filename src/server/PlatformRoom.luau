@@ -20,6 +20,7 @@ PlatformRoom.Name = "Recinto"
 local THICK = 2
 local SHAFT = Pit.Width * Pit.BlockSize / 2 + 2 -- del centro a la cara exterior de las paredes del pozo
 local PANEL_DEPTH = 1.5
+local LINING = 11.5 -- del centro a lo que más asoman las vigas del brocal de las entradas
 
 local function solid(name: string, size: Vector3, position: Vector3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -31,6 +32,25 @@ local function solid(name: string, size: Vector3, position: Vector3, parent: Ins
 	part:SetAttribute("Unbreakable", true)
 	part.Parent = parent
 	return part
+end
+
+-- La cámara de Roblox solo se detiene ante piezas opacas con choque, y ni el brocal (sin choque) ni los paneles
+-- escondidos lo son: se metía detrás de las vigas. Estas cuatro piezas la frenan delante; la malla de escala cero hace
+-- que no se dibujen, y la etiqueta, que la mira del pico las salte (MiningController).
+local function cameraStops(origin: Vector3, parent: Instance)
+	local deck = Pit.PlatformHeight
+	local depth = SHAFT - LINING
+	for _, out in { Vector3.new(0, 0, -1), Vector3.new(0, 0, 1), Vector3.new(-1, 0, 0), Vector3.new(1, 0, 0) } do
+		local along = Vector3.new(math.abs(out.Z), 0, math.abs(out.X))
+		local across = Vector3.new(math.abs(out.X), 0, math.abs(out.Z))
+		local stop = solid("FrenoCamara", along * SHAFT * 2 + across * depth + Vector3.new(0, deck, 0),
+			origin + out * (LINING + depth / 2) + Vector3.new(0, deck / 2, 0), parent)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Brick
+		mesh.Scale = Vector3.zero
+		mesh.Parent = stop
+		CollectionService:AddTag(stop, Room.BarrierTag)
+	end
 end
 
 -- `panel` y `lantern` son Modelos.Wall_Panel y Prop_WallLantern (Blender); sin ellos, paredes lisas y sin faroles.
@@ -166,6 +186,7 @@ function PlatformRoom.paint(structure: Instance, pitDef: Config.PitDef)
 						part:Destroy()
 					end
 				end
+				cameraStops(PitLayout.slotOrigin(slot), scene)
 				scene.Parent = folder
 				folder:SetAttribute("Sierra01", pitDef.id == 1)
 				folder:SetAttribute("Cristalina02", pitDef.id == 2)

@@ -110,6 +110,20 @@ function Kit.give(player: Player, tier: number)
 	Kit.make(tier).Parent = backpack
 end
 
+-- Pone en la mano el pico guardado: sin él en la mano, picar no hace nada.
+function Kit.equip(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local tool = backpack and backpack:FindFirstChild("Pico")
+	if tool and tool:IsA("Tool") then
+		humanoid:EquipTool(tool)
+	end
+end
+
 -- Cambia el pico por el del nuevo tier; si estaba en la mano, lo vuelve a equipar.
 function Kit.swap(player: Player, tier: number)
 	local backpack = player:FindFirstChildOfClass("Backpack")
