@@ -25,6 +25,8 @@ export type Spec = {
 	blinkSeconds: number, -- lo que parpadean las plataformas antes de hundirse
 	staggerSeconds: number, -- sacudida entre fases
 	arenaRadius: number,
+	ledgeHeight: number, -- la repisa de llegada, sobre el suelo de la arena
+	sideSize: number, -- ancho de la repisa y del balcón
 	bodyRadius: number,
 	bodyHeight: number,
 	coreRadius: number, -- del centro al núcleo
@@ -61,6 +63,8 @@ BossConfig.Brumito = {
 	blinkSeconds = 2,
 	staggerSeconds = 2,
 	arenaRadius = 40,
+	ledgeHeight = 24,
+	sideSize = 24, -- como la boca del pozo
 	bodyRadius = 8,
 	bodyHeight = 28,
 	coreRadius = 9,
@@ -86,5 +90,17 @@ BossConfig.Brumito = {
 		{ attacks = 6, kinds = { "Punch", "Rain", "Wave" }, platforms = 7, platformSize = 6, moving = { 3, 5 }, hits = 12 },
 	},
 } :: Spec
+
+local BY_PIT: { [number]: Spec } = { [5] = BossConfig.Brumito }
+
+-- Jefe del fondo de ese pozo (nil: tiene parkour). Acepta cualquier valor.
+function BossConfig.forPit(pit: any): Spec?
+	return if typeof(pit) == "number" then BY_PIT[pit] else nil
+end
+
+-- Métrica del mejor tiempo del fondo de un pozo (milisegundos, menos es mejor).
+function BossConfig.timeMetric(pit: number): string
+	return (if BY_PIT[pit] then "Boss_P" else "Parkour_P") .. pit
+end
 
 return BossConfig

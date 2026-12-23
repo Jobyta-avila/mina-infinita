@@ -1,7 +1,8 @@
 --!strict
--- Lo que se ve de una pelea contra un jefe (versión de prueba, con figuras simples): Brumito, las marcas en el suelo,
+-- Lo que se ve de una pelea contra un jefe (con figuras simples: falta el arte): Brumito, las marcas en el suelo,
 -- los corazones, la barra, el reloj y los avisos. El servidor decide todo; aquí solo se dibujan sus eventos.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -45,7 +46,6 @@ type View = {
 	phase: number,
 	climbing: boolean,
 	startT: number?,
-	finalMs: number?,
 	said: { [string]: boolean },
 	messageUntil: number,
 	loop: RBXScriptConnection?,
@@ -233,11 +233,10 @@ local function pose(v: View, now: number)
 		arm.CFrame = base * CFrame.new(side * 10.5, 16, 0) * CFrame.Angles(math.rad(v.raise), 0, 0) * CFrame.new(0, -6, 0)
 	end
 	-- el núcleo es del servidor (hay que poder golpearlo); aquí solo sigue al cuerpo mientras gira
-	local arenas = workspace:FindFirstChild("BossArenas")
-	local arena = arenas and arenas:FindFirstChild("Arena_" .. player.UserId)
-	local core = arena and arena:FindFirstChild("Nucleo")
-	if core and core:IsA("BasePart") then
-		core.CFrame = base * CFrame.new(0, SPEC.coreHeight, SPEC.coreRadius)
+	for _, core in CollectionService:GetTagged("BossCore") do
+		if core:IsA("BasePart") and core:GetAttribute("Owner") == player.UserId then
+			core.CFrame = base * CFrame.new(0, SPEC.coreHeight, SPEC.coreRadius)
+		end
 	end
 end
 
@@ -357,6 +356,7 @@ local function onEvent(v: View, e: any)
 	v.phase = e.phase
 	paint(e.phase, e.hearts, e.hits)
 	if e.kind == "Wake" then
+		screen().gui.Enabled = true -- en la repisa todavía no: ahí se lee el letrero del récord
 		v.startT = e.untilT - SPEC.wakeSeconds
 		eyesOpen(v, true)
 		v.fixedYaw = nil
@@ -392,11 +392,10 @@ local function onEvent(v: View, e: any)
 		say(v, "¡Otra vez! Repites la fase " .. e.phase, 2)
 	elseif e.kind == "Won" then
 		v.climbing = false
-		v.finalMs = e.ms
 		v.shakeUntil = now + 0.5
 		v.raiseTo = 0
 		eyesOpen(v, false)
-		say(v, "¡Venciste a Brumito! " .. Leaderboard.formatValue("Parkour", e.ms), 8)
+		screen().gui.Enabled = false -- el tiempo y los premios los dice el aviso normal
 	end
 end
 
@@ -420,7 +419,7 @@ local function frame(v: View, dt: number)
 		w.grow(math.clamp((now - w.startT) / (w.untilT - w.startT), 0, 1))
 	end
 	if v.startT then
-		s.clock.Text = Leaderboard.formatValue("Parkour", v.finalMs or math.max((now - v.startT) * 1000, 0))
+		s.clock.Text = Leaderboard.formatValue("Parkour", math.max((now - v.startT) * 1000, 0))
 	end
 	-- en la última plataforma: qué hacer
 	if v.climbing and root and v.fixedYaw and BossClimb.onFinal(SPEC, v.phase, v.fixedYaw, root.Position - v.center) then
@@ -457,7 +456,7 @@ local function enter(center: Vector3)
 	local v: View = {
 		center = center, model = model, limbs = {}, eyes = {}, arms = {},
 		yaw = math.pi, fixedYaw = math.pi, raise = 0, raiseTo = 0, shakeUntil = 0,
-		warning = nil, phase = 1, climbing = false, startT = nil, finalMs = nil,
+		warning = nil, phase = 1, climbing = false, startT = nil,
 		said = {}, messageUntil = 0, loop = nil,
 	}
 	buildBoss(v)
@@ -467,7 +466,7 @@ local function enter(center: Vector3)
 	s.clock.Text = ""
 	s.message.Text = ""
 	paint(1, SPEC.hearts, 0)
-	s.gui.Enabled = true
+	s.gui.Enabled = false
 	v.loop = RunService.RenderStepped:Connect(function(dt)
 		frame(v, dt)
 	end)
@@ -479,6 +478,8 @@ function BossView.start()
 			enter(data.center)
 		elseif code == "Leave" then
 			leave()
+		elseif code == "Rest" and view then -- llegó por el atajo: Brumito sigue dormido
+			screen().gui.Enabled = false
 		elseif code == "Event" and view then
 			onEvent(view, data)
 		end

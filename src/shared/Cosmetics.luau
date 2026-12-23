@@ -1,6 +1,6 @@
 --!strict
 -- Reglas puras del stand de skins: qué piezas tiene un jugador y qué se puede equipar.
--- Lo que se tiene no se guarda: sale de los prestigios, del pozo más hondo alcanzado y de los pases comprados.
+-- Lo que se tiene no se guarda: sale de los prestigios, del pozo más hondo alcanzado, de los jefes vencidos y de los pases comprados.
 
 local CosmeticConfig = require(script.Parent.CosmeticConfig)
 local Mole = require(script.Parent.MoleProgress)
@@ -8,12 +8,14 @@ local Mole = require(script.Parent.MoleProgress)
 local Cosmetics = {}
 
 -- Piezas que tiene el jugador. `passes` tiene true por id de pieza con su pase comprado.
-function Cosmetics.owned(prestiges: number, bestPit: number, passes: { [string]: boolean }, progress: number?): { [string]: boolean }
+function Cosmetics.owned(prestiges: number, bestPit: number, passes: { [string]: boolean }, progress: number?,
+	boss: { [number]: number }?): { [string]: boolean }
 	local owned: { [string]: boolean } = {}
 	for _, item in CosmeticConfig.items do
 		local has = (item.unlock == "Free")
 			or (item.unlock == "Prestige" and prestiges >= 1)
 			or (item.unlock == "Pit10" and bestPit >= 10)
+			or (item.unlock == "Boss5" and boss ~= nil and boss[5] ~= nil)
 			or (item.unlock == "Pass" and passes[item.id] == true)
 		if has and not (item.id == Mole.Id and progress and progress < Mole.Done) then
 			owned[item.id] = true
@@ -53,6 +55,8 @@ function Cosmetics.lockText(id: string): string?
 		return "Haz tu primer prestigio"
 	elseif item and item.unlock == "Pit10" then
 		return "Llega al Pozo 10"
+	elseif item and item.unlock == "Boss5" then
+		return "Vence a Brumito en el Pozo 5"
 	end
 	return nil
 end

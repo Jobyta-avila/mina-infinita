@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossConfig = require(Shared.BossConfig)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PitLayout = require(Shared.PitLayout)
@@ -154,8 +155,9 @@ function TravelService.ensurePit(state: PlayerState.State, pit: number)
 	end
 end
 
--- Un viaje completo: espacio, viaje en curso y destino. "destination" arma el pozo y devuelve a dónde ir.
-local function travel(player: Player, state: PlayerState.State, destination: () -> Vector3): TravelResult
+-- Un viaje completo: espacio, viaje en curso y destino. "destination" arma el pozo y devuelve a dónde ir
+-- (con un CFrame, también hacia dónde mirar).
+local function travel(player: Player, state: PlayerState.State, destination: () -> Vector3 | CFrame): TravelResult
 	if not TravelService.ensureSlot(state) then
 		return "NoSlot"
 	end
@@ -164,10 +166,12 @@ local function travel(player: Player, state: PlayerState.State, destination: () 
 	end
 	local release = hold(player) -- antes de armar el pozo: "destination" borra el suelo que pisa
 	local ok, err = pcall(function()
-		local position = destination()
+		local spot = destination()
+		local target = if typeof(spot) == "CFrame" then spot else CFrame.new(spot)
+		local position = target.Position
 		Excavation.reveal(state,position)
 		Rescue.mark(state,position)
-		moveTo(player, CFrame.new(position))
+		moveTo(player, target)
 		PlayerState.publish(player, state)
 	end)
 	release()
@@ -223,12 +227,13 @@ function TravelService.toPit(player: Player, state: PlayerState.State, pit: numb
 	end)
 end
 
--- Deja al jugador de pie en la sala del fondo del pozo (lo usa el modo prueba del menú de admin).
+-- Deja al jugador de pie en la sala del fondo del pozo; si hay jefe, en su repisa (lo usa el modo prueba del menú de admin).
 function TravelService.toRoom(player: Player, state: PlayerState.State, pit: number): TravelResult
 	return travel(player, state, function()
 		TravelService.ensurePit(state, pit)
 		state.pit = pit
-		return PitLayout.roomStandPosition(state.slot :: number, pit)
+		local slot = state.slot :: number
+		return if BossConfig.forPit(pit) then PitLayout.startFacing(slot, pit) else PitLayout.roomStandPosition(slot, pit)
 	end)
 end
 
@@ -299,7 +304,7 @@ end
 -- ¿Ya pasó por la meta de ese pozo en esta ronda? state.parkour no sirve: es la mejor marca y sobrevive al prestigio.
 -- Lo dicen el cofre abierto o el portal cruzado (un pozo anterior al inicial está abierto sin haber pasado por él).
 function TravelService.finishedThisRound(state: PlayerState.State, pit: number): boolean
-	if not state.parkour[pit] then
+	if not PlayerState.passed(state, pit) then
 		return false
 	end
 	return state.chestsClaimed[pit] == true or (pit >= state.startPit and state.unlockedPit > pit)
@@ -313,7 +318,7 @@ function TravelService.toDeepest(player: Player, state: PlayerState.State, pit: 
 			TravelService.ensurePit(state, pit)
 			state.pit = pit
 			local slot = state.slot :: number
-			return if TravelService.finishedThisRound(state, pit) then PitLayout.finishStand(slot, pit) else PitLayout.startStand(slot)
+			return if TravelService.finishedThisRound(state, pit) then PitLayout.finishStand(slot, pit) else PitLayout.startFacing(slot, pit)
 		end)
 	end
 	return TravelService.toPlatform(player, state, pit)
@@ -327,27 +332,6 @@ function TravelService.leavePit(player: Player, state: PlayerState.State)
 		VeinService.clear(state.slot)
 	end
 	PlayerState.publish(player, state)
-end
-
--- Saca al jugador del pozo y lo lleva a un punto que "prepare" arma (la arena de un jefe).
-function TravelService.toPoint(player: Player, state: PlayerState.State, prepare: () -> Vector3): TravelResult
-	if not TravelService.ensureSlot(state) then
-		return "NoSlot"
-	end
-	if not TravelService.tryBegin(state) then
-		return "Busy"
-	end
-	local release = hold(player)
-	local ok, err = pcall(function()
-		TravelService.leavePit(player, state)
-		moveTo(player, CFrame.new(prepare()) * CFrame.Angles(0, math.pi, 0)) -- mirando a +Z
-	end)
-	release()
-	TravelService.finish(state)
-	if not ok then
-		warn("Fallo al viajar: " .. tostring(err))
-	end
-	return "Ok"
 end
 
 function TravelService.toSpawn(player: Player, state: PlayerState.State): TravelResult

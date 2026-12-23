@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossConfig = require(Shared.BossConfig)
 local Remotes = require(Shared.Remotes)
 local UiStyle = require(Shared.UiStyle)
 local Leaderboard = require(script.Parent.Leaderboard)
@@ -24,9 +25,9 @@ local function time(ms: number?): string
 	return if ms then Leaderboard.formatValue("Parkour", ms) else "—"
 end
 
--- Mejor tiempo propio de un pozo, del atributo Parkour (JSON con llaves de texto).
+-- Mejor tiempo propio de un pozo, del atributo Parkour o, si tiene jefe, de Boss (JSON con llaves de texto).
 local function myBest(pit: number): number?
-	local raw = player:GetAttribute("Parkour")
+	local raw = player:GetAttribute(if BossConfig.forPit(pit) then "Boss" else "Parkour")
 	if typeof(raw) ~= "string" then
 		return nil
 	end
@@ -40,7 +41,7 @@ end
 
 -- Primer puesto de la tabla del pozo, si el servidor ya la publicó.
 local function record(board: Instance?, pit: number): number?
-	local raw = board and board:GetAttribute("Top_Parkour_P" .. pit)
+	local raw = board and board:GetAttribute("Top_" .. BossConfig.timeMetric(pit))
 	if typeof(raw) ~= "string" then
 		return nil
 	end
@@ -155,7 +156,7 @@ local function startSign()
 		local sign = Instance.new("BillboardGui")
 		sign.Name = "LetreroParkour"
 		sign.Size = UDim2.fromScale(14, 1.6) -- en studs
-		sign.StudsOffsetWorldSpace = Vector3.new(0, 6, 0)
+		sign.StudsOffsetWorldSpace = Vector3.new(0, 6 + (if start.Size.Y > 10 then start.Size.Y / 2 else 0), 0) -- la repisa del jefe es un bloque alto
 		sign.MaxDistance = 80
 		sign.LightInfluence = 0
 		sign.AlwaysOnTop = false
@@ -186,6 +187,7 @@ local function startSign()
 		attach(shortcut)
 	end
 	player:GetAttributeChangedSignal("Parkour"):Connect(refresh)
+	player:GetAttributeChangedSignal("Boss"):Connect(refresh)
 	player:GetAttributeChangedSignal("Pit"):Connect(refresh)
 	-- El récord se lee cuando el servidor publica la tabla de cada pozo (uno cada 30 s).
 	task.spawn(function()

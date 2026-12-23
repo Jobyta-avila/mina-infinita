@@ -6,6 +6,7 @@
 
 local GuiService = game:GetService("GuiService")
 
+local BossConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").BossConfig)
 local HudScreen = require(script.Parent.HudScreen)
 local VetaArt = require(script.Parent.VetaArt)
 local VetaWindow = require(script.Parent.VetaWindow)
@@ -342,16 +343,17 @@ function TravelView.render(self: any, data: Data)
 			l1 = "Próximamente"
 		elseif dest.state == "next" then
 			local from = dest.pit - 1
+			local boss = BossConfig.forPit(from)
 			if short then
 				l1 = if form == "pc"
 					then string.format("Pide %d prestigios · tienes %d", dest.need, data.prestiges)
 					else string.format("Pide %d prestigios", dest.need)
 				c1 = AMBER
-				l2 = if form == "pc" then string.format("Y vencer el parkour del Pozo %d", from) else string.format("Portal del Pozo %d", from)
+				l2 = if form == "pc" then (if boss then "Y vencer a " .. boss.name else string.format("Y vencer el parkour del Pozo %d", from)) else string.format("Portal del Pozo %d", from)
 			else
-				l1 = if form == "pc" then string.format("Vence el parkour del Pozo %d", from) else string.format("Portal del Pozo %d", from)
+				l1 = if form == "pc" then (if boss then string.format("Vence a %s en el Pozo %d", boss.name, from) else string.format("Vence el parkour del Pozo %d", from)) else string.format("Portal del Pozo %d", from)
 				c1 = C.Cream
-				l2 = if form == "pc" then "y cruza su portal" else "Vence su parkour"
+				l2 = if form == "pc" then "y cruza su portal" elseif boss then "Vence a " .. boss.name else "Vence su parkour"
 				c2 = GOLD_TEXT
 			end
 		elseif dest.state == "locked" then

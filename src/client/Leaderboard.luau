@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossConfig = require(Shared.BossConfig)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local UiStyle = require(Shared.UiStyle)
@@ -161,10 +162,11 @@ function Leaderboard.start()
 		end
 		local isParkour = metric == "Parkour"
 		pitRow.Visible = isParkour
-		pitLabel.Text = "Pozo " .. pits[pitIndex]
+		local boss = BossConfig.forPit(pits[pitIndex])
+		pitLabel.Text = "Pozo " .. pits[pitIndex] .. (if boss then " · " .. boss.name else "")
 		list.Position = UDim2.fromScale(0, if isParkour then 0.29 else 0.18)
 		list.Size = UDim2.fromScale(1, if isParkour then 0.71 else 0.82)
-		local key = if isParkour then "Top_Parkour_P" .. pits[pitIndex] else "Top_" .. metric
+		local key = if isParkour then "Top_" .. BossConfig.timeMetric(pits[pitIndex]) else "Top_" .. metric
 		local raw = board:GetAttribute(key)
 		local entries: { any }? = nil
 		local text = "Cargando…"
@@ -221,7 +223,7 @@ function Leaderboard.start()
 		board:GetAttributeChangedSignal("Top_" .. tab.metric):Connect(render)
 	end
 	for _, pit in pits do
-		board:GetAttributeChangedSignal("Top_Parkour_P" .. pit):Connect(render)
+		board:GetAttributeChangedSignal("Top_" .. BossConfig.timeMetric(pit)):Connect(render)
 	end
 	local function stepPit(delta: number)
 		pitIndex = (pitIndex - 1 + delta) % #pits + 1

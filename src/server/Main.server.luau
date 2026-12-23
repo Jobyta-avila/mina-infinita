@@ -24,6 +24,7 @@ local Kit = require(script.Parent.Kit)
 local PitService = require(script.Parent.PitService)
 local ParkourService = require(script.Parent.ParkourService)
 local ParkourRun = require(script.Parent.ParkourRun)
+local BossService = require(script.Parent.BossService)
 local PitLayout = require(ReplicatedStorage.Shared.PitLayout)
 local MiningService = require(script.Parent.MiningService)
 local SpecialBlocks = require(script.Parent.SpecialBlocks)
@@ -43,6 +44,7 @@ local AdminService = require(script.Parent.AdminService)
 local RelicService = require(script.Parent.RelicService)
 local TitleService = require(script.Parent.TitleService)
 local VeinService = require(script.Parent.VeinService)
+local BossConfig = require(ReplicatedStorage.Shared.BossConfig)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
 local RelicConfig = require(ReplicatedStorage.Shared.RelicConfig)
@@ -529,8 +531,8 @@ Prompts.setup({
 			local to = portal:GetAttribute("PortalTo") :: number
 			Notify:FireClient(player, "NeedPrestiges", Config.Pits[to].minPrestiges)
 			return
-		elseif result == "ParkourFirst" then
-			Notify:FireClient(player, "ParkourFirst")
+		elseif result == "ParkourFirst" or result == "BossFirst" then
+			Notify:FireClient(player, result)
 			return
 		elseif result == "Rejected" then
 			return
@@ -592,7 +594,7 @@ Prompts.setup({
 			end
 			character:PivotTo(CFrame.new(target))
 		elseif why == "Locked" then
-			Notify:FireClient(player, "ParkourLocked")
+			Notify:FireClient(player, if BossConfig.forPit(state.pit) then "BossLocked" else "ParkourLocked")
 		end
 	end,
 	ParkourRestart = function(player: Player, part: BasePart)
@@ -609,7 +611,7 @@ Prompts.setup({
 		if run then
 			ParkourRun.reset(run)
 		end
-		character:PivotTo(CFrame.new(PitLayout.startStand(slot)))
+		character:PivotTo(PitLayout.startFacing(slot, state.pit :: number))
 	end,
 	PrestigeAltar = function() end, -- el panel se abre en el cliente
 	SkinStand = function() end, -- el panel se abre en el cliente
@@ -697,6 +699,34 @@ task.spawn(function()
 	end
 end)
 
+-- Jefes: lo que se gana al vencerlos. El tiempo abre el cofre, el portal y el atajo (PlayerState.passed).
+local BOSS_PET: { [number]: string } = { [5] = "Pet_MiniBrumito" }
+
+BossService.init({
+	woke = Analytics.bossStart,
+	retry = Analytics.bossRetry,
+	won = function(player: Player, state: PlayerState.State, pit: number, ms: number)
+		local ownedBefore = CosmeticService.owned(state)
+		local first, best = ParkourService.record(state, pit, ms)
+		if first == nil then
+			return -- no pasa: sin guardado cargado no despierta
+		end
+		Notify:FireClient(player, "BossDone", ms, { first = first, best = best, bestMs = state.boss[pit] })
+		Analytics.bossDone(player, state, pit, ms, first)
+		local pet = BOSS_PET[pit]
+		local isNew = pet ~= nil and not ownedBefore[pet]
+		local worn = isNew and CosmeticService.wearNewPet(state, pet)
+		PlayerState.publish(player, state)
+		if isNew then
+			task.delay(4, function() -- después del aviso de la victoria
+				if player.Parent then
+					Notify:FireClient(player, if worn then "PetJoined" else "CosmeticUnlocked", pet)
+				end
+			end)
+		end
+	end,
+})
+
 -- Las caídas del parkour se mandan juntas cada 30 s.
 task.spawn(function()
 	while true do
@@ -756,8 +786,6 @@ end
 
 -- Menú de admin (modo prueba): el remote solo existe en Studio, así que no hay nada que usar en el juego publicado.
 if RunService:IsStudio() then
-	local BossService = require(script.Parent.BossService)
-	BossService.init() -- pelea de prueba contra Brumito: solo desde este menú
 
 	Remotes.get("Admin").OnServerEvent:Connect(function(player: Player, action: any, arg: any)
 		local state = PlayerState.get(player)
@@ -820,7 +848,7 @@ if RunService:IsStudio() then
 			if arg ~= 1 and arg ~= 2 and arg ~= 3 then
 				return
 			end
-			local result = BossService.start(player, state, arg)
+			local result = BossService.test(player, state, 5, arg)
 			if result ~= "Ok" then
 				Notify:FireClient(player, result)
 			end

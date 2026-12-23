@@ -1,8 +1,9 @@
 --!strict
--- Arena de un jefe, hecha con figuras simples (versión de prueba): suelo redondo, repisa de llegada (−Z), balcón (+Z)
--- tapado con hielo, el cuerpo invisible que choca, el núcleo y las plataformas para trepar.
+-- Arena de un jefe, hecha con figuras simples (falta el arte): suelo redondo, repisa de llegada bajo la boca del pozo
+-- (−Z), balcón con el cofre y el portal (+Z) tapado con hielo, el cuerpo invisible que choca, el núcleo y las plataformas.
 -- El jefe que se ve lo dibuja el cliente (client/BossView).
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BossClimb = require(Shared.BossClimb)
@@ -10,11 +11,12 @@ local BossConfig = require(Shared.BossConfig)
 
 export type Arena = {
 	spec: BossConfig.Spec,
-	folder: Folder,
+	folder: Instance,
 	center: Vector3,
 	ledge: Vector3, -- donde aparece el jugador
 	edge: Vector3, -- borde de la arena: donde repite la fase
 	core: BasePart,
+	ice: BasePart, -- tapa el balcón
 	steps: Folder,
 	climb: number, -- cambia al mostrar o quitar plataformas: para los bucles viejos
 }
@@ -25,8 +27,7 @@ local ICE = Color3.fromRGB(150, 195, 225)
 local ICE_DARK = Color3.fromRGB(80, 120, 160)
 local SNOW = Color3.fromRGB(225, 238, 248)
 local WALL_HEIGHT = 40
-local LEDGE_HEIGHT = 24
-local SIDE = 24 -- ancho de la repisa y del balcón
+local ICE_CLEAR = 0.35
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- un cilindro tiene el eje en X: así queda de pie
 
 local function part(name: string, size: Vector3, cf: CFrame, color: Color3, parent: Instance): Part
@@ -50,16 +51,9 @@ local function disc(name: string, radius: number, height: number, top: Vector3, 
 	return p
 end
 
-local function barrier(size: Vector3, position: Vector3, parent: Instance)
-	local p = part("Barrera", size, CFrame.new(position), ICE, parent)
-	p.Transparency = 1
-	p.CanQuery = false
-end
-
-function BossArena.build(spec: BossConfig.Spec, center: Vector3, ownerUserId: number): Arena
-	local folder = Instance.new("Folder")
-	folder.Name = "Arena_" .. ownerUserId
-	local R = spec.arenaRadius
+-- Arma la arena dentro de "folder". center: centro del suelo.
+function BossArena.build(spec: BossConfig.Spec, center: Vector3, ownerUserId: number, folder: Instance): Arena
+	local R, SIDE, LEDGE_HEIGHT = spec.arenaRadius, spec.sideSize, spec.ledgeHeight
 	local mid = R + SIDE / 2 -- centro de la repisa y del balcón
 
 	disc("Suelo", R + 5, 4, center, SNOW, folder)
@@ -71,15 +65,33 @@ function BossArena.build(spec: BossConfig.Spec, center: Vector3, ownerUserId: nu
 			part("Pared", Vector3.new(7.6, WALL_HEIGHT, 2), CFrame.new(at) * CFrame.Angles(0, a, 0), ICE_DARK, folder)
 		end
 	end
-	part("Repisa", Vector3.new(SIDE, LEDGE_HEIGHT, SIDE), CFrame.new(center + Vector3.new(0, LEDGE_HEIGHT / 2, -mid)), ICE, folder)
-	part("Balcon", Vector3.new(SIDE, 4, SIDE), CFrame.new(center + Vector3.new(0, -2, mid)), ICE, folder)
-	part("Hielo", Vector3.new(SIDE - 2, 16, 2), CFrame.new(center + Vector3.new(0, 8, R + 1)), Color3.fromRGB(190, 235, 255), folder).Transparency = 0.35
-	-- nadie se cae por los lados de la repisa ni del balcón
-	for _, z in { -mid, mid } do
-		local base = center + Vector3.new(0, if z < 0 then LEDGE_HEIGHT + 10 else 10, z)
-		barrier(Vector3.new(1, 20, SIDE), base + Vector3.new(-SIDE / 2, 0, 0), folder)
-		barrier(Vector3.new(1, 20, SIDE), base + Vector3.new(SIDE / 2, 0, 0), folder)
-		barrier(Vector3.new(SIDE, 20, 1), base + Vector3.new(0, 0, if z < 0 then -SIDE / 2 else SIDE / 2), folder)
+	part("Inicio", Vector3.new(SIDE, LEDGE_HEIGHT, SIDE), CFrame.new(center + Vector3.new(0, LEDGE_HEIGHT / 2, -mid)), ICE, folder)
+	part("Meta", Vector3.new(SIDE, 4, SIDE), CFrame.new(center + Vector3.new(0, -2, mid)), ICE, folder)
+	-- hielo del balcón, de piso a techo: nadie lo salta
+	local ice = part("Hielo", Vector3.new(SIDE + 4, WALL_HEIGHT, 2), CFrame.new(center + Vector3.new(0, WALL_HEIGHT / 2, R + 1)), Color3.fromRGB(190, 235, 255), folder)
+	ice.Transparency = ICE_CLEAR
+	-- paredes de la repisa y del balcón, metidas un poco en la arena para no dejar rendijas
+	for _, side in { -1, 1 } do
+		for _, x in { -1, 1 } do
+			part("Pared", Vector3.new(2, WALL_HEIGHT, SIDE + 4), CFrame.new(center + Vector3.new(x * (SIDE / 2 + 1), WALL_HEIGHT / 2, side * (mid - 2))), ICE_DARK, folder)
+		end
+		part("Pared", Vector3.new(SIDE + 4, WALL_HEIGHT, 2), CFrame.new(center + Vector3.new(0, WALL_HEIGHT / 2, side * (mid + SIDE / 2 + 1))), ICE_DARK, folder)
+	end
+	-- techo de toda la sala, salvo la boca del pozo sobre la repisa
+	local near, far = -R, mid + SIDE / 2 + 2
+	part("Techo", Vector3.new(2 * R + 12, 2, far - near), CFrame.new(center + Vector3.new(0, WALL_HEIGHT + 1, (near + far) / 2)), ICE_DARK, folder)
+	-- luces frías: la sala está bajo tierra
+	for _, at in { Vector3.new(24, 30, 24), Vector3.new(-24, 30, 24), Vector3.new(24, 30, -24), Vector3.new(-24, 30, -24), Vector3.new(0, 14, mid), Vector3.new(0, 36, -mid) } do
+		local lamp = part("Luz", Vector3.one, CFrame.new(center + at), SNOW, folder)
+		lamp.Transparency = 1
+		lamp.CanCollide = false
+		lamp.CanQuery = false
+		lamp.CanTouch = false
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(205, 232, 255)
+		light.Range = 50
+		light.Brightness = 1
+		light.Parent = lamp
 	end
 
 	local body = disc("Cuerpo", spec.bodyRadius, spec.bodyHeight, center + Vector3.new(0, spec.bodyHeight, 0), ICE, folder)
@@ -93,18 +105,12 @@ function BossArena.build(spec: BossConfig.Spec, center: Vector3, ownerUserId: nu
 	core.CanQuery = false
 	core:SetAttribute("BossCore", true)
 	core:SetAttribute("Owner", ownerUserId)
+	CollectionService:AddTag(core, "BossCore")
 
 	local steps = Instance.new("Folder")
 	steps.Name = "Plataformas"
 	steps.Parent = folder
 
-	local arenas = workspace:FindFirstChild("BossArenas")
-	if not arenas then
-		arenas = Instance.new("Folder")
-		arenas.Name = "BossArenas"
-		arenas.Parent = workspace
-	end
-	folder.Parent = arenas
 	return {
 		spec = spec,
 		folder = folder,
@@ -112,6 +118,7 @@ function BossArena.build(spec: BossConfig.Spec, center: Vector3, ownerUserId: nu
 		ledge = center + Vector3.new(0, LEDGE_HEIGHT + 3, -mid),
 		edge = center + Vector3.new(0, 3, -(R - 6)),
 		core = core,
+		ice = ice,
 		steps = steps,
 		climb = 0,
 	}
@@ -204,17 +211,16 @@ function BossArena.blink(arena: Arena)
 	end)
 end
 
--- Al vencerlo se derrite el hielo del balcón.
-function BossArena.openBalcony(arena: Arena)
-	local ice = arena.folder:FindFirstChild("Hielo")
-	if ice then
-		ice:Destroy()
-	end
+-- El hielo que tapa el balcón: se derrite al vencerlo o al llegar por el atajo.
+function BossArena.setIce(arena: Arena, closed: boolean)
+	arena.ice.CanCollide = closed
+	arena.ice.Transparency = if closed then ICE_CLEAR else 1
 end
 
-function BossArena.destroy(arena: Arena)
-	arena.climb += 1
-	arena.folder:Destroy()
+-- Como recién armada, para otra pelea.
+function BossArena.reset(arena: Arena)
+	BossArena.hideClimb(arena)
+	BossArena.setIce(arena, true)
 end
 
 return BossArena

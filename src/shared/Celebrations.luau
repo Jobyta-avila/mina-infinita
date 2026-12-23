@@ -38,6 +38,11 @@ function Celebrations.styleFor(code: string, amount: any, extra: any?): Style?
 			return { color = GOLD, size = "medium", glow = true, sound = JINGLE, speed = 1 }
 		end
 		return nil
+	elseif code == "BossDone" then
+		if typeof(extra) == "table" and extra.first == true then
+			return { color = Color3.fromRGB(90, 200, 255), size = "big", glow = true, sound = FANFARE, speed = 1 }
+		end
+		return nil
 	elseif code == "Prestiged" then
 		return { color = CRYSTAL, size = "big", glow = true, sound = FANFARE, speed = 1 }
 	elseif code == "MonumentDone" then

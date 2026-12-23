@@ -51,7 +51,7 @@ return {
 	end,
 	["las doce piezas tienen id único, ranura y precio si son de pase"] = function(t)
 		local seen = {}
-		t.eq(#CosmeticConfig.items, 12)
+		t.eq(#CosmeticConfig.items, 13)
 		for _, item in CosmeticConfig.items do
 			t.eq(seen[item.id], nil, item.id)
 			seen[item.id] = true

@@ -1,7 +1,6 @@
 --!strict
--- Peleas contra jefes en curso, una por jugador. Une las reglas (BossRun), la sala (BossArena) y los avisos al cliente.
--- Versión de prueba: la arena se arma lejos de los pozos, solo con el modo prueba (menú de admin, en Studio), y ganar
--- no entrega nada.
+-- Peleas contra jefes en curso, una por jugador. Une las reglas (BossRun), la sala del fondo del pozo (BossArena, la arma
+-- ParkourService) y los avisos al cliente. Lo que se gana al vencer lo entrega Main (Hooks).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,34 +9,63 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BossClimb = require(Shared.BossClimb)
 local BossConfig = require(Shared.BossConfig)
-local Config = require(Shared.Config)
 local Remotes = require(Shared.Remotes)
 local BossArena = require(script.Parent.BossArena)
 local BossRun = require(script.Parent.BossRun)
+local ParkourService = require(script.Parent.ParkourService)
 local PlayerState = require(script.Parent.PlayerState)
 local TravelService = require(script.Parent.TravelService)
 
 type Fight = {
 	state: PlayerState.State,
+	pit: number,
 	arena: BossArena.Arena,
-	run: BossRun.Run?, -- nil: todavía en la repisa
-	startPhase: number,
+	run: BossRun.Run?, -- nil: todavía dormido
+	resting: boolean, -- llegó por el atajo: no despierta
+	toldLoading: boolean,
 }
+
+export type Hooks = {
+	woke: (Player, PlayerState.State, number) -> (),
+	retry: (Player, PlayerState.State, number, number) -> (), -- pozo, fase
+	won: (Player, PlayerState.State, number, number) -> (), -- pozo, ms
+}
+
+-- Shaft: todavía en el pozo; Ledge: repisa; Air: cayendo o trepando; Arena: en el suelo; Balcony: detrás del hielo.
+export type Zone = "Shaft" | "Ledge" | "Air" | "Arena" | "Balcony" | "Out"
 
 local BossService = {}
 
 local fights: { [Player]: Fight } = {}
+local testPhase: { [Player]: number } = {} -- fase pedida desde el menú de admin para la próxima pelea
+local hooks: Hooks? = nil
 
-local ORIGIN = Vector3.new(2000, 200, 2000)
 local WAKE_HEIGHT = 8 -- el torso por debajo de esto: ya saltó a la arena
-local LEAVE_DISTANCE = 150
-local SPEC = BossConfig.Brumito
+local ROOM_HEIGHT = 40 -- el techo de la sala
 
-function BossService.canFight(state: PlayerState.State): boolean
-	return state.testMode and not state.travelling
+-- Dónde está el jugador; pos: su torso respecto al centro de la arena.
+function BossService.zoneOf(spec: BossConfig.Spec, pos: Vector3): Zone
+	local R = spec.arenaRadius
+	local strip = math.abs(pos.X) <= spec.sideSize / 2 + 2 and math.abs(pos.Z) <= R + spec.sideSize + 2
+	local flat = math.sqrt(pos.X ^ 2 + pos.Z ^ 2)
+	if pos.Y >= ROOM_HEIGHT then
+		return "Shaft"
+	elseif pos.Y < 0 or not (strip or flat <= R + 5) then
+		return "Out"
+	elseif strip and pos.Z >= R + 2 then
+		return "Balcony"
+	elseif strip and pos.Z <= -R and pos.Y >= spec.ledgeHeight then
+		return "Ledge"
+	end
+	return if pos.Y < WAKE_HEIGHT and flat <= R then "Arena" else "Air"
 end
 
--- Termina la pelea y borra su arena. Se puede llamar aunque no haya.
+-- Mientras carga el guardado no despierta: la victoria no se podría anotar.
+function BossService.canWake(state: PlayerState.State): boolean
+	return state.saveEnabled or state.loadFailed
+end
+
+-- Corta la pelea y deja la sala como nueva. Se puede llamar aunque no haya.
 function BossService.stop(player: Player)
 	local fight = fights[player]
 	if not fight then
@@ -47,32 +75,21 @@ function BossService.stop(player: Player)
 	if fight.run then
 		BossRun.cancel(fight.run)
 	end
-	BossArena.destroy(fight.arena)
+	BossArena.reset(fight.arena)
 	if player.Parent then
 		Remotes.get("Boss"):FireClient(player, "Leave")
 	end
 end
 
-function BossService.start(player: Player, state: PlayerState.State, startPhase: number): TravelService.TravelResult
-	if not BossService.canFight(state) then
+-- Menú de admin: a la repisa del pozo, con la próxima pelea empezando en esa fase.
+function BossService.test(player: Player, state: PlayerState.State, pit: number, phase: number): TravelService.TravelResult
+	if not state.testMode then
 		return "Busy"
 	end
-	local arena: BossArena.Arena? = nil
-	local result = TravelService.toPoint(player, state, function()
+	local result = TravelService.toRoom(player, state, pit)
+	if result == "Ok" then
 		BossService.stop(player)
-		local slot = state.slot :: number
-		local built = BossArena.build(SPEC, ORIGIN + Vector3.new((slot - 1) * Config.Pit.SlotSpacing, 0, 0), state.userId)
-		arena = built
-		return built.ledge
-	end)
-	if arena then
-		local built: BossArena.Arena = arena
-		if player.Parent and result == "Ok" then
-			fights[player] = { state = state, arena = built, run = nil, startPhase = startPhase }
-			Remotes.get("Boss"):FireClient(player, "Enter", { center = built.center })
-		else
-			BossArena.destroy(built)
-		end
+		testPhase[player] = phase
 	end
 	return result
 end
@@ -85,7 +102,7 @@ local function teleport(character: Model, to: Vector3, center: Vector3)
 	character:PivotTo(CFrame.lookAt(to, Vector3.new(center.X, to.Y, center.Z)))
 end
 
--- Lleva los eventos de las reglas al mundo y al cliente.
+-- Lleva los eventos de las reglas al mundo, al cliente y a los premios.
 local function apply(player: Player, fight: Fight, events: { BossRun.Event })
 	local arena = fight.arena
 	for _, e in events do
@@ -97,42 +114,93 @@ local function apply(player: Player, fight: Fight, events: { BossRun.Event })
 			BossArena.hideClimb(arena)
 		elseif e.kind == "Won" then
 			BossArena.hideClimb(arena)
-			BossArena.openBalcony(arena)
+			BossArena.setIce(arena, false)
 		elseif e.kind == "Retry" and player.Character then
 			teleport(player.Character, arena.edge, arena.center)
 		end
 		Remotes.get("Boss"):FireClient(player, "Event", e)
+		if hooks then
+			if e.kind == "Wake" then
+				hooks.woke(player, fight.state, fight.pit)
+			elseif e.kind == "Retry" then
+				hooks.retry(player, fight.state, fight.pit, e.phase)
+			elseif e.kind == "Won" then
+				hooks.won(player, fight.state, fight.pit, e.ms :: number)
+			end
+		end
 	end
 end
 
-local function update(player: Player, fight: Fight, now: number)
-	local state = fight.state
+-- La arena en la que está el jugador ahora mismo (nil si no está en un pozo con jefe).
+local function currentArena(state: PlayerState.State?): BossArena.Arena?
+	local slot = state and state.slot
+	if not state or not slot or not state.pit or state.travelling or ParkourService.pitOf(slot) ~= state.pit then
+		return nil
+	end
+	return ParkourService.arenaOf(slot)
+end
+
+local function update(player: Player, now: number)
+	local state = PlayerState.get(player)
+	local arena = currentArena(state)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if PlayerState.get(player) ~= state or not state.testMode or state.travelling or state.pit ~= nil
-		or not character or not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
+	if not state or not arena or not character or not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
 		BossService.stop(player)
 		return
 	end
-	local arena = fight.arena
+	local fight = fights[player]
+	if fight and fight.arena ~= arena then -- el pozo se rearmó
+		BossService.stop(player)
+		return
+	end
 	local pos = root.Position - arena.center
-	if pos.Magnitude > LEAVE_DISTANCE then
+	local zone = BossService.zoneOf(arena.spec, pos)
+	if zone == "Shaft" then
 		BossService.stop(player)
 		return
 	end
-	local flat = math.sqrt(pos.X ^ 2 + pos.Z ^ 2)
-	local strip = math.abs(pos.X) <= 14 and math.abs(pos.Z) <= arena.spec.arenaRadius + 26 -- repisa y balcón
-	if pos.Y < 0 or (flat > arena.spec.arenaRadius + 5 and not strip) then
-		teleport(character, if fight.run then arena.edge else arena.ledge, arena.center)
-		return
+	if not fight then
+		fight = { state = state, pit = state.pit :: number, arena = arena, run = nil, resting = false, toldLoading = false }
+		fights[player] = fight
+		Remotes.get("Boss"):FireClient(player, "Enter", { center = arena.center })
 	end
 	local run = fight.run
+	local won = run ~= nil and run.state == "Won"
+	if zone == "Ledge" then
+		if run or fight.resting then -- volvió al inicio: todo de nuevo
+			BossService.stop(player)
+		end
+		return
+	elseif zone == "Balcony" then
+		if not run and not fight.resting and PlayerState.passed(state, fight.pit) then
+			fight.resting = true
+			BossArena.setIce(arena, false)
+			Remotes.get("Boss"):FireClient(player, "Rest")
+		elseif not won and not fight.resting then -- cruzó el hielo sin ganar
+			teleport(character, if run then arena.edge else arena.ledge, arena.center)
+		end
+		return
+	elseif zone == "Out" then
+		teleport(character, if run or fight.resting then arena.edge else arena.ledge, arena.center)
+		return
+	elseif fight.resting then
+		return
+	end
 	if not run then
-		if pos.Y >= WAKE_HEIGHT or flat > arena.spec.arenaRadius then
+		if zone ~= "Arena" then
 			return
 		end
-		run = BossRun.new(arena.spec, Random.new(), now, fight.startPhase)
+		if not BossService.canWake(state) then
+			if not fight.toldLoading then
+				fight.toldLoading = true
+				Remotes.get("Notify"):FireClient(player, "Loading")
+			end
+			return
+		end
+		run = BossRun.new(arena.spec, Random.new(), now, if state.testMode then testPhase[player] else nil)
+		testPhase[player] = nil
 		fight.run = run
 	end
 	apply(player, fight, BossRun.step(run :: BossRun.Run, now, pos))
@@ -152,19 +220,21 @@ local function hitCore(player: Player)
 	apply(player, fight, BossRun.hitCore(run, workspace:GetServerTimeNow(), onFinal))
 end
 
-local started = false
-function BossService.init()
-	if started then
+function BossService.init(rewards: Hooks)
+	if hooks then
 		return
 	end
-	started = true
+	hooks = rewards
 	Remotes.get("Boss")
 	Remotes.get("HitCore").OnServerEvent:Connect(hitCore)
-	Players.PlayerRemoving:Connect(BossService.stop)
+	Players.PlayerRemoving:Connect(function(player)
+		BossService.stop(player)
+		testPhase[player] = nil
+	end)
 	RunService.Heartbeat:Connect(function()
 		local now = workspace:GetServerTimeNow()
-		for player, fight in fights do
-			local ok, err = pcall(update, player, fight, now)
+		for _, player in Players:GetPlayers() do
+			local ok, err = pcall(update, player, now)
 			if not ok then
 				warn("Jefe: " .. tostring(err))
 				BossService.stop(player)

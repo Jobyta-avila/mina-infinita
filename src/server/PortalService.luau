@@ -4,13 +4,14 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossConfig = require(Shared.BossConfig)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PitService = require(script.Parent.PitService)
 local PlayerState = require(script.Parent.PlayerState)
 
 -- "Unlocked": lo acaba de desbloquear. "Open": ya estaba desbloqueado.
-export type PortalResult = "Unlocked" | "Open" | "NeedPrestiges" | "ParkourFirst" | "Rejected"
+export type PortalResult = "Unlocked" | "Open" | "NeedPrestiges" | "ParkourFirst" | "BossFirst" | "Rejected"
 
 local PortalService = {}
 
@@ -44,8 +45,9 @@ function PortalService.use(state: PlayerState.State, portal: any): PortalResult
 	if def.minPrestiges and state.prestiges < def.minPrestiges then
 		return "NeedPrestiges"
 	end
-	if not state.parkour[to - 1] then
-		return "ParkourFirst" -- abrir un portal nuevo pide vencer el parkour del pozo donde está
+	if not PlayerState.passed(state, to - 1) then
+		-- abrir un portal nuevo pide vencer el parkour o al jefe del pozo donde está
+		return if BossConfig.forPit(to - 1) then "BossFirst" else "ParkourFirst"
 	end
 	state.unlockedPit = to
 	if to > state.bestPit then

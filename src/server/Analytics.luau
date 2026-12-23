@@ -319,6 +319,20 @@ function Analytics.parkourDone(player: Player, state: State, pit: number, ms: nu
 	custom(player, state, "ParkourTerminado", seconds, fields("Pozo - " .. tostring(pit), if first then "Tipo - Primera vez" else "Tipo - Repetición"))
 end
 
+-- Pelea contra el jefe de un pozo: despertó, el jugador perdió los corazones en una fase, o lo venció (segundos).
+function Analytics.bossStart(player: Player, state: State, pit: number)
+	custom(player, state, "JefeIntento", 1, fields("Pozo - " .. tostring(pit)))
+end
+
+function Analytics.bossRetry(player: Player, state: State, pit: number, phase: number)
+	custom(player, state, "JefeFaseRepetida", 1, fields("Pozo - " .. tostring(pit), "Fase - " .. tostring(phase)))
+end
+
+function Analytics.bossDone(player: Player, state: State, pit: number, ms: number, first: boolean)
+	local seconds = math.floor(ms / 10 + 0.5) / 100
+	custom(player, state, "JefeVencido", seconds, fields("Pozo - " .. tostring(pit), if first then "Tipo - Primera vez" else "Tipo - Repetición"))
+end
+
 -- Pedir opinión: vio la tarjeta, tocó Opinar o Ahora no, o usó el botón fijo del menú lateral.
 local FEEDBACK: { [string]: string } = { shown = "Vista", open = "Opinar", later = "Ahora no", menu = "Menu" }
 function Analytics.feedback(player: Player, state: State, action: string)
