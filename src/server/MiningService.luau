@@ -5,9 +5,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Backpack = require(Shared.Backpack)
+local Boosts = require(Shared.Boosts)
 local Formulas = require(Shared.Formulas)
 local Config = require(Shared.Config)
 local Fever = require(Shared.Fever)
+local BoostService = require(script.Parent.BoostService)
 local Special = require(script.Parent.SpecialBlocks)
 local PitService = require(script.Parent.PitService)
 local PitMemory = require(script.Parent.PitMemory)
@@ -63,7 +65,8 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 		return "TooDeep", false, 0
 	end
 	local chain = Fever.active(state.fever, pit, now)
-	local speed = PlayerState.stat(state, "Speed") * Fever.speed(if chain then chain.count else 0)
+	local chosen = state.boosts[pit]
+	local speed = PlayerState.stat(state, "Speed") * Fever.speed(if chain then chain.count else 0, Boosts.comboBonus(chosen))
 	if now - state.lastHit < Formulas.minHitInterval(speed) * Formulas.slowdown(state.tier, pit) then
 		return "Rejected", false, 0
 	end
@@ -76,18 +79,21 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	-- Cada golpe queda en la memoria del pozo (si el espacio tiene una).
 	local mem = if state.slot then PitService.memoryOf(state.slot) else nil
 	local boost = if state.rainbowUntil and now < state.rainbowUntil then Config.Special.Power else 1
-	local remaining = hp - PlayerState.power(state)*boost
+	local remaining = hp - PlayerState.power(state)*boost*Boosts.damage(chosen)
+	local frenzy, veinChance = Boosts.frenzy(chosen), Boosts.veinChance(chosen)
+	-- Recién salida la ventana de ayudas, el combo sigue en pausa aunque llegue un golpe que ya venía.
+	local choosing = state.boostPauseUntil ~= nil and now < state.boostPauseUntil
 	if remaining > 0 then
 		block:SetAttribute("HP", remaining)
 		if mem then
 			PitMemory.record(mem, layer, bx, bz, remaining)
 		end
 		if Formulas.canExtract(state.tier, pit) then
-			state.fever = Fever.hit(chain, pit, now, false, false)
+			state.fever = Fever.hit(chain, pit, now, false, choosing, frenzy)
 		end
 		-- Reservar la primera tirada hasta que haya un hueco junto al jugador.
 		if state.slot and (state.blocksMined > 0 or pit ~= 1) then
-			VeinService.refresh(state.slot, topOpen, now)
+			VeinService.refresh(state.slot, topOpen, now, nil, veinChance)
 		end
 		return "Hit", false, 0
 	end
@@ -113,9 +119,10 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	if extracted then
 		-- Hay al menos un hueco (se comprobó arriba); el bonus para justo en la capacidad.
 		local added = Backpack.addMany(state.backpack, oreId, units)
-		local nextChain, wave = Fever.hit(chain, pit, now, true, state.backpack.used >= state.backpack.capacity)
+		local nextChain, wave = Fever.hit(chain, pit, now, true, choosing or state.backpack.used >= state.backpack.capacity, frenzy)
 		state.fever = nextChain
-		if wave and parent then
+		-- Con Buen ojo, la veta rota a tiempo hace la misma onda.
+		if (wave or (units > 1 and Boosts.level(chosen, "Ojo") > 0)) and parent then
 			report.wave = position
 			shockwave(parent, state, pit, layer, bx, bz)
 		end
@@ -125,7 +132,7 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 			if mem then PitMemory.record(mem,layer,x,z,0) end
 			table.insert(report.hits,other.Position)
 			other:Destroy()
-			local c, pulse = Fever.hit(state.fever,pit,now,true,state.backpack.used >= state.backpack.capacity)
+			local c, pulse = Fever.hit(state.fever,pit,now,true,choosing or state.backpack.used >= state.backpack.capacity,frenzy)
 			state.fever = c
 			if pulse and parent then
 				report.wave = other.Position
@@ -145,7 +152,10 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	-- Siempre, no solo al superar la profundidad: quien vuelve por la entrada también necesita capas nuevas.
 	if state.slot then
 		PitService.ensureLayers(state.slot, state.userId, layer)
-		VeinService.refresh(state.slot, PitService.topOpenLayer(state.slot), now, if first then position else nil)
+		VeinService.refresh(state.slot, PitService.topOpenLayer(state.slot), now, if first then position else nil, veinChance)
+	end
+	if extracted then
+		report.offer = BoostService.offer(state, now)
 	end
 	local opened = false
 	-- Al romper el fondo de un pozo con salida, aparece el portal.

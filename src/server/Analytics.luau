@@ -8,6 +8,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local RelicConfig = require(Shared.RelicConfig)
 local Mole = require(Shared.MoleProgress)
 local FeverGoal = require(Shared.Config).Fever.Goal
+local BoostLayers = require(Shared.Config).Boosts.Layers
 local PlayerState = require(script.Parent.PlayerState)
 
 type State = PlayerState.State
@@ -425,6 +426,16 @@ end
 -- Veta Sobrecargada: "Rota" (se rompió a tiempo) o "Agotada" (se acabó el tiempo).
 function Analytics.vein(player: Player, state: State, outcome: string)
 	custom(player, state, "VetaSobrecargada", 1, fields("Resultado - " .. outcome, "Pozo - " .. tostring(state.pit or 0)))
+end
+
+-- Ayuda elegida en la elección `index` (1: capa 11, 2: capa 21).
+function Analytics.boost(player: Player, state: State, id: string, pit: number, index: number)
+	custom(player, state, "Potenciador", 1, fields("Ayuda - " .. id, "Pozo - " .. tostring(pit), "Capa - " .. tostring(BoostLayers[index])))
+end
+
+-- Cerró la ventana de ayudas con "Después".
+function Analytics.boostLater(player: Player, state: State, pit: number, index: number)
+	custom(player, state, "PotenciadorDespues", 1, fields("Pozo - " .. tostring(pit), "Capa - " .. tostring(BoostLayers[index])))
 end
 
 function Analytics.chestOpened(player: Player, state: State, pit: number, tier: number)

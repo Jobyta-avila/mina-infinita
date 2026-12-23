@@ -313,4 +313,7 @@ return {
 	HexFondo = { sheet = "Skins", rect = Rect.new(604, 244, 708, 336), box = Rect.new(0, 0, 104, 92), slice = nil, scale = 1 },
 	HazLuz = { sheet = "Skins", rect = Rect.new(552, 618, 652, 778), box = Rect.new(0, 0, 100, 160), slice = nil, scale = 1 },
 	Tarima = { sheet = "Skins", rect = Rect.new(4, 244, 193, 325), box = Rect.new(-3, -30, 123, 24), slice = Rect.new(55.5, 40, 133.5, 41), scale = 1.5 },
+	pot_pico = { sheet = "Ayudas", rect = Rect.new(4, 4, 240, 240), box = Rect.new(0, 0, 236, 236), slice = nil, scale = 1 },
+	pot_ojo = { sheet = "Ayudas", rect = Rect.new(244, 4, 480, 240), box = Rect.new(0, 0, 236, 236), slice = nil, scale = 1 },
+	pot_racha = { sheet = "Ayudas", rect = Rect.new(484, 4, 720, 240), box = Rect.new(0, 0, 236, 236), slice = nil, scale = 1 },
 } :: { [string]: Sprite }

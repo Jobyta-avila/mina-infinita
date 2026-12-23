@@ -32,6 +32,10 @@ export type State = {
 	lastTravel: number,
 	travelling: boolean, -- hay un viaje en curso (evita que dos se pisen)
 	memory: { [number]: PitMemory.Memory }, -- bloques rotos/dañados por pozo
+	boosts: { [number]: { string } }, -- pozo → ayudas elegidas en esta ronda (0 a 2 ids de Boosts.List)
+	boostOffer: { [number]: number }, -- de la sesión: pozo → número de la elección pendiente (1 o 2)
+	boostLater: { [number]: number }, -- de la sesión: pozo → última elección cerrada con "Después"
+	boostPauseUntil: number?, -- hasta esta hora los golpes no reanudan el combo (la ventana acaba de salir)
 	crystals: number, -- permanente
 	perks: { [string]: number }, -- permanente: nivel de cada mejora de cristal
 	prestiges: number, -- permanente
@@ -100,6 +104,9 @@ function PlayerState.new(userId: number): State
 		lastTravel = -math.huge,
 		travelling = false,
 		memory = {},
+		boosts = {},
+		boostOffer = {},
+		boostLater = {},
 		crystals = 0,
 		perks = perks,
 		prestiges = 0,
@@ -209,6 +216,9 @@ function PlayerState.publish(player: Player, state: State)
 	player:SetAttribute("ComboCount", if chain then chain.count else 0)
 	player:SetAttribute("ComboPaused", if chain then chain.paused else nil)
 	player:SetAttribute("ComboEnds", if chain and not chain.paused then workspace:GetServerTimeNow() + chain.deadline - now else 0)
+	local here = state.pit
+	player:SetAttribute("Boosts", table.concat(here and state.boosts[here] or {}, ","))
+	player:SetAttribute("BoostOffer", here and state.boostOffer[here] or 0)
 	player:SetAttribute("Money", state.money)
 	player:SetAttribute("BackpackUsed", state.backpack.used)
 	player:SetAttribute("BackpackCapacity", state.backpack.capacity)

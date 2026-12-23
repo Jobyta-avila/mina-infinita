@@ -8,7 +8,7 @@ const libFile = path.join(SRC, 'fuente/lib.js'), mod = { exports: {} };
 new Function('module', fs.readFileSync(libFile, 'utf8').replace('const api = {', 'const api = { slab, inset, shard, badge, pts, pg, ink, PITS, '))(mod);
 const { slab, inset, shard, badge, pts, pg, ink, PITS } = mod.exports;
 const I = '#241D30', STD = '#2A2539', ST = '#4A4363', STL = '#6C6285', SH = '#1C1728', W = '#FFFFFF', FULL = '#F58D92';
-const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [], Opinion: [], Jefe: [], Skins: [] };
+const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [], Opinion: [], Jefe: [], Skins: [], Ayudas: [] };
 // add(lámina, nombre, escala, x, y, ancho, alto, svg): x,y,ancho,alto = zona de la pieza, en medidas de diseño.
 const add = (s, n, k, x, y, w, h, svg, slice) => sheets[s].push({ n, k, x, y, w, h, svg, slice });
 const P = 4;
@@ -230,6 +230,9 @@ add('Opinion', 'ico_opinar', 1, 0, 0, 236, 236, pic(path.join(ROOT, 'assets/ui/p
   add('Skins', 'HazLuz', 1, 0, 0, 100, 160, '<path d="M36,0 H64 L92,160 H8 Z" fill="#B08BFA" opacity=".16"/><path d="M43,0 H57 L74,160 H26 Z" fill="#E9C6FF" opacity=".14"/>');
   add('Skins', 'Tarima', 1.5, -3, -30, 126, 54, `<path d="M0,0 L29,-26 H91 L120,0 L102,18 H18 Z" fill="#4A4363" ${ink(4)}/><path d="M0,0 L29,-26 H91 L120,0 Z" fill="#857AA3"/><path d="M18,9 H102" stroke="#F5C45C" stroke-width="4"/>`, [34, -10 / 3, 86, -8 / 3]);
 }
+
+// Potenciadores: los tres dibujos de las ayudas (las tarjetas usan piezas de las otras láminas).
+for (const n of ['pico', 'ojo', 'racha']) add('Ayudas', 'pot_' + n, 1, 0, 0, 236, 236, pic(path.join(ROOT, `assets/ui/propuestas-potenciadores/iconos/pot_${n}.png`), 236));
 
 // ---------- acomodo por filas y captura ----------
 const browser = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((f) => fs.existsSync(f));

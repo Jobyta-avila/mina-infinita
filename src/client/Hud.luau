@@ -8,6 +8,7 @@ local SoundService = game:GetService("SoundService")
 local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Boosts = require(Shared.Boosts)
 local Config = require(Shared.Config)
 local CosmeticConfig = require(Shared.CosmeticConfig)
 local Celebrations = require(Shared.Celebrations)
@@ -15,6 +16,7 @@ local Formulas = require(Shared.Formulas)
 local DailyReward = require(Shared.DailyReward)
 local PitLayout = require(Shared.PitLayout)
 local Remotes = require(Shared.Remotes)
+local BoostView = require(script.Parent.BoostView)
 local ChestAnim = require(script.Parent.ChestAnim)
 local CelebrationEffects = require(script.Parent.CelebrationEffects)
 local FloatingText = require(script.Parent.FloatingText)
@@ -129,6 +131,7 @@ local NOTICE_ICON: { [string]: string } = {
 	NeedBottom = "ico_crystal",
 	DailyReward = "ico_daily",
 	DailyClaimed = "ico_daily",
+	BoostChosen = "ico_pick",
 }
 
 function Hud.start()
@@ -229,6 +232,14 @@ function Hud.start()
 		end
 		if code == "DailyReward" and typeof(amount) == "number" then
 			showNotice(string.format("¡Día %d de la racha: +%d Cristales!", amount, DailyReward.reward(amount)), nil, code)
+			return
+		end
+		if code == "BoostChosen" then
+			-- "Pico afilado I: +10 % de daño". El servidor manda el id y el nivel.
+			local boost = Boosts.byId[amount :: any]
+			if boost and typeof(extra) == "number" then
+				showNotice(string.format("%s %s: %s", boost.name, BoostView.roman(extra), Boosts.describe(boost.id, extra)[1]), 3, code)
+			end
 			return
 		end
 		if code == "ChestOpened" then

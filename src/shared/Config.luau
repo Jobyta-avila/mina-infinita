@@ -313,6 +313,19 @@ Config.Fever = {
 	Duration = 8, FrenzySpeed = 1.75,
 }
 
+-- Potenciadores: al romper el primer bloque de cada capa de Layers se elige 1 de 3 ayudas para ese pozo.
+-- Las listas van por nivel (I, II).
+Config.Boosts = {
+	FromPit = 2, -- en el Pozo 1 saldrían en los primeros minutos, que se están midiendo con jugadores nuevos
+	Layers = { 11, 21 },
+	Guard = 0.6, -- segundos que los botones no responden al abrirse la ventana
+	Grace = 1, -- segundos tras ofrecer en que un golpe en camino no reanuda el combo
+	Power = { 0.10, 0.20 }, -- Pico afilado: daño extra
+	Vein = { 0.35, 0.55 }, -- Buen ojo: probabilidad de veta por capa
+	Speed = { 0.10, 0.20 }, -- Racha fiera: se suma a FirstSpeed y SecondSpeed
+	Frenzy = { 10, 12 }, -- Racha fiera: segundos de frenesí
+}
+
 -- Vetas Sobrecargadas: al activarse una capa (la primera sin terminar) puede encenderse un bloque.
 Config.Vein = {
 	Chance = 0.15, -- probabilidad por capa activada (0 a 1)
@@ -539,10 +552,11 @@ Config.Leaderboard = {
 
 Config.Save = {
 	StoreName = "Permanente_v1",
-	Version = 11, -- 2: reliquias, títulos y título equipado; 3: progreso del museo; 4: pozo de inicio y pozo más hondo;
+	Version = 12, -- 2: reliquias, títulos y título equipado; 3: progreso del museo; 4: pozo de inicio y pozo más hondo;
 	-- 5: casco y mochila puestos del stand de skins; 6: la ronda en curso;
 	-- 7: profundidad máxima y bloques minados (leaderboards); 8: música silenciada;
-	-- 9: parkour vencido y mejor tiempo por pozo; 10: jefes vencidos y mejor tiempo; 11: emblemas
+	-- 9: parkour vencido y mejor tiempo por pozo; 10: jefes vencidos y mejor tiempo; 11: emblemas;
+	-- 12: ayudas elegidas por pozo en la ronda
 	Retries = 3, -- intentos por carga o guardado
 	RetryBaseSeconds = 1, -- espera antes del intento n+1: RetryBaseSeconds × 2^(n−1)
 	AutosaveSeconds = 60,

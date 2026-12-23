@@ -225,6 +225,10 @@ function HudView.new(parent: Instance, metrics: HudScreen.Metrics)
 		local width = quest.Size.X.Offset * s
 		local below = quest.Position.Y.Offset + quest.Size.Y.Offset * s + (if m then 4 else HudScreen.Left.Gap)
 		require(script.Parent.FeverView).mount(root, UDim2.fromOffset(quest.Position.X.Offset, below), width, m)
+		-- Ayudas del pozo: a la derecha de la misión en computadora, bajo el combo en teléfono.
+		local left = quest.Position.X.Offset
+		local side = Vector2.new(left + width + 18, quest.Position.Y.Offset)
+		require(script.Parent.BoostView).mountHud(root, side, Vector2.new(left, below + HudScreen.Left.ComboHeight + 4), metrics)
 	end
 
 	-- Dinero y Cristales.

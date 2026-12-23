@@ -4,10 +4,11 @@ local cfg = require(script.Parent.Config).Fever
 local Fever = {}
 export type Chain = { pit: number, count: number, deadline: number, paused: number? }
 
-function Fever.speed(count: number): number
+-- `bonus`: lo que suma Racha fiera a los tramos del combo (el frenesí no cambia).
+function Fever.speed(count: number, bonus: number?): number
 	if count >= cfg.Goal then return cfg.FrenzySpeed end
-	if count >= cfg.Second then return cfg.SecondSpeed end
-	if count >= cfg.First then return cfg.FirstSpeed end
+	if count >= cfg.Second then return cfg.SecondSpeed + (bonus or 0) end
+	if count >= cfg.First then return cfg.FirstSpeed + (bonus or 0) end
 	return 1
 end
 
@@ -16,8 +17,9 @@ function Fever.active(c: Chain?, pit: number?, now: number): Chain?
 	return c
 end
 
+-- `full` deja el reloj en pausa; `frenzy` es la duración del frenesí (por defecto cfg.Duration).
 -- Solo un golpe aceptado reanuda el reloj. El frenesí no se alarga con cada golpe.
-function Fever.hit(old: Chain?, pit: number, now: number, broken: boolean, full: boolean): (Chain?, boolean)
+function Fever.hit(old: Chain?, pit: number, now: number, broken: boolean, full: boolean, frenzy: number?): (Chain?, boolean)
 	local c = Fever.active(old, pit, now)
 	if not c then
 		if not broken then return nil, false end
@@ -33,7 +35,7 @@ function Fever.hit(old: Chain?, pit: number, now: number, broken: boolean, full:
 			c.count += 1
 			wave = c.count == cfg.Wave
 		end
-		c.deadline = now + (if c.count == cfg.Goal then cfg.Duration else cfg.Window)
+		c.deadline = now + (if c.count == cfg.Goal then frenzy or cfg.Duration else cfg.Window)
 	end
 	if full then c.paused = c.deadline - now end
 	return c, wave

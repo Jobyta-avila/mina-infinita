@@ -266,6 +266,33 @@ export type Options = {
 	close: () -> (),
 }
 
+-- Velo y marco vacío, en medidas de diseño, donde se coloca cada ventana.
+function VetaWindow.stage(gui: ScreenGui, w: number, h: number, scale: number, centerY: number): (Frame, Frame, UIScale)
+	local veil = Instance.new("Frame")
+	veil.Name = "Velo"
+	veil.AnchorPoint = Vector2.new(0.5, 0.5)
+	veil.Position = UDim2.fromScale(0.5, 0.5)
+	veil.Size = UDim2.new(1, 600, 1, 600) -- también tapa los bordes fuera del área segura
+	veil.BackgroundColor3 = Color3.fromHex("1C1728")
+	veil.BackgroundTransparency = VEIL
+	veil.BorderSizePixel = 0
+	veil.Parent = gui
+
+	local root = frame(gui, "Ventana", 0, 0, w, h, 2)
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	root.Position = UDim2.new(0.5, 0, 0, centerY)
+	root.Active = true -- los clics no atraviesan la ventana
+	root.SelectionGroup = true
+	root.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
+	root.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
+	root.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
+	root.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
+	local rootScale = Instance.new("UIScale")
+	rootScale.Scale = scale
+	rootScale.Parent = root
+	return veil, root, rootScale
+end
+
 -- Velo, ventana, título, contador y botón de cerrar. `class` es la vista que la usa.
 function VetaWindow.new(class: any, gui: ScreenGui, o: Options): any
 	local self: any = setmetatable({}, class)
@@ -278,30 +305,9 @@ function VetaWindow.new(class: any, gui: ScreenGui, o: Options): any
 	self.alive = true
 	self.scaleGoal = o.scale
 
-	local veil = Instance.new("Frame")
-	veil.Name = "Velo"
-	veil.AnchorPoint = Vector2.new(0.5, 0.5)
-	veil.Position = UDim2.fromScale(0.5, 0.5)
-	veil.Size = UDim2.new(1, 600, 1, 600) -- también tapa los bordes fuera del área segura
-	veil.BackgroundColor3 = Color3.fromHex("1C1728")
-	veil.BackgroundTransparency = VEIL
-	veil.BorderSizePixel = 0
-	veil.Parent = gui
-	self.veil = veil
-
-	local root = frame(gui, "Ventana", 0, 0, w, h, 2)
-	root.AnchorPoint = Vector2.new(0.5, 0.5)
-	root.Position = UDim2.new(0.5, 0, 0, o.centerY)
-	root.Active = true -- los clics no atraviesan la ventana
-	root.SelectionGroup = true
-	root.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
-	root.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
-	root.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
-	root.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
-	local rootScale = Instance.new("UIScale")
-	rootScale.Scale = o.scale
-	rootScale.Parent = root
-	self.root, self.rootScale = root, rootScale
+	local root
+	self.veil, root, self.rootScale = VetaWindow.stage(gui, w, h, o.scale, o.centerY)
+	self.root = root
 
 	self.back = stretch(root, o.sprite, 0, 0, w, h, 4, 2)
 	VetaArt.icon(root, o.icon, o.iconBox[1], o.iconBox[2], o.iconBox[3], 4)

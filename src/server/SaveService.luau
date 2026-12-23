@@ -61,10 +61,12 @@ export type RoundData = {
 	lampOn: boolean,
 	bag: { [string]: number },
 	memory: { [string]: { lo: number, blocks: { [string]: number } } },
+	boosts: { [string]: { string } },
 }
 
 local HttpService = game:GetService("HttpService")
 local Backpack = require(Shared.Backpack)
+local Boosts = require(Shared.Boosts)
 local DailyReward = require(Shared.DailyReward)
 local AchievementConfig = require(Shared.AchievementConfig)
 
@@ -195,6 +197,22 @@ function SaveService.cleanRound(raw: any, startPit: number, bestPit: number): Ro
 			memory[tostring(p)] = { lo = math.max(1, count(entry.lo)), blocks = blocks }
 		end
 	end
+	-- Ayudas: solo pozos que las tienen, ids conocidos y dos como mucho.
+	local boosts: { [string]: { string } } = {}
+	for key, list in tableOr(raw.boosts) do
+		local p = pitKey(key)
+		if p and p >= Config.Boosts.FromPit and typeof(list) == "table" then
+			local chosen: { string } = {}
+			for _, id in ipairs(list) do
+				if typeof(id) == "string" and Boosts.byId[id] and #chosen < #Config.Boosts.Layers then
+					table.insert(chosen, id)
+				end
+			end
+			if #chosen > 0 then
+				boosts[tostring(p)] = chosen
+			end
+		end
+	end
 	return {
 		money = amount(raw.money),
 		roundEarned = amount(raw.roundEarned),
@@ -207,12 +225,16 @@ function SaveService.cleanRound(raw: any, startPit: number, bestPit: number): Ro
 		lampOn = raw.lampOn ~= false,
 		bag = bag,
 		memory = memory,
+		boosts = boosts,
 	}
 end
 
 -- La ronda del estado, con claves de texto (sin limpiar: la limpia clean).
 local function roundOf(state: PlayerState.State): { [string]: any }
-	local deepest, chests, memory = {}, {}, {}
+	local deepest, chests, memory, boosts = {}, {}, {}, {}
+	for p, chosen in state.boosts do
+		boosts[tostring(p)] = chosen
+	end
 	for p, layer in state.deepest do
 		deepest[tostring(p)] = layer
 	end
@@ -234,6 +256,7 @@ local function roundOf(state: PlayerState.State): { [string]: any }
 		lampOn = state.lampOn,
 		bag = state.backpack.counts,
 		memory = memory,
+		boosts = boosts,
 	}
 end
 
@@ -266,6 +289,12 @@ local function applyRound(state: PlayerState.State, round: RoundData)
 	for key, mem in round.memory do
 		state.memory[tonumber(key) :: number] = { lo = mem.lo, blocks = mem.blocks }
 	end
+	state.boosts = {}
+	for key, chosen in round.boosts do
+		state.boosts[tonumber(key) :: number] = table.clone(chosen)
+	end
+	state.boostOffer = {}
+	state.boostLater = {}
 end
 
 function SaveService.clean(raw: any): PermData

@@ -46,6 +46,8 @@ local AdminService = require(script.Parent.AdminService)
 local RelicService = require(script.Parent.RelicService)
 local TitleService = require(script.Parent.TitleService)
 local VeinService = require(script.Parent.VeinService)
+local BoostService = require(script.Parent.BoostService)
+local Boosts = require(ReplicatedStorage.Shared.Boosts)
 local BossConfig = require(ReplicatedStorage.Shared.BossConfig)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
@@ -172,6 +174,9 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 		Analytics.afterBreak(player, state, report.kind ~= nil, moleBefore)
 		achieve(player, state, "Inicio_Mineral")
 	end
+	if report.offer then
+		Notify:FireClient(player, "BoostOffered", report.offer)
+	end
 	-- Veta Sobrecargada rota a tiempo: aviso con las unidades que entraron.
 	if veinUnits > 0 then
 		Notify:FireClient(player, "VeinClaimed", veinUnits)
@@ -213,6 +218,30 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	local backpack = state.backpack
 	if result == "BackpackFull" or (result == "Broken" and backpack.used >= backpack.capacity) then
 		Notify:FireClient(player, "BackpackFull")
+	end
+end)
+
+-- Ayuda elegida en la ventana de potenciadores, o "Despues" al cerrarla sin elegir.
+Remotes.get("ChooseBoost").OnServerEvent:Connect(function(player: Player, id: any, index: any)
+	local state = PlayerState.get(player)
+	local pit = state and state.pit
+	if not state or not pit then
+		return
+	end
+	if id == "Despues" then
+		if BoostService.later(state, index) then
+			Analytics.boostLater(player, state, pit, index)
+		end
+		return
+	end
+	if not BoostService.choose(state, id, index) then
+		return
+	end
+	Analytics.boost(player, state, id, pit, index)
+	PlayerState.publish(player, state)
+	Notify:FireClient(player, "BoostChosen", id, Boosts.level(state.boosts[pit], id))
+	if state.boostOffer[pit] then
+		Notify:FireClient(player, "BoostOffered", state.boostOffer[pit])
 	end
 end)
 

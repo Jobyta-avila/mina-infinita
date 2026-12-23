@@ -258,6 +258,9 @@ function TravelService.regenerate(state: PlayerState.State, pit: any): (boolean,
 	end
 	state.money -= cost
 	state.memory[pit] = nil
+	state.boosts[pit] = nil
+	state.boostOffer[pit] = nil
+	state.boostLater[pit] = nil
 	if state.slot and PitService.currentPit(state.slot) == pit then
 		PitService.clear(state.slot)
 	end
