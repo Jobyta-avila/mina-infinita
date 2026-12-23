@@ -440,7 +440,7 @@ return {
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), true)
 		local saved = store.data["u_7"]
-		t.eq(saved.version, 10)
+		t.eq(saved.version, 11)
 		t.eq(saved.crystals, 7)
 		t.eq(saved.perks.Fuerza, 0)
 		t.eq(saved.perks.Tasador, 0)

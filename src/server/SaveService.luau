@@ -40,6 +40,7 @@ export type PermData = {
 	quests: Goals.Progress,
 	musicMuted: boolean,
 	feedbackAsked: boolean,
+	achievements: { [string]: number },
 	dailyLast: number,
 	dailyStreak: number,
 	parkour: { [string]: number }, -- pozo ("2") → mejor tiempo del parkour en ms; solo los vencidos
@@ -65,6 +66,7 @@ export type RoundData = {
 local HttpService = game:GetService("HttpService")
 local Backpack = require(Shared.Backpack)
 local DailyReward = require(Shared.DailyReward)
+local AchievementConfig = require(Shared.AchievementConfig)
 
 local SaveService = {}
 
@@ -116,6 +118,17 @@ end
 
 local function tableOr(value: any): { [any]: any }
 	return if typeof(value) == "table" then value else {}
+end
+
+-- Emblemas: solo los que existen y con valor 1 (ganado) o 2 (entregado a Roblox).
+local function achievements(value: any): { [string]: number }
+	local known: { [string]: number } = {}
+	for id, mark in tableOr(value) do
+		if typeof(id) == "string" and AchievementConfig.byId[id] and (mark == 1 or mark == 2) then
+			known[id] = mark
+		end
+	end
+	return known
 end
 
 -- Mejores tiempos del parkour o de los jefes: solo pozos jugables y enteros > 0 (ms, redondeados hacia abajo).
@@ -302,6 +315,7 @@ function SaveService.clean(raw: any): PermData
 		quests = Goals.clean(source.quests),
 		musicMuted = source.musicMuted == true,
 		feedbackAsked = source.feedbackAsked == true,
+		achievements = achievements(source.achievements),
 		dailyLast = count(source.dailyLast),
 		dailyStreak = math.min(count(source.dailyStreak), #DailyReward.Rewards),
 		parkour = bestTimes(source.parkour),
@@ -329,6 +343,7 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		quests = table.clone(state.quests),
 		musicMuted = state.musicMuted,
 		feedbackAsked = state.feedbackAsked,
+		achievements = state.achievements,
 		dailyLast = state.dailyLast,
 		dailyStreak = state.dailyStreak,
 		parkour = state.parkour, -- clean lo pasa a claves de texto
@@ -438,6 +453,7 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	state.quests = Goals.clean(data.quests)
 	state.musicMuted = data.musicMuted
 	state.feedbackAsked = data.feedbackAsked
+	state.achievements = data.achievements
 	state.dailyLast = data.dailyLast
 	state.dailyStreak = data.dailyStreak
 	state.parkour = {}
