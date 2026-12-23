@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MODELS, OUT = ROOT / "assets/models", ROOT / "assets/capturas/brumito"
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["armar"]
 MODE = ARGS[0]
+NAME, TAG = "Brumito", "final"  # archivos y prefijo de las imágenes; la versión 2 los cambia
 CLIPS = {k: v for k, v in json.loads((ROOT / "tools/brumito-anims.json").read_text(encoding="utf-8")).items() if k != "_"}
 CORE = Vector((0, -9, 16))
 FPS = 30
@@ -64,10 +65,13 @@ class Part:
     def __init__(self, name, bone):
         self.name, self.bone, self.shapes = name, bone, []
 
-    def add(self, color, build, soft=0.55, solid=True):
+    def add(self, color, build, soft=0.55, solid=True, facing=None):
+        """solid=None: ni tapa a otras ni se le quitan caras. facing: hacia dónde mira una forma abierta (Roblox no dibuja el reverso)."""
         bm = bmesh.new()
         build(bm)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if facing is not None and sum(f.normal.dot(facing) * f.calc_area() for f in bm.faces) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
         bm.normal_update()
         self.shapes.append((bm, color, soft, solid))
         return self
@@ -78,13 +82,13 @@ class Part:
 
         def buried(p, me):
             return any(ps and k != me and all(n.dot(p - c) < -0.06 for n, c in ps) for k, ps in enumerate(planes))
-        for k, (bm, color, soft, _) in enumerate(self.shapes):
+        for k, (bm, color, soft, solid) in enumerate(self.shapes):
             zs = [v.co.z for v in bm.verts]
             lo, span = min(zs), max(max(zs) - min(zs), 1e-3)
             u = (COL[color] + 0.5) / len(PALETTE)
             index = {}
             for f in bm.faces:
-                if all(buried(v.co, k) for v in f.verts) and buried(f.calc_center_median(), k):
+                if solid is not None and all(buried(v.co, k) for v in f.verts) and buried(f.calc_center_median(), k):
                     continue
                 loop = []
                 for v in f.verts:
@@ -161,9 +165,8 @@ def head_tree():
     return t
 
 
-def build(col, mat):
-    tree = head_tree()
-
+def face(part, h, tree):
+    """Ojos, bocas y mejillas: iguales en todas las versiones."""
     def on(x, z, out=0.0):
         hit, n, _, _ = tree.ray_cast(Vector((x, -30, z)), Vector((0, 1, 0)))
         return hit + n * out
@@ -176,6 +179,32 @@ def build(col, mat):
         for v in bmesh.ops.create_icosphere(b, subdivisions=sub, radius=1)["verts"]:
             z1 = v.co.z if clamp is None else min(max(v.co.z, clamp[0]), clamp[1])
             v.co = rot @ Vector((v.co.x * r[0], v.co.y * r[1], z1 * r[2])) + p
+
+    for s, _ in SIDES:
+        h.add("mejilla", lambda b: patch(b, s * 6.1, 22.0, (1.45, 0.35, 0.9), -0.02), 0.9)
+    # caras
+    e = part("Ojos_Abiertos", "Cabeza")
+    lids = part("Parpados", "Cabeza")
+    shut, hurt, glad = part("Ojos_Cerrados", "Cabeza"), part("Ojos_Golpe", "Cabeza"), part("Ojos_Felices", "Cabeza")
+    for s, _ in SIDES:
+        x = s * EYE_X
+        e.add("ojo", lambda b: patch(b, x, EYE_Z, (1.95, 0.6, 2.5), 0.05), 0.9)
+        e.add("brillo", lambda b: patch(b, x - 0.6, EYE_Z + 1.0, (0.72, 0.25, 0.85), 0.62, 2), 0.9)
+        e.add("brillo", lambda b: patch(b, x + 0.65, EYE_Z - 1.0, (0.36, 0.2, 0.4), 0.62, 1), 0.9)
+        lids.add("hielo", lambda b: patch(b, x, EYE_Z, (2.25, 1.15, 2.75), 0.05, 2, clamp=(0.05, 1)), 0.6)
+        shut.add("ojo", lambda b: tube(b, [on(x + 1.7 * t, EYE_Z - 0.7 - 0.95 * (1 - t * t), 0.12) for t in (-1, -0.6, -0.2, 0.2, 0.6, 1)], 0.27), 0.8)
+        hurt.add("ojo", lambda b: tube(b, [on(x + s * 1.3, EYE_Z + 1.25, 0.12), on(x, EYE_Z + 0.55, 0.14), on(x - s * 1.2, EYE_Z - 0.1, 0.16), on(x, EYE_Z - 0.75, 0.14), on(x + s * 1.3, EYE_Z - 1.45, 0.12)], 0.3), 0.8)
+        glad.add("ojo", lambda b: tube(b, [on(x + 1.7 * t, EYE_Z - 0.6 + 1.25 * (1 - t * t), 0.12) for t in (-1, -0.6, -0.2, 0.2, 0.6, 1)], 0.3), 0.8)
+    part("Boca_Sonrisa", "Cabeza").add("ojo", lambda b: tube(b, [on(1.05 * t, 22.5 - 0.55 * (1 - t * t), 0.1) for t in (-1, -0.5, 0, 0.5, 1)], 0.21), 0.8)
+    part("Boca_Bostezo", "Cabeza").add("ojo", lambda b: patch(b, 0, 21.9, (0.85, 0.35, 0.95), 0.02), 0.9)
+    part("Boca_O", "Cabeza").add("ojo", lambda b: patch(b, 0, 22.2, (0.6, 0.35, 0.6), 0.02), 0.9)
+    m = part("Boca_Feliz", "Cabeza")
+    m.add("ojo", lambda b: patch(b, 0, 22.7, (1.35, 0.35, 1.35), 0.02, clamp=(-1, 0.05)), 0.9)
+    m.add("mejilla", lambda b: patch(b, 0, 21.85, (0.65, 0.3, 0.38), 0.18, 1), 0.9)
+
+
+def build(col, mat):
+    tree = head_tree()
 
     parts = []
 
@@ -231,28 +260,9 @@ def build(col, mat):
     for s, _ in SIDES:
         h.add("cristal", lambda b: crystal(b, (s * 5.3, 0.3, 31.2), 1.9, 5.3, (0.05, s * 0.42, 0.2)), 0)
         h.add("cristal2", lambda b: crystal(b, (s * 7.0, 0.8, 30.0), 1.0, 2.7, (0.05, s * 0.8, 0)), 0)
-        h.add("mejilla", lambda b: patch(b, s * 6.1, 22.0, (1.45, 0.35, 0.9), -0.02), 0.9)
     h.add("cristal2", lambda b: crystal(b, (0.3, 0.8, 33.6), 1.45, 3.0, (-0.1, 0.05, 0)), 0)
 
-    # caras
-    e = part("Ojos_Abiertos", "Cabeza")
-    lids = part("Parpados", "Cabeza")
-    shut, hurt, glad = part("Ojos_Cerrados", "Cabeza"), part("Ojos_Golpe", "Cabeza"), part("Ojos_Felices", "Cabeza")
-    for s, _ in SIDES:
-        x = s * EYE_X
-        e.add("ojo", lambda b: patch(b, x, EYE_Z, (1.95, 0.6, 2.5), 0.05), 0.9)
-        e.add("brillo", lambda b: patch(b, x - 0.6, EYE_Z + 1.0, (0.72, 0.25, 0.85), 0.62, 2), 0.9)
-        e.add("brillo", lambda b: patch(b, x + 0.65, EYE_Z - 1.0, (0.36, 0.2, 0.4), 0.62, 1), 0.9)
-        lids.add("hielo", lambda b: patch(b, x, EYE_Z, (2.25, 1.15, 2.75), 0.05, 2, clamp=(0.05, 1)), 0.6)
-        shut.add("ojo", lambda b: tube(b, [on(x + 1.7 * t, EYE_Z - 0.7 - 0.95 * (1 - t * t), 0.12) for t in (-1, -0.6, -0.2, 0.2, 0.6, 1)], 0.27), 0.8)
-        hurt.add("ojo", lambda b: tube(b, [on(x + s * 1.3, EYE_Z + 1.25, 0.12), on(x, EYE_Z + 0.55, 0.14), on(x - s * 1.2, EYE_Z - 0.1, 0.16), on(x, EYE_Z - 0.75, 0.14), on(x + s * 1.3, EYE_Z - 1.45, 0.12)], 0.3), 0.8)
-        glad.add("ojo", lambda b: tube(b, [on(x + 1.7 * t, EYE_Z - 0.6 + 1.25 * (1 - t * t), 0.12) for t in (-1, -0.6, -0.2, 0.2, 0.6, 1)], 0.3), 0.8)
-    part("Boca_Sonrisa", "Cabeza").add("ojo", lambda b: tube(b, [on(1.05 * t, 22.5 - 0.55 * (1 - t * t), 0.1) for t in (-1, -0.5, 0, 0.5, 1)], 0.21), 0.8)
-    part("Boca_Bostezo", "Cabeza").add("ojo", lambda b: patch(b, 0, 21.9, (0.85, 0.35, 0.95), 0.02), 0.9)
-    part("Boca_O", "Cabeza").add("ojo", lambda b: patch(b, 0, 22.2, (0.6, 0.35, 0.6), 0.02), 0.9)
-    m = part("Boca_Feliz", "Cabeza")
-    m.add("ojo", lambda b: patch(b, 0, 22.7, (1.35, 0.35, 1.35), 0.02, clamp=(-1, 0.05)), 0.9)
-    m.add("mejilla", lambda b: patch(b, 0, 21.85, (0.65, 0.3, 0.38), 0.18, 1), 0.9)
+    face(part, h, tree)
 
     # núcleo y protección
     part("Nucleo", "Nucleo").add("nucleo", lambda b: egg(b, CORE, (2, 2, 2), 2, power=1), 0.35)
@@ -280,7 +290,7 @@ def build(col, mat):
 
 def palette_image():
     w, h = 32 * len(PALETTE), 128
-    img = bpy.data.images.new("PaletaBrumito", w, h)
+    img = bpy.data.images.new("Paleta" + NAME, w, h)
     px = [0.0] * (w * h * 4)
     for y in range(h):
         f = y / (h - 1)
@@ -292,7 +302,7 @@ def palette_image():
             c = x // 32 * 4
             px[k:k + 4] = row[c:c + 4]
     img.pixels = px
-    img.filepath_raw = str(MODELS / "PaletaBrumito.png")
+    img.filepath_raw = str(MODELS / ("Paleta%s.png" % NAME))
     img.file_format = "PNG"
     img.save()
     return img
@@ -420,7 +430,7 @@ def check(rig, objs):
 
 # ================================================================ exportar y volver a leer
 def export(rig, objs):
-    folder = MODELS / "brumito"
+    folder = MODELS / NAME.lower()
     folder.mkdir(exist_ok=True)
     common = dict(use_selection=True, apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y", path_mode="RELATIVE", mesh_smooth_type="FACE", add_leaf_bones=False)
 
@@ -435,7 +445,7 @@ def export(rig, objs):
         pb.rotation_quaternion, pb.location = (1, 0, 0, 0), (0, 0, 0)
     bpy.context.view_layer.update()
     select([rig] + objs)
-    bpy.ops.export_scene.fbx(filepath=str(folder / "Brumito_Rig.fbx"), object_types={"ARMATURE", "MESH"}, use_armature_deform_only=False, bake_anim=True,
+    bpy.ops.export_scene.fbx(filepath=str(folder / (NAME + "_Rig.fbx")), object_types={"ARMATURE", "MESH"}, use_armature_deform_only=False, bake_anim=True,
                              bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.0, **common)
     # las mismas piezas sueltas, cada una con su origen en la articulación
     plain = []
@@ -450,15 +460,15 @@ def export(rig, objs):
         bpy.context.scene.collection.objects.link(c)
         plain.append(c)
     select(plain)
-    bpy.ops.export_scene.fbx(filepath=str(folder / "Brumito_Kit.fbx"), object_types={"MESH"}, bake_anim=False, bake_space_transform=True, **common)
+    bpy.ops.export_scene.fbx(filepath=str(folder / (NAME + "_Kit.fbx")), object_types={"MESH"}, bake_anim=False, bake_space_transform=True, **common)
     for c in plain:
         bpy.data.meshes.remove(c.data)
 
 
 def validate(expected):
-    for name in ("Brumito_Rig", "Brumito_Kit"):
+    for name in (NAME + "_Rig", NAME + "_Kit"):
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.fbx(filepath=str(MODELS / "brumito" / (name + ".fbx")))
+        bpy.ops.import_scene.fbx(filepath=str(MODELS / NAME.lower() / (name + ".fbx")))
         bpy.context.view_layer.update()
         ms = [o for o in bpy.data.objects if o.type == "MESH"]
         ps = [o.matrix_world @ v.co for o in ms for v in o.data.vertices]
@@ -546,7 +556,7 @@ def sheet(rig, scene):
                 big[y:y + H, c * W:(c + 1) * W] = a.reshape(H, W, 4)
         img = bpy.data.images.new("hoja", W * 6, H * len(group))
         img.pixels.foreach_set(big.ravel())
-        img.filepath_raw = str(OUT / ("final-hoja%d.png" % (half + 1)))
+        img.filepath_raw = str(OUT / ("%s-hoja%d.png" % (TAG, half + 1)))
         img.file_format = "PNG"
         img.save()
         print("HOJA", half + 1, group)
@@ -613,53 +623,66 @@ def video(*_):
         out.render.image_settings.media_type = "VIDEO"
     out.render.image_settings.file_format = "FFMPEG"
     out.render.ffmpeg.format, out.render.ffmpeg.codec, out.render.ffmpeg.constant_rate_factor = "MPEG4", "H264", "HIGH"
-    out.render.filepath = str(OUT / "brumito-animaciones.mp4")
+    out.render.filepath = str(OUT / (NAME.lower() + "-animaciones.mp4"))
     out.render.use_file_extension = False
     bpy.ops.render.render(animation=True, scene="Montaje")
     print("VIDEO", len(plan) / 15, "s")
 
 
+SHOTS = [
+    ("frente", "Reposo", 0, "despierto", (24, -72, 21), (0, -1, 17.5), 50), ("atras", "Reposo", 0, "despierto", (-34, 66, 25), (0, 0, 17.5), 50),
+    ("cansado", "Cansado", 0, "cansado", (22, -60, 22), (0, -2, 17), 50), ("golpe", "Golpe", 1.2, "esfuerzo", (24, -72, 21), (0, -1, 17.5), 46),
+]
+
+
 def photos(rig, scene):
     _, obj, mat, cam = aux_scene(scene)
     lights(scene, obj, 24)
-    for name, clip, t, face, eye, at, lens in (
-        ("final-frente", "Reposo", 0, "despierto", (24, -72, 21), (0, -1, 17.5), 50),
-        ("final-atras", "Reposo", 0, "despierto", (-34, 66, 25), (0, 0, 17.5), 50),
-        ("final-cansado", "Cansado", 0, "cansado", (22, -60, 22), (0, -2, 17), 50),
-        ("final-golpe", "Golpe", 1.2, "esfuerzo", (24, -72, 21), (0, -1, 17.5), 46)):
+    core = bpy.data.objects["Nucleo"]
+    glow = core.data.materials[0].copy()
+    n = glow.node_tree.nodes
+    glow.node_tree.links.new(next(x for x in n if x.type == "TEX_IMAGE").outputs[0], n["Principled BSDF"].inputs["Emission Color"])
+    n["Principled BSDF"].inputs["Emission Strength"].default_value = 0.55
+    core.data.materials[0] = glow
+    for name, clip, t, face, eye, at, lens in SHOTS:
         play(rig, clip)
         scene.frame_set(round(t * FPS))
         show_face(face)
         look(cam, eye, at, lens)
         scene.render.resolution_x, scene.render.resolution_y = 900, 900
-        scene.render.filepath = str(OUT / (name + ".png"))
+        scene.render.filepath = str(OUT / ("%s-%s.png" % (TAG, name)))
         bpy.ops.render.render(write_still=True)
 
 
 # ================================================================ principal
-if MODE == "armar":
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = FPS
-    col = bpy.data.collections.new("Brumito")
-    scene.collection.children.link(col)
-    mat = bpy.data.materials.new("Brumito")
-    nodes = mat.node_tree
-    tex = nodes.nodes.new("ShaderNodeTexImage")
-    tex.image = palette_image()
-    bsdf = nodes.nodes["Principled BSDF"]
-    nodes.links.new(tex.outputs[0], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.6
-    nodes.nodes.active = tex
-    objs = build(col, mat)
-    rig = make_rig(col, objs)
-    check(rig, objs)
-    play(rig, "Reposo")
-    scene.frame_set(0)
-    show_face("despierto")
-    bpy.ops.wm.save_as_mainfile(filepath=str(MODELS / "Brumito.blend"))
-    expected = (len(objs), sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons))
-    export(rig, objs)
-    validate(expected)
-else:
-    {"hoja": sheet, "cuadros": frames, "video": video, "fotos": photos}[MODE](bpy.data.objects["Brumito_Rig"], bpy.context.scene)
+def main():
+    if MODE == "armar":
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        scene = bpy.context.scene
+        scene.render.fps = FPS
+        col = bpy.data.collections.new("Brumito")
+        scene.collection.children.link(col)
+        mat = bpy.data.materials.new("Brumito")
+        nodes = mat.node_tree
+        tex = nodes.nodes.new("ShaderNodeTexImage")
+        tex.image = palette_image()
+        bsdf = nodes.nodes["Principled BSDF"]
+        nodes.links.new(tex.outputs[0], bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 0.6
+        nodes.nodes.active = tex
+        objs = build(col, mat)
+        rig = make_rig(col, objs)
+        check(rig, objs)
+        play(rig, "Reposo")
+        scene.frame_set(0)
+        show_face("despierto")
+        bpy.ops.wm.save_as_mainfile(filepath=str(MODELS / (NAME + ".blend")))
+        expected = (len(objs), sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons))
+        export(rig, objs)
+        validate(expected)
+    else:
+        {"hoja": sheet, "cuadros": frames, "video": video, "fotos": photos}[MODE](bpy.data.objects["Brumito_Rig"], bpy.context.scene)
+
+
+if __name__ == "__main__":
+    main()
