@@ -78,10 +78,13 @@ local NOTICES: { [string]: string } = {
 	ParkourFirst = "Primero vence el parkour de esta sala",
 	ParkourLocked = "El atajo se abre al vencer el parkour",
 	ParkourInvalid = "Ese intento no cuenta",
+	BossFirst = "Primero vence a Brumito",
+	BossLocked = "El atajo se abre al vencer a Brumito",
+	PetJoined = "¡%s ahora te acompaña!",
 }
 
 -- Segundos que dura cada aviso (por defecto 2).
-local NOTICE_SECONDS: { [string]: number } = { LoadFailed = 6, ParkourDone = 4 }
+local NOTICE_SECONDS: { [string]: number } = { LoadFailed = 6, ParkourDone = 4, BossDone = 4 }
 
 -- Sonido al vender ("ching").
 local SELL_SOUND_ID = "rbxassetid://8807960350"
@@ -209,9 +212,9 @@ function Hud.start()
 		elseif code == "Teleported" then
 			teleportSound:Play()
 		end
-		if code == "ParkourDone" and typeof(amount) == "number" then
+		if (code == "ParkourDone" or code == "BossDone") and typeof(amount) == "number" then
 			local info = if typeof(extra) == "table" then extra else {}
-			local text = "¡Parkour vencido! " .. Leaderboard.formatValue("Parkour", amount)
+			local text = (if code == "BossDone" then "¡Venciste a Brumito! " else "¡Parkour vencido! ") .. Leaderboard.formatValue("Parkour", amount)
 			if info.first == true then
 				text ..= " · Atajo abierto"
 			elseif info.best == true then
@@ -255,7 +258,7 @@ function Hud.start()
 				return
 			end
 		end
-		if code == "CosmeticBought" or code == "CosmeticUnlocked" then
+		if code == "CosmeticBought" or code == "CosmeticUnlocked" or code == "PetJoined" then
 			-- El servidor manda el id de la pieza; el aviso lleva su nombre.
 			local id: any = amount
 			local item = if typeof(id) == "string" then CosmeticConfig.byId[id] else nil

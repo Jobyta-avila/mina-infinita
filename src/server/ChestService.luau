@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossConfig = require(Shared.BossConfig)
 local Config = require(Shared.Config)
 local PlayerState = require(script.Parent.PlayerState)
 
@@ -25,8 +26,9 @@ function ChestService.claim(state: PlayerState.State, chest: any, rootPosition: 
 	if state.chestsClaimed[pit] == true then
 		return false, "AlreadyClaimed"
 	end
-	if not state.parkour[pit] then
-		return false, "ParkourFirst" -- el cofre está en la meta: primero hay que vencer el parkour
+	if not PlayerState.passed(state, pit) then
+		-- el cofre está en la meta: primero hay que vencer el parkour o al jefe
+		return false, if BossConfig.forPit(pit) then "BossFirst" else "ParkourFirst"
 	end
 	if state.tier >= tier then
 		return false, "AlreadyHaveTier"

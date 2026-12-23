@@ -66,6 +66,15 @@ return {
 		end
 		t.truthy(Soundscape.ambienceFor(1).id ~= Soundscape.ambienceFor(4).id, "mina y volcán suenan igual")
 	end,
+	["la pelea del jefe tiene su propia música"] = function(t)
+		local fight = Soundscape.Fight
+		t.truthy(string.match(fight.id, "^rbxassetid://%d+$") ~= nil, "id raro")
+		for _, pit in { 0, 1 } do
+			for _, track in Soundscape.playlistFor(pit) do
+				t.truthy(track.id ~= fight.id, "ya suena fuera de la pelea")
+			end
+		end
+	end,
 	["un pozo que no existe no tiene ambiente"] = function(t)
 		t.eq(Soundscape.ambienceFor(99), nil)
 	end,

@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossConfig = require(Shared.BossConfig)
 local Config = require(Shared.Config)
 local Museum = require(Shared.Museum)
 local MuseumConfig = require(Shared.MuseumConfig)
@@ -19,9 +20,9 @@ export type Entry = { userId: number, value: number }
 
 local LeaderboardService = {}
 
--- Métrica del mejor tiempo de un pozo (milisegundos, menos es mejor).
+-- Métrica del mejor tiempo del fondo de un pozo: parkour o jefe.
 function LeaderboardService.parkourMetric(pit: number): string
-	return "Parkour_P" .. pit
+	return BossConfig.timeMetric(pit)
 end
 
 -- Las 5 métricas del jugador, enteras y >= 0, más el mejor tiempo de cada parkour vencido.
@@ -47,6 +48,11 @@ function LeaderboardService.stats(state: PlayerState.State): { [string]: number 
 		MonumentsBuilt = monuments,
 	}
 	for pit, ms in state.parkour do
+		if not BossConfig.forPit(pit) then -- donde ahora hay jefe, el tiempo del parkour viejo ya no compite
+			out[LeaderboardService.parkourMetric(pit)] = ms
+		end
+	end
+	for pit, ms in state.boss do
 		out[LeaderboardService.parkourMetric(pit)] = ms
 	end
 	return out

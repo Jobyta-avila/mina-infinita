@@ -1,12 +1,12 @@
 --!strict
 -- Piezas del stand de skins: accesorios cosméticos (no cambian ninguna estadística).
 -- Los modelos salen de tools/blender-accesorios.py y viven en ReplicatedStorage.Cosmetics como Accessory.
--- unlock: "Free" (siempre), "Prestige" (con 1 prestigio), "Pit10" (habiendo llegado al Pozo 10) o "Pass" (pase de
+-- unlock: "Free" (siempre), "Prestige" (con 1 prestigio), "Pit10" (habiendo llegado al Pozo 10), "Boss5" (venciendo a Brumito) o "Pass" (pase de
 -- juego; gamePassId = 0 mientras no exista y su botón dice "Próximamente"). `price` es el precio de lista: el botón
 -- muestra el que Roblox le cobra a cada jugador (precios administrados) y usa este solo si Roblox no responde.
 
 export type Slot = "Hat" | "Back" | "Pet"
-export type Unlock = "Free" | "Prestige" | "Pit10" | "Pass"
+export type Unlock = "Free" | "Prestige" | "Pit10" | "Boss5" | "Pass"
 export type Item = {
 	id: string,
 	name: string,
@@ -32,6 +32,7 @@ CosmeticConfig.items = {
 	{ id = "Pet_LavaGolem", name = "Golem de lava", slot = "Pet", unlock = "Pass", price = 99, gamePassId = 2116783193 },
 	{ id = "Pet_IceFox", name = "Zorro de hielo", slot = "Pet", unlock = "Pass", price = 249, gamePassId = 2117323111 },
 	{ id = "Pet_CosmicSpirit", name = "Espíritu cósmico", slot = "Pet", unlock = "Pit10", gamePassId = 0 },
+	{ id = "Pet_MiniBrumito", name = "Mini Brumito", slot = "Pet", unlock = "Boss5", gamePassId = 0 },
 } :: { Item }
 
 CosmeticConfig.byId = {} :: { [string]: Item }

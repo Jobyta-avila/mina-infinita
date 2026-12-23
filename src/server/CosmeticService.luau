@@ -15,7 +15,12 @@ export type Worn = { Hat: string, Back: string, Pet: string }
 local CosmeticService = {}
 
 function CosmeticService.owned(state: PlayerState.State): { [string]: boolean }
-	return Cosmetics.owned(state.prestiges, state.bestPit, state.passes, state.moleProgress)
+	return Cosmetics.owned(state.prestiges, state.bestPit, state.passes, state.moleProgress, state.boss)
+end
+
+-- Pone una mascota recién ganada, solo si no lleva otra. Devuelve si la puso.
+function CosmeticService.wearNewPet(state: PlayerState.State, id: string): boolean
+	return CosmeticService.worn(state).Pet == "" and CosmeticService.equip(state, "Pet", id)
 end
 
 -- Equipa (o quita, con id "") una pieza en su ranura. Acepta cualquier valor; devuelve si cambió algo válido.

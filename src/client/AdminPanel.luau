@@ -68,7 +68,7 @@ function AdminPanel.start()
 
 	local panel = UiStyle.image("ModalWindow")
 	panel.Name = "Panel"
-	panel.Size = UDim2.fromOffset(340, 3 * ROW_HEIGHT + 2 * 8 + 2 * 14)
+	panel.Size = UDim2.fromOffset(340, 4 * ROW_HEIGHT + 3 * 8 + 2 * 14)
 	panel.Visible = false
 	-- A la derecha del dinero (computadora) o debajo (teléfono): la esquina es del HUD.
 	HudScreen.onChange(function(metrics)
@@ -157,6 +157,24 @@ function AdminPanel.start()
 		end
 	end)
 	table.insert(actions, nextDay)
+
+	-- Pelea de prueba contra el jefe, empezando en cualquiera de sus fases.
+	local bossRow = row(4, panel)
+	label("Jefe", bossRow)
+	for phase = 1, 3 do
+		local button = UiStyle.button("Disabled", "Fase " .. phase)
+		button.Name = "Jefe" .. phase
+		button.Position = UDim2.fromScale(0.28 + (phase - 1) * 0.24, 0)
+		button.Size = UDim2.new(0.24, -4, 1, 0)
+		button.Parent = bossRow
+		button.Activated:Connect(function()
+			if player:GetAttribute("TestMode") then
+				Admin:FireServer("Boss", phase)
+				panel.Visible = false
+			end
+		end)
+		table.insert(actions, button)
+	end
 
 	-- Aviso fijo junto al botón mientras el modo prueba está prendido, para no olvidarlo.
 	local banner = Instance.new("TextLabel")

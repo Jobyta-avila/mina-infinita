@@ -2,16 +2,19 @@
 -- Parkour de la sala del fondo: arma la caverna de cada espacio (Slot_<n>.Parkour) con el recorrido de
 -- shared/ParkourCourses, mueve las plataformas móviles y hace desaparecer las que desaparecen.
 -- Etapa 1: bloques simples del color del pozo (las piezas de Blender vienen en otros planes).
+-- En los pozos con jefe (BossConfig.forPit) arma su arena en vez del recorrido: misma carpeta, mismas puertas.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossConfig = require(Shared.BossConfig)
 local Config = require(Shared.Config)
 local PitLayout = require(Shared.PitLayout)
 local ParkourCourses = require(Shared.ParkourCourses)
 local ParkourGen = require(Shared.ParkourGen)
+local BossArena = require(script.Parent.BossArena)
 local ParkourRun = require(script.Parent.ParkourRun)
 local ParkourFoso = require(script.Parent.ParkourFoso)
 local ParkourGeoda = require(script.Parent.ParkourGeoda)
@@ -73,6 +76,9 @@ type Built = {
 }
 
 local built: { [number]: Built } = {}
+
+type Room = { pit: number, folder: Folder, arena: BossArena.Arena }
+local rooms: { [number]: Room } = {} -- espacios con jefe
 
 local MARGIN = 16 -- de la caja del recorrido a las paredes de la caverna
 local WALL = 2 -- grosor de paredes, techo y suelo
@@ -243,8 +249,30 @@ local function buildCavern(slot: number, course: ParkourGen.Course, pitDef: Conf
 	return { minX = minX + WALL, maxX = maxX - WALL, minZ = minZ + WALL, maxZ = maxZ - WALL, floorTop = floorTop }
 end
 
+-- Puertas del atajo (borde oeste del inicio) y de volver al inicio (en la meta, a la izquierda de quien llega: borde
+-- +X, frente al cofre; al fondo queda el portal).
+local function addDoors(slot: number, pit: number, ownerUserId: number, folder: Folder)
+	local shortcut = door("Atajo", PitLayout.startStand(slot) - Vector3.new(0, 3, 0), Vector3.new(-1, 0, 0), folder)
+	shortcut:SetAttribute("Owner", ownerUserId)
+	CollectionService:AddTag(shortcut, "ParkourShortcut")
+	local restart = door("Reinicio", PitLayout.finishCenter(slot, pit), Vector3.new(1, 0, 0), folder)
+	restart:SetAttribute("Owner", ownerUserId)
+	CollectionService:AddTag(restart, "ParkourRestart")
+end
+
 function ParkourService.build(slot: number, ownerUserId: number, pit: number)
 	ParkourService.clear(slot)
+	local boss = BossConfig.forPit(pit)
+	local home = slotFolder(slot)
+	if boss and home then
+		local room = Instance.new("Folder")
+		room.Name = "Parkour"
+		local arena = BossArena.build(boss, PitLayout.bossCenter(slot, boss), ownerUserId, room)
+		addDoors(slot, pit, ownerUserId, room)
+		room.Parent = home
+		rooms[slot] = { pit = pit, folder = room, arena = arena }
+		return
+	end
 	local course = ParkourCourses[pit]
 	local pitDef = Config.Pits[pit]
 	local root = slotFolder(slot)
@@ -291,14 +319,7 @@ function ParkourService.build(slot: number, ownerUserId: number, pit: number)
 	addLight(finish, 40)
 	pieces[#course.platforms + 1] = finish
 
-	-- puerta del atajo, en el borde oeste del inicio
-	local shortcut = door("Atajo", origin + Vector3.new(0, -P.StartDrop, 0), Vector3.new(-1, 0, 0), folder)
-	shortcut:SetAttribute("Owner", ownerUserId)
-	CollectionService:AddTag(shortcut, "ParkourShortcut")
-	-- volver al inicio, a la izquierda de quien llega (borde +X), frente al cofre; al fondo queda el portal
-	local restart = door("Reinicio", finishTop, Vector3.new(1, 0, 0), folder)
-	restart:SetAttribute("Owner", ownerUserId)
-	CollectionService:AddTag(restart, "ParkourRestart")
+	addDoors(slot, pit, ownerUserId, folder)
 
 	local box = buildCavern(slot, course, pitDef, folder)
 	local theme = pitDef.parkourTheme and THEMES[pitDef.parkourTheme]
@@ -351,44 +372,52 @@ end
 
 -- Pozo de la caverna armada en el espacio (nil si no hay).
 function ParkourService.pitOf(slot: number): number?
-	local b = built[slot]
+	local b = built[slot] or rooms[slot]
 	return b and b.pit
 end
 
--- Adónde lleva el atajo: la meta, si la pieza es el atajo del jugador y ya venció ese parkour. Si no, nil.
+-- Arena del jefe armada en el espacio (nil si no hay).
+function ParkourService.arenaOf(slot: number): BossArena.Arena?
+	local room = rooms[slot]
+	return room and room.arena
+end
+
+-- Adónde lleva el atajo: la meta, si la pieza es el atajo del jugador y ya venció ese parkour o a su jefe. Si no, nil.
 -- El segundo valor dice por qué no: "Locked" (es suyo pero no lo venció) o "Rejected".
 function ParkourService.shortcutTarget(state: PlayerState.State, part: any): (Vector3?, string?)
 	if typeof(part) ~= "Instance" or not part:IsA("BasePart") or part:GetAttribute("Owner") ~= state.userId then
 		return nil, "Rejected"
 	end
 	local slot = state.slot
-	local b = slot and built[slot]
+	local b = slot and (built[slot] or rooms[slot])
 	if not slot or not b or b.folder ~= part.Parent or state.pit ~= b.pit then
 		return nil, "Rejected"
 	end
-	if not state.parkour[b.pit] then
+	if not PlayerState.passed(state, b.pit) then
 		return nil, "Locked"
 	end
 	return PitLayout.finishStand(slot, b.pit), nil
 end
 
--- Anota un recorrido terminado. Devuelve (primeraVez, mejorMarca); nil mientras carga el guardado.
+-- Anota un recorrido terminado o un jefe vencido. Devuelve (primeraVez, mejorMarca); nil mientras carga el guardado.
 function ParkourService.record(state: PlayerState.State, pit: number, ms: number): (boolean?, boolean)
 	if not (state.saveEnabled or state.loadFailed) then
 		return nil, false
 	end
-	local previous = state.parkour[pit]
+	local times = if BossConfig.forPit(pit) then state.boss else state.parkour
+	local previous = times[pit]
 	local value = math.max(math.floor(ms), 1)
 	if previous and previous <= value then
 		return false, false
 	end
-	state.parkour[pit] = value
+	times[pit] = value
 	state.permDirty = true
 	return previous == nil, true
 end
 
 function ParkourService.clear(slot: number)
 	built[slot] = nil
+	rooms[slot] = nil
 	local root = slotFolder(slot)
 	local folder = root and root:FindFirstChild("Parkour")
 	if folder then

@@ -1,6 +1,7 @@
 --!strict
 -- Posiciones del pozo en el mundo. La cara superior de la capa 1 está a Origin.Y.
 
+local BossConfig = require(script.Parent.BossConfig)
 local Config = require(script.Parent.Config)
 local ParkourCourses = require(script.Parent.ParkourCourses)
 local ParkourGen = require(script.Parent.ParkourGen)
@@ -58,8 +59,24 @@ function PitLayout.startStand(slot: number): Vector3
 	return PitLayout.courseOrigin(slot) + Vector3.new(0, -Config.Parkour.StartDrop + 3, 0)
 end
 
--- Centro de la cara superior de la meta del pozo. Sin recorrido, el inicio.
+-- Centro del suelo de la arena de un jefe: su repisa queda bajo la boca del pozo, donde iría el inicio del parkour.
+function PitLayout.bossCenter(slot: number, spec: BossConfig.Spec): Vector3
+	local down = Config.Parkour.StartDrop + spec.ledgeHeight
+	return PitLayout.courseOrigin(slot) + Vector3.new(0, -down, spec.arenaRadius + spec.sideSize / 2)
+end
+
+-- Cómo se llega al inicio: de pie en su centro y, si hay jefe, mirándolo (está hacia +Z).
+function PitLayout.startFacing(slot: number, pit: number): CFrame
+	local turn = if BossConfig.forPit(pit) then math.pi else 0
+	return CFrame.new(PitLayout.startStand(slot)) * CFrame.Angles(0, turn, 0)
+end
+
+-- Centro de la cara superior de la meta del pozo (con jefe, el balcón detrás de él). Sin recorrido, el inicio.
 function PitLayout.finishCenter(slot: number, pit: number): Vector3
+	local boss = BossConfig.forPit(pit)
+	if boss then
+		return PitLayout.bossCenter(slot, boss) + Vector3.new(0, 0, boss.arenaRadius + boss.sideSize / 2)
+	end
 	local c = course(pit)
 	if not c then
 		return PitLayout.startStand(slot) - Vector3.new(0, 3, 0)

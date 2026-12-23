@@ -8,11 +8,13 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BossConfig = require(Shared.BossConfig)
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local MineralFx = require(Shared.MineralFx)
 local MiningInput = require(Shared.MiningInput)
 local Remotes = require(Shared.Remotes)
+local BossView = require(script.Parent.BossView)
 local SideMenu = require(script.Parent.SideMenu)
 local AccessButton = require(script.Parent.AccessButton)
 local HudView = require(script.Parent.HudView)
@@ -56,6 +58,11 @@ local function pickaxeEquipped(): boolean
 	return character ~= nil and character:FindFirstChild("Pico") ~= nil
 end
 
+-- El núcleo del jefe contra el que pelea este jugador.
+local function isBossCore(part: BasePart): boolean
+	return part:GetAttribute("BossCore") == true and part:GetAttribute("Owner") == player.UserId
+end
+
 local function aimTarget(): BasePart?
 	local camera = workspace.CurrentCamera
 	local character = player.Character
@@ -79,7 +86,7 @@ local function aimTarget(): BasePart?
 	params.FilterDescendantsInstances = ignored
 	local result = workspace:Raycast(ray.Origin, ray.Direction * MAX_RAY, params)
 	local hit = result and result.Instance
-	if hit and hit:IsA("BasePart") and hit:GetAttribute("Ore") ~= nil then
+	if hit and hit:IsA("BasePart") and (hit:GetAttribute("Ore") ~= nil or isBossCore(hit)) then
 		aimPoint = result.Position
 		aimNormal = result.Normal
 		return hit
@@ -91,6 +98,11 @@ local function updateVisuals()
 	if target and target.Parent then
 		highlight.Adornee = target
 		highlight.Parent = target
+		if isBossCore(target) then
+			highlight.Adornee = BossView.gem() or target -- el núcleo que se golpea va escondido dentro del cristal
+			health.gui.Parent = nil -- su vida va en la barra del jefe
+			return
+		end
 		health.gui.Adornee = target
 		health.gui.Parent = player:FindFirstChildOfClass("PlayerGui")
 		local oreId = target:GetAttribute("Ore") :: string
@@ -167,6 +179,22 @@ local function strike(block: BasePart, hot: boolean, interval: number)
 	HitBlock:FireServer(block)
 end
 
+-- Golpe al núcleo del jefe: no mira la mochila ni el tier, y el ritmo es igual para todos.
+local function strikeCore()
+	local interval = BossConfig.Brumito.hitInterval
+	local now = os.clock()
+	if now - lastSent < interval then
+		return
+	end
+	lastSent = now
+	local character = player.Character
+	local tool = character and character:FindFirstChild("Pico")
+	if character and tool and tool:IsA("Tool") and not PickAnimator.strike(character, interval) then
+		HitEffects.swing(tool)
+	end
+	Remotes.get("HitCore"):FireServer()
+end
+
 function MiningController.start()
 	SpecialView.start()
 	require(script.Parent.QuickView).start()
@@ -209,6 +237,14 @@ function MiningController.start()
 		end
 		target = aimTarget()
 		updateVisuals()
+		if target and isBossCore(target) then
+			if (press.holding or autoOn) and inReach(target) then
+				strikeCore()
+			else
+				PickAnimator.rest()
+			end
+			return
+		end
 		-- En automático no se golpea con la mochila llena: el aviso saldría en cada golpe.
 		local auto = autoOn and not press.holding and not backpackFull() and not (target and refused[target])
 		if (press.holding or auto) and target and inReach(target) then

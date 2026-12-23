@@ -46,6 +46,7 @@ export type State = {
 	equippedTitle: string, -- permanente: "" si no lleva título
 	museum: { [string]: { [string]: number } }, -- permanente: minerales depositados por monumento
 	parkour: { [number]: number }, -- permanente: pozo → mejor tiempo del parkour en ms (si no está, no lo venció)
+	boss: { [number]: number }, -- permanente: pozo → mejor tiempo contra su jefe en ms (si no está, no lo venció)
 	maxDepth: number, -- permanente: récord de Formulas.depthScore (leaderboard)
 	blocksMined: number, -- permanente: bloques destruidos en toda la historia (leaderboard)
 	quests: Goals.Progress,
@@ -112,6 +113,7 @@ function PlayerState.new(userId: number): State
 		equippedTitle = "",
 		museum = {},
 		parkour = {},
+		boss = {},
 		maxDepth = 0,
 		blocksMined = 0,
 		quests = Goals.clean(nil),
@@ -142,6 +144,11 @@ end
 -- Capa más honda a la que llegó en un pozo (0 si nunca picó ahí).
 function PlayerState.deepestIn(state: State, pit: number): number
 	return state.deepest[pit] or 0
+end
+
+-- ¿Ya superó el fondo de ese pozo? Con jefe vale haberlo vencido o el parkour que había antes (nadie pierde su acceso).
+function PlayerState.passed(state: State, pit: number): boolean
+	return state.boss[pit] ~= nil or state.parkour[pit] ~= nil
 end
 
 -- Poder efectivo: el de las mejoras por el multiplicador del pico, por Fuerza de cristal y por el ritmo del juego.
@@ -243,8 +250,13 @@ function PlayerState.publish(player: Player, state: State)
 		parkour[tostring(pit)] = ms
 	end
 	player:SetAttribute("Parkour", game:GetService("HttpService"):JSONEncode(parkour)) -- pozo → mejor ms
+	local boss = {}
+	for pit, ms in state.boss do
+		boss[tostring(pit)] = ms
+	end
+	player:SetAttribute("Boss", game:GetService("HttpService"):JSONEncode(boss))
 	local owned = {}
-	for id in Cosmetics.owned(state.prestiges, state.bestPit, state.passes, state.moleProgress) do
+	for id in Cosmetics.owned(state.prestiges, state.bestPit, state.passes, state.moleProgress, state.boss) do
 		table.insert(owned, id)
 	end
 	table.sort(owned)

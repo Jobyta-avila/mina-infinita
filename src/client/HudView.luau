@@ -121,6 +121,15 @@ function HudView.setCovered(chip: string?)
 	end
 end
 
+-- En la pelea contra un jefe el HUD entero se esconde: BossHud ocupa la pantalla.
+local fighting = false
+function HudView.setFighting(on: boolean)
+	fighting = on
+	if current then
+		current.root.Visible = not on
+	end
+end
+
 -- Mochila: una fila de cristales que se llenan. `scale` = 1 en teléfono.
 -- Qué menú tapa el HUD ahora (nil si ninguno): así una ventana que se abre sola no se mete debajo de otra.
 function HudView.covered(): string?
@@ -187,6 +196,7 @@ function HudView.new(parent: Instance, metrics: HudScreen.Metrics)
 	local scale = Instance.new("UIScale")
 	scale.Scale = metrics.scale
 	scale.Parent = root
+	root.Visible = not fighting
 	root.Parent = parent
 	self.root = root
 	self.compact = m

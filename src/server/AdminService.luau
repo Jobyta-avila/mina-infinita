@@ -17,7 +17,7 @@ local SNAPSHOT_FIELDS = {
 	"moleProgress",
 	"money", "levels", "backpack", "unlockedPit", "tier", "deepest", "chestsClaimed", "hasLamp", "lampOn",
 	"roundEarned", "memory", "crystals", "perks", "prestiges", "startPit", "bestPit", "equippedHat", "equippedBack", "equippedPet", "permDirty",
-	"relics", "titles", "equippedTitle", "museum", "maxDepth", "blocksMined", "dailyLast", "dailyStreak", "parkour", "feedbackAsked",
+	"relics", "titles", "equippedTitle", "museum", "maxDepth", "blocksMined", "dailyLast", "dailyStreak", "parkour", "boss", "feedbackAsked",
 }
 
 local function deepCopy(value: any): any

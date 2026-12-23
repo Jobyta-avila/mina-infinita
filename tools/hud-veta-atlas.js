@@ -1,5 +1,5 @@
 // Dibuja las láminas del HUD "Veta Viva" (assets/ui/veta/*.png) y escribe src/client/VetaSprites.luau con sus recortes.
-// Uso: node tools/hud-veta-atlas.js   (necesita Edge o Chrome). Después se suben los PNG y se ponen los ids en VetaArt.luau.
+// Uso: node tools/hud-veta-atlas.js [lámina…]   (sin nombres captura todas; necesita Edge o Chrome). Después se suben los PNG y se ponen los ids en VetaArt.luau.
 // Las piezas "tinte" van en blanco: el juego les da el color del pozo con ImageColor3.
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), SRC = path.join(ROOT, 'assets/ui/propuestas-hud'), OUT = path.join(ROOT, 'assets/ui/veta');
@@ -8,7 +8,7 @@ const libFile = path.join(SRC, 'fuente/lib.js'), mod = { exports: {} };
 new Function('module', fs.readFileSync(libFile, 'utf8').replace('const api = {', 'const api = { slab, inset, shard, badge, pts, pg, ink, PITS, '))(mod);
 const { slab, inset, shard, badge, pts, pg, ink, PITS } = mod.exports;
 const I = '#241D30', STD = '#2A2539', ST = '#4A4363', STL = '#6C6285', SH = '#1C1728', W = '#FFFFFF', FULL = '#F58D92';
-const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [], Opinion: [] };
+const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [], Opinion: [], Jefe: [] };
 // add(lámina, nombre, escala, x, y, ancho, alto, svg): x,y,ancho,alto = zona de la pieza, en medidas de diseño.
 const add = (s, n, k, x, y, w, h, svg, slice) => sheets[s].push({ n, k, x, y, w, h, svg, slice });
 const P = 4;
@@ -198,6 +198,22 @@ for (let p = 1; p <= 10; p++) for (let i = 1; i <= 4; i++) { const n = 'rel_P' +
 // Pedir opinión: el globo con la estrella (Blender: assets/ui/propuestas-opinion/fuente/icono-opinar.py).
 add('Opinion', 'ico_opinar', 1, 0, 0, 236, 236, pic(path.join(ROOT, 'assets/ui/propuestas-opinion/iconos/ico_opinar.png'), 236));
 
+// Marcador de la pelea contra un jefe (assets/ui/propuestas-jefe): barra, corazones, avisos y un cristal por golpe.
+{ const ICE = '#74DEF4', LIFE = '#35E0CF', JEF = path.join(ROOT, 'assets/ui/propuestas-jefe/iconos'), plain = { plain: 1 };
+  for (const m of [0, 1]) {
+    const q = m ? 'M' : '', k = m ? 2 : 1.5, r = m ? 5 : 9;
+    const [bw, bh, bx] = m ? [344, 58, 60] : [660, 100, 118], [hw, hh] = m ? [122, 44] : [226, 76], [nw, nh] = m ? [150, 42] : [220, 70];
+    panel('Jefe', 'JefeBarra' + q, m ? 2 : 1.5, bw, bh, slab(bw, bh, ICE, m, plain) + inset(bx - (m ? 6 : 12), m ? 26 : 47, bw - bx - (m ? 2 : 6), m ? 23 : 37, r, STD));
+    panel('Jefe', 'JefeCorazones' + q, k, hw, hh, slab(hw, hh, FULL, m, plain) + inset(m ? 6 : 11, m ? 6 : 10, hw - (m ? 12 : 22), hh - (m ? 13 : 23), r, STD));
+    const sl = m ? [18, 15, nw - 18, nh - 16] : [30, 24, nw - 30, nh - 26];
+    for (const [n, c, d] of [['JefeAviso', ICE, '#14506B'], ['JefeAlerta', FULL, '#6E2638']])
+      panel('Jefe', n + q, k, nw, nh, slab(nw, nh, c, m, plain) + inset(m ? 8 : 14, m ? 7 : 12, nw - (m ? 16 : 28), nh - (m ? 15 : 27), r, d), sl);
+    const g = m ? 7.5 : 14, h = m ? 16 : 25, e = g * .3, o = m ? 1 : 2, d = `M${e},0 H${g - e} L${g},${h * .3} V${h * .7} L${g - e},${h} H${e} L0,${h * .7} V${h * .3} Z`;
+    add('Jefe', 'JefeVida' + q, 4, -o, -o, g + 2 * o, h + 2 * o, `<path d="${d}" fill="${LIFE}" ${ink(o)}/><path d="M${e},1.5 H${g - e} L${g * .75},${h * .36} H${g * .2} Z" fill="#A8F2EA"/>`);
+    add('Jefe', 'JefeVidaNo' + q, 4, -o, -o, g + 2 * o, h + 2 * o, `<path d="${d}" fill="${SH}" ${ink(o)}/>`);
+  }
+  for (const i of ['brumito', 'brumito_cansado', 'corazon', 'corazon_vacio', 'puno', 'tempano']) add('Jefe', 'ico_' + i, 1, 0, 0, 176, 176, pic(path.join(JEF, `ico_${i}.png`), 176)); }
+
 // ---------- acomodo por filas y captura ----------
 const browser = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((f) => fs.existsSync(f));
 const font = path.join(SRC, 'fuente/FredokaOne-Regular.ttf'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'veta-'));
@@ -223,10 +239,11 @@ for (const [name, list] of Object.entries(sheets)) {
     free = next.filter((r, i) => !next.some((q, j) => i !== j && q[0] <= r[0] && q[1] <= r[1] && q[2] >= r[2] && q[3] >= r[3] && (j < i || q.join() !== r.join())));
   }
   for (const s of list) svg += `<svg x="${s.X}" y="${s.Y}" width="${s.W}" height="${s.H}" viewBox="${s.x} ${s.y} ${s.W / s.k} ${s.H / s.k}" overflow="hidden">${s.svg}</svg>`;
+  const only = process.argv.slice(2), skip = only.length > 0 && !only.includes(name);
   const html = path.join(tmp, name + '.html'), shot = path.join(OUT, `Veta_${name}.png`);
-  fs.rmSync(shot, { force: true });
+  if (!skip) fs.rmSync(shot, { force: true });
   fs.writeFileSync(html, `<meta charset="utf-8"><style>@font-face{font-family:"Fredoka One";src:url(${fs.existsSync(font) ? 'data:font/ttf;base64,' + fs.readFileSync(font).toString('base64') : ''})}html,body{margin:0;background:transparent}</style><svg xmlns="http://www.w3.org/2000/svg" width="${MAX}" height="${MAX}" style="display:block">${svg}</svg>`);
-  execFileSync(browser, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--default-background-color=00000000', `--user-data-dir=${tmp}/perfil-${name}`, '--force-device-scale-factor=1', `--window-size=${MAX},${MAX}`, `--screenshot=${shot}`, 'file:///' + html.replace(/\\/g, '/')], { stdio: 'ignore' });
+  if (!skip) execFileSync(browser, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--default-background-color=00000000', `--user-data-dir=${tmp}/perfil-${name}`, '--force-device-scale-factor=1', `--window-size=${MAX},${MAX}`, `--screenshot=${shot}`, 'file:///' + html.replace(/\\/g, '/')], { stdio: 'ignore' });
   for (let t = Date.now(); !fs.existsSync(shot) && Date.now() - t < 20000;) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
   for (const s of list) lua += `\t${s.n} = { sheet = "${name}", rect = Rect.new(${s.X}, ${s.Y}, ${s.X + s.W}, ${s.Y + s.H}), box = Rect.new(${num(s.x)}, ${num(s.y)}, ${num(s.x + s.W / s.k)}, ${num(s.y + s.H / s.k)}), slice = ${s.slice ? `Rect.new(${s.slice.map((v, i) => num((v - (i % 2 ? s.y : s.x)) * s.k)).join(', ')})` : 'nil'}, scale = ${s.k} },\n`;
   console.log(name, list.length, 'piezas, alto usado', top);
