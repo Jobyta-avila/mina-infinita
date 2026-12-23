@@ -125,7 +125,7 @@ local function moveTo(player: Player, target: CFrame)
 	end
 end
 
--- Llega al spawn mirando hacia donde mira el SpawnLocation (la fuente y el Museo), como al aparecer.
+-- Llega al spawn mirando hacia donde mira el SpawnLocation (la mina), como al aparecer.
 local function spawnTarget(): CFrame
 	local spawnLocation = workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 	if spawnLocation then

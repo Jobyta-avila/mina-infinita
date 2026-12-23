@@ -56,6 +56,22 @@ return {
 		t.eq(data.ready, false); t.eq(data.next, nil)
 		t.eq(states(data), "future,future,future,future,future,future,future")
 	end,
+	["la ventana no se abre sola a un jugador nuevo antes de su primera venta"] = function(t)
+		local new = { prestiges = 0, unlockedPit = 1, roundEarned = 0, inPit = false, used = 0 }
+		t.eq(DailyPanel.autoOpens(new), false, "recién llegado")
+		new.inPit, new.used = true, 5
+		t.eq(DailyPanel.autoOpens(new), false, "minando")
+		new.roundEarned = 15
+		t.eq(DailyPanel.autoOpens(new), false, "cobró una misión rápida en el pozo")
+		new.inPit = false
+		t.eq(DailyPanel.autoOpens(new), false, "volvió con mineral y falta venderlo")
+		new.used, new.roundEarned = 0, 40
+		t.eq(DailyPanel.autoOpens(new), true, "ya vendió")
+	end,
+	["a quien ya avanzó se le abre sola como siempre"] = function(t)
+		t.eq(DailyPanel.autoOpens({ prestiges = 1, unlockedPit = 1, roundEarned = 0, inPit = false, used = 0 }), true, "con prestigio")
+		t.eq(DailyPanel.autoOpens({ prestiges = 0, unlockedPit = 2, roundEarned = 0, inPit = true, used = 9 }), true, "con el Pozo 2")
+	end,
 	["el tiempo que falta se escribe corto"] = function(t)
 		t.eq(DailyPanel.timeLeft(30), "menos de 1 min")
 		t.eq(DailyPanel.timeLeft(12 * 60 + 5), "12 min")

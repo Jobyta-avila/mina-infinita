@@ -1,6 +1,7 @@
 --!strict
 -- Recompensa diaria (ver "Diseño técnico - Recompensa diaria"): botón lateral "Diario" con "!" mientras haya premio
--- y una ventana con los 7 días de la racha. Se abre sola al entrar si hay premio. El servidor decide el reclamo.
+-- y una ventana con los 7 días de la racha. Se abre sola al entrar si hay premio; a un jugador nuevo, después de su
+-- primera venta (DailyPanel.autoOpens). El servidor decide el reclamo.
 -- El dibujo está en DailyView.luau; aquí quedan las reglas de siempre (DailyReward con el reloj del servidor),
 -- el pedido al servidor y su respuesta.
 
@@ -19,7 +20,7 @@ local HudView = require(script.Parent.HudView)
 
 local player = Players.LocalPlayer
 local AUTO_OPEN_DELAY = 4 -- segundos tras entrar antes de abrir la ventana sola
-local AUTO_OPEN_AFTER_MENU = 1.5 -- si había otro menú abierto, respiro tras cerrarlo
+local AUTO_OPEN_AFTER_WAIT = 2.5 -- si hubo que esperar (otro menú abierto o la primera venta), respiro antes de abrirla
 local ANSWER_TIMEOUT = 6 -- si el servidor no contesta, el botón vuelve a Reclamar
 local ICONS = { "dia_poco", "dia_poco", "dia_medio", "dia_medio", "dia_mucho", "dia_mucho", "dia_geoda" }
 
@@ -30,7 +31,24 @@ export type Status = {
 	crystals: number,
 }
 
+export type Progress = {
+	prestiges: number,
+	unlockedPit: number,
+	roundEarned: number, -- dinero cobrado en esta ronda
+	inPit: boolean,
+	used: number, -- minerales en la mochila
+}
+
 local DailyPanel = {}
+
+-- ¿Puede abrirse sola? Un jugador nuevo primero ve la mina: la ventana espera a que venda por primera vez. Una misión
+-- rápida también paga dentro del pozo, así que además tiene que estar en el spawn y sin mineral por vender.
+function DailyPanel.autoOpens(p: Progress): boolean
+	if p.prestiges > 0 or p.unlockedPit > 1 then
+		return true
+	end
+	return p.roundEarned > 0 and not p.inPit and p.used == 0
+end
 
 -- "6 h 12 min", "12 min" o "menos de 1 min".
 function DailyPanel.timeLeft(seconds: number): string
@@ -254,16 +272,30 @@ function DailyPanel.start()
 	refresh()
 	-- El día puede cambiar con el jugador conectado: se revisa cada 30 s (también el "Vuelve en").
 	-- Al entrar, si hay premio, se abre sola.
+	local function number(name: string): number
+		local value = player:GetAttribute(name)
+		return if typeof(value) == "number" then value else 0
+	end
+	-- Si el jugador ya abrió otro menú, espera a que lo cierre (la ventana quedaba debajo y se tragaba los clics).
+	local function canOpen(): boolean
+		return HudView.covered() == nil
+			and DailyPanel.autoOpens({
+				prestiges = number("Prestiges"),
+				unlockedPit = number("UnlockedPit"),
+				roundEarned = number("RoundEarned"),
+				inPit = player:GetAttribute("InPit") == true,
+				used = number("BackpackUsed"),
+			})
+	end
 	task.spawn(function()
 		task.wait(AUTO_OPEN_DELAY)
-		-- Si el jugador ya abrió otro menú, espera a que lo cierre (la ventana quedaba debajo y se tragaba los clics).
-		if HudView.covered() ~= nil then
+		while not canOpen() do
 			repeat
 				task.wait(0.5)
-			until HudView.covered() == nil
-			task.wait(AUTO_OPEN_AFTER_MENU)
+			until canOpen()
+			task.wait(AUTO_OPEN_AFTER_WAIT) -- y se vuelve a mirar: pudo abrir otro menú o entrar a la mina
 		end
-		if read().next and HudView.covered() == nil then
+		if read().next then
 			open()
 		end
 	end)
