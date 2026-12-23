@@ -10,10 +10,12 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RelicConfig = require(Shared.RelicConfig)
 local Remotes = require(Shared.Remotes)
+local ToastTurn = require(Shared.ToastTurn)
 local UiStyle = require(Shared.UiStyle)
 
 local player = Players.LocalPlayer
 local SHOW_SECONDS = 3
+local TURN = "Reliquia"
 local HIDDEN = UDim2.fromScale(0.5, -0.3)
 local SHOWN = UDim2.fromScale(0.5, 0.27)
 
@@ -156,9 +158,13 @@ function RelicToast.start(onFound: (pit: number) -> ())
 			return
 		end
 		busy = true
+		while not ToastTurn.shared:take(TURN) do
+			task.wait(0.1) -- hay una tarjeta de emblema a la vista
+		end
 		while #queue > 0 do
 			show(table.remove(queue, 1) :: Item)
 		end
+		ToastTurn.shared:release(TURN)
 		busy = false
 	end
 

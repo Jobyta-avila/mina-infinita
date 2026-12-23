@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AchievementConfig = require(Shared.AchievementConfig)
 local AchievementQueue = require(Shared.AchievementQueue)
 local Remotes = require(Shared.Remotes)
+local ToastTurn = require(Shared.ToastTurn)
 local HudScreen = require(script.Parent.HudScreen)
 local HudView = require(script.Parent.HudView)
 local VetaArt = require(script.Parent.VetaArt)
@@ -27,6 +28,8 @@ local CLOSE = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 local SPARK = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local CHIME = "rbxassetid://8807960350" -- el mismo de los momentos pequeños (Celebrations)
 local SPARKS: { [string]: number } = { Comun = 6, PocoComun = 10 }
+
+local TURN = "Emblema"
 
 local AchievementToast = {}
 
@@ -176,11 +179,13 @@ function AchievementToast.start()
 		busy = true
 		local again = false
 		while #queue > 0 do
-			while HudView.covered() ~= nil do
-				task.wait(0.2) -- la primera mejora se compra con la tienda abierta: sale al cerrarla
+			-- La primera mejora se compra con la tienda abierta: sale al cerrarla. Y espera si hay un banner de reliquia.
+			while HudView.covered() ~= nil or not ToastTurn.shared:take(TURN) do
+				task.wait(0.2)
 			end
 			local item = table.remove(queue, 1) :: AchievementQueue.Item
 			again = not show(item, again)
+			ToastTurn.shared:release(TURN)
 			if again then
 				table.insert(queue, 1, item)
 			end

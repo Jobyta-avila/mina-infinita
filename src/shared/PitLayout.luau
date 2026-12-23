@@ -45,6 +45,17 @@ function PitLayout.platformPosition(slot: number): Vector3
 	return origin + Vector3.new(0, Pit.PlatformHeight + 0.5 + 3, inner / 2 + Pit.PlatformWidth / 2)
 end
 
+-- Centro de la boca del pozo más cercano, al nivel del piso de la plataforma.
+function PitLayout.mouthNear(position: Vector3): Vector3
+	local slot = math.max(1, math.round((position.X - Pit.Origin.X) / Pit.SlotSpacing) + 1)
+	return PitLayout.slotOrigin(slot) + Vector3.new(0, Pit.PlatformHeight, 0)
+end
+
+-- ¿Un personaje a esta altura está en la plataforma (y no sobre los bloques)?
+function PitLayout.onPlatform(y: number): boolean
+	return y > Pit.Origin.Y + Pit.PlatformHeight / 2
+end
+
 local function course(pit: number): ParkourGen.Course?
 	return ParkourCourses[pit]
 end

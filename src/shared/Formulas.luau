@@ -189,6 +189,11 @@ function Formulas.formatMoney(amount: number): string
 	return "$" .. commas(amount)
 end
 
+-- Lo que se gana, para letreros y avisos: "+$15" (formatMoney ya trae el signo de dinero).
+function Formulas.formatGain(amount: number): string
+	return "+" .. Formulas.formatMoney(amount)
+end
+
 -- Tiempo mínimo que el servidor exige entre dos golpes, con margen para el lag.
 function Formulas.minHitInterval(speed: number): number
 	return Config.HitTolerance / speed

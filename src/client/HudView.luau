@@ -43,7 +43,7 @@ local FLY = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.InOu
 
 -- Medidas del medidor de pozo.
 local SHAFT_H, STRATA_TOP, STRATA_H = 500, 26, 148
-local SHAFT_TOP = 276
+local SHAFT_TOP = HudScreen.Left.ShaftTop
 local MIN_FIT = 0.5
 
 local function frame(parent: Instance, name: string, w: number, h: number): Frame
@@ -215,7 +215,7 @@ function HudView.new(parent: Instance, metrics: HudScreen.Metrics)
 		local questScale = quest:FindFirstChildOfClass("UIScale")
 		local s = if questScale then questScale.Scale else 1
 		local width = quest.Size.X.Offset * s
-		local below = quest.Position.Y.Offset + quest.Size.Y.Offset * s + (if m then 4 else 8)
+		local below = quest.Position.Y.Offset + quest.Size.Y.Offset * s + (if m then 4 else HudScreen.Left.Gap)
 		require(script.Parent.FeverView).mount(root, UDim2.fromOffset(quest.Position.X.Offset, below), width, m)
 	end
 

@@ -50,4 +50,15 @@ return {
 		t.truthy(math.abs(portal.Z - center.Z) < 12)
 		t.truthy(math.abs(chest.X - center.X) < 12)
 	end,
+	["la boca del pozo más cercano queda al nivel de la plataforma"] = function(t)
+		for _, slot in { 1, 3 } do
+			local mouth = L.mouthNear(L.platformPosition(slot))
+			t.eq(mouth, L.slotOrigin(slot) + Vector3.new(0, 12, 0), "espacio " .. slot)
+		end
+	end,
+	["se distingue estar en la plataforma de estar sobre los bloques"] = function(t)
+		t.eq(L.onPlatform(L.platformPosition(1).Y), true)
+		t.eq(L.onPlatform(L.standPosition(1, 1).Y), false)
+		t.eq(L.onPlatform(L.standPosition(1, 9).Y), false)
+	end,
 }
