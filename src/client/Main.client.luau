@@ -41,4 +41,5 @@ task.spawn(require(script.Parent.Leaderboard).start)
 -- El menú de admin (modo prueba) solo existe en Studio; el servidor tampoco crea su remote fuera de Studio.
 if game:GetService("RunService"):IsStudio() then
 	require(script.Parent.AdminPanel).start()
+	require(script.Parent.BossView).start() -- pelea de prueba, se abre desde ese menú
 end

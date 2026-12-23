@@ -329,6 +329,27 @@ function TravelService.leavePit(player: Player, state: PlayerState.State)
 	PlayerState.publish(player, state)
 end
 
+-- Saca al jugador del pozo y lo lleva a un punto que "prepare" arma (la arena de un jefe).
+function TravelService.toPoint(player: Player, state: PlayerState.State, prepare: () -> Vector3): TravelResult
+	if not TravelService.ensureSlot(state) then
+		return "NoSlot"
+	end
+	if not TravelService.tryBegin(state) then
+		return "Busy"
+	end
+	local release = hold(player)
+	local ok, err = pcall(function()
+		TravelService.leavePit(player, state)
+		moveTo(player, CFrame.new(prepare()) * CFrame.Angles(0, math.pi, 0)) -- mirando a +Z
+	end)
+	release()
+	TravelService.finish(state)
+	if not ok then
+		warn("Fallo al viajar: " .. tostring(err))
+	end
+	return "Ok"
+end
+
 function TravelService.toSpawn(player: Player, state: PlayerState.State): TravelResult
 	if not TravelService.tryBegin(state) then
 		return "Busy"

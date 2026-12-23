@@ -756,6 +756,8 @@ end
 
 -- Menú de admin (modo prueba): el remote solo existe en Studio, así que no hay nada que usar en el juego publicado.
 if RunService:IsStudio() then
+	local BossService = require(script.Parent.BossService)
+	BossService.init() -- pelea de prueba contra Brumito: solo desde este menú
 
 	Remotes.get("Admin").OnServerEvent:Connect(function(player: Player, action: any, arg: any)
 		local state = PlayerState.get(player)
@@ -809,6 +811,18 @@ if RunService:IsStudio() then
 				PlayerState.publish(player, state)
 			else
 				Notify:FireClient(player, reason)
+			end
+		elseif action == "Boss" then
+			if not state.testMode then
+				Notify:FireClient(player, "NotOn")
+				return
+			end
+			if arg ~= 1 and arg ~= 2 and arg ~= 3 then
+				return
+			end
+			local result = BossService.start(player, state, arg)
+			if result ~= "Ok" then
+				Notify:FireClient(player, result)
 			end
 		elseif action == "Bottom" then
 			if not state.testMode then
