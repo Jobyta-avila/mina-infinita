@@ -421,4 +421,14 @@ return {
 		t.eq(F.canDigLayer(7, 5), true)
 		t.eq(F.canDigLayer(8, 5), false)
 	end,
+	["el dinero de arranque vale unos mil bloques de la primera capa del pozo"] = function(t)
+		local before = 0
+		for p = 2, 10 do
+			local def = Config.Pits[p]
+			local blocks = def.startMoney / def.ores[1].reward
+			t.truthy(blocks >= 500 and blocks <= 3000, string.format("Pozo %d: %.0f bloques", p, blocks))
+			t.truthy(def.startMoney > before, "Pozo " .. p .. ": no baja respecto al anterior")
+			before = def.startMoney
+		end
+	end,
 }

@@ -1,53 +1,70 @@
 --!strict
--- Panel del stand de skins: pestañas Cascos y Mochilas, una fila por pieza con su vista 3D girando y un botón.
--- Solo muestra y pide: el servidor decide qué tiene cada jugador (atributo Cosmetics) y qué lleva puesto.
+-- Stand de skins: secciones Cascos, Mochilas y Mascotas, un probador con el personaje del jugador y un solo botón que
+-- equipa, quita o compra la pieza elegida. Solo muestra y pide: el servidor decide qué tiene cada jugador (atributo
+-- Cosmetics) y qué lleva puesto (EquippedHat, EquippedBack, EquippedPet).
+-- El dibujo está en SkinView.luau; aquí quedan las reglas de siempre y los pedidos.
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CosmeticConfig = require(Shared.CosmeticConfig)
 local Cosmetics = require(Shared.Cosmetics)
 local Remotes = require(Shared.Remotes)
-local UiStyle = require(Shared.UiStyle)
+local HudScreen = require(script.Parent.HudScreen)
+local HudView = require(script.Parent.HudView)
+local SkinView = require(script.Parent.SkinView)
 
 local player = Players.LocalPlayer
 
 local STAND_TAG = "SkinStand"
 local CLOSE_DISTANCE = 16
-local SPIN_SPEED = math.rad(45) -- grados por segundo
-local TEXT_COLOR = Color3.new(1, 1, 1)
+local ANSWER_TIMEOUT = 5 -- si lo puesto no cambia, el botón deja de esperar
+local BUY_TIMEOUT = 15 -- por si Roblox no avisa que cerró su ventana de compra
 local TABS = {
-	{ slot = "Hat", text = "Cascos" },
-	{ slot = "Back", text = "Mochilas" },
-	{ slot = "Pet", text = "Mascotas" },
+	{ slot = "Hat", name = "Cascos", icon = "Acc_Hat_ClassicMiner" },
+	{ slot = "Back", name = "Mochilas", icon = "Acc_Backpack_Explorer" },
+	{ slot = "Pet", name = "Mascotas", icon = "Pet_Mole" },
+}
+-- Piezas con nombre femenino: "Puesta", "Tuya".
+local FEMININE = {
+	Acc_Hat_CrystalCrown = true,
+	Acc_Backpack_Explorer = true,
+	Acc_Backpack_CrystalBasket = true,
+	Acc_Backpack_CosmicCore = true,
+}
+local SOURCE = {
+	Prestige = "Se gana con tu primer prestigio",
+	Pit10 = "Se gana al llegar al Pozo 10",
+	Boss5 = "Se gana al vencer a Brumito",
+	Pass = "Pase de Roblox",
+	Free = "Gratis",
 }
 
-type Row = {
-	item: CosmeticConfig.Item,
-	frame: ImageLabel,
-	button: ImageButton,
-	lock: GuiObject,
-	model: Model?,
-	center: Vector3,
-	distance: number,
-	camera: Camera,
+export type Status = {
+	cosmetics: any, -- atributo Cosmetics: lista JSON de ids
+	worn: { [string]: any }, -- atributos Equipped…, por ranura
+	tab: string,
+	selected: { [string]: string }, -- la última pieza elegida en cada sección
+	prices: { [string]: number }, -- precio de Roblox para este jugador, por id
 }
 
--- Lo que el jugador tiene, según el atributo Cosmetics (lista JSON de ids).
-local function ownedSet(): { [string]: boolean }
+local SkinStand = {}
+
+local function ownedSet(raw: any): { [string]: boolean }
 	local set = {}
-	local raw = player:GetAttribute("Cosmetics")
 	if typeof(raw) == "string" then
 		local ok, list = pcall(HttpService.JSONDecode, HttpService, raw)
 		if ok and typeof(list) == "table" then
 			for _, id in list do
-				if typeof(id) == "string" then
+				if typeof(id) == "string" and CosmeticConfig.byId[id] then
 					set[id] = true
 				end
 			end
@@ -56,33 +73,111 @@ local function ownedSet(): { [string]: boolean }
 	return set
 end
 
--- Copia anclada de la pieza para la vista 3D: las partes sueltas en un Model, sin soldaduras ni Attachments.
-local function previewModel(id: string): Model?
-	local folder = ReplicatedStorage:FindFirstChild("Cosmetics")
-	local template = folder and folder:FindFirstChild(id)
-	if not template then
-		return nil
+function SkinStand.read(s: Status): SkinView.Data
+	local owned = ownedSet(s.cosmetics)
+	local slot = if table.find(CosmeticConfig.Slots, s.tab :: any) then s.tab else "Hat"
+
+	local function stateOf(item: CosmeticConfig.Item): SkinView.State
+		if owned[item.id] then
+			return if s.worn[item.slot] == item.id then "on" else "own"
+		elseif item.unlock == "Pass" then
+			return if item.gamePassId > 0 then "pass" else "soon"
+		end
+		return "lock"
 	end
-	local copy = template:Clone()
-	local model = Instance.new("Model")
-	for _, d in copy:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Anchored = true
+	local function tagOf(item: CosmeticConfig.Item, state: SkinView.State): string
+		local fem = FEMININE[item.id]
+		if state == "on" then
+			return if fem then "Puesta" else "Puesto"
+		elseif state == "own" then
+			return if fem then "Tuya" else "Tuyo"
+		elseif state == "pass" then
+			return Cosmetics.priceText(item, s.prices[item.id])
+		elseif state == "soon" then
+			return "Próximamente"
+		elseif item.unlock == "Boss5" then
+			return "Vence a Brumito" -- el texto entero va en el botón
+		end
+		return Cosmetics.lockText(item.id) or "Bloqueada"
+	end
+
+	local tabs: { SkinView.Tab } = {}
+	local cards: { SkinView.Card } = {}
+	local count = 0
+	for _, t in TABS do
+		local found, total = 0, 0
+		for _, item in CosmeticConfig.items do
+			if item.slot == t.slot then
+				total += 1
+				if owned[item.id] then
+					found += 1
+				end
+				if t.slot == slot then
+					local state = stateOf(item)
+					table.insert(cards, { id = item.id, name = item.name, state = state, tag = tagOf(item, state) })
+				end
+			end
+		end
+		count += found
+		table.insert(tabs, { slot = t.slot, name = t.name, icon = t.icon, found = found, total = total })
+	end
+
+	-- La elegida: la última de esta sección, si no la puesta y si no la primera.
+	local item = CosmeticConfig.byId[s.selected[slot] or ""]
+	if not item or item.slot ~= slot then
+		item = CosmeticConfig.byId[if typeof(s.worn[slot]) == "string" then s.worn[slot] else ""]
+	end
+	if not item or item.slot ~= slot then
+		item = CosmeticConfig.byId[cards[1].id]
+	end
+	local state = stateOf(item)
+	local fem = FEMININE[item.id]
+	local it = if fem then "la" else "lo"
+	local action, detail
+	if state == "on" then
+		action, detail = if fem then "Equipada" else "Equipado", "Pulsa para quitar" .. it
+	elseif state == "own" then
+		action, detail = "Equipar", ""
+	elseif state == "pass" then
+		action, detail = "Comprar por " .. Cosmetics.priceText(item, s.prices[item.id]), "Roblox te pide confirmar"
+	elseif state == "soon" then
+		action, detail = "Próximamente", ""
+	else
+		action, detail = if fem then "Bloqueada" else "Bloqueado", Cosmetics.lockText(item.id) or ""
+	end
+
+	-- Lo que se ve en el probador: lo que lleva puesto, con la elegida en su ranura.
+	local look = { Hat = "", Back = "", Pet = "" }
+	for _, name in CosmeticConfig.Slots do
+		local id = s.worn[name]
+		if typeof(id) == "string" and owned[id] then
+			(look :: any)[name] = id
 		end
 	end
-	for _, child in copy:GetChildren() do
-		if child:IsA("BasePart") then
-			child.Parent = model
-		end
-	end
-	copy:Destroy()
-	return model
+	(look :: any)[slot] = item.id
+
+	return {
+		count = count,
+		total = #CosmeticConfig.items,
+		tab = slot,
+		tabs = tabs,
+		cards = cards,
+		selected = {
+			id = item.id,
+			name = item.name,
+			state = state,
+			badge = if state ~= "on" then "Probando" elseif fem then "La llevas puesta" else "Lo llevas puesto",
+			source = if owned[item.id]
+				then (if fem then "Ya es tuya" else "Ya es tuyo")
+				elseif item.unlock == "Free" and Cosmetics.lockText(item.id) then "Se gana jugando"
+				else SOURCE[item.unlock],
+			note = if slot == "Hat" then "Tapa tu pelo mientras " .. it .. " llevas" else "",
+			action = action,
+			detail = detail,
+		},
+		look = look,
+	}
 end
-
--- Precio que Roblox le cobra a este jugador por cada pase (con precios administrados cambia según la región).
-local livePrices: { [string]: number } = {}
-
-local SkinStand = {}
 
 function SkinStand.start()
 	local EquipCosmetic = Remotes.get("EquipCosmetic")
@@ -91,227 +186,142 @@ function SkinStand.start()
 	gui.Name = "StandSkins"
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	gui.ClipToDeviceSafeArea = false -- el velo llega hasta el borde
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 3
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = UiStyle.image("ModalWindow")
-	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.55, 0.8)
-	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MinSize = Vector2.new(300, 240)
-	sizeLimit.MaxSize = Vector2.new(600, 480)
-	sizeLimit.Parent = panel
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0.04, 0)
-	pad.PaddingRight = UDim.new(0.04, 0)
-	pad.PaddingTop = UDim.new(0.04, 0)
-	pad.PaddingBottom = UDim.new(0.04, 0)
-	pad.Parent = panel
-	local list = Instance.new("UIListLayout")
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0.02, 0)
-	list.Parent = panel
-	panel.Parent = gui
+	-- Precio que Roblox le cobra a este jugador por cada pase (con precios administrados cambia según la región).
+	local livePrices: { [string]: number } = {}
+	local current = "Hat"
+	local selected: { [string]: string } = {}
+	local view: any = nil
+	local builtFor = Vector2.zero
+	local openedAt: BasePart? = nil
+	local asked = 0
 
-	local header = Instance.new("Frame")
-	header.Name = "Cabecera"
-	header.LayoutOrder = 0
-	header.Size = UDim2.fromScale(1, 0.12)
-	header.BackgroundTransparency = 1
-	header.Parent = panel
-	local title = Instance.new("TextLabel")
-	title.Size = UDim2.fromScale(0.7, 1)
-	title.BackgroundTransparency = 1
-	title.Text = "Stand de skins"
-	title.TextColor3 = TEXT_COLOR
-	title.TextScaled = true
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Font = UiStyle.TitleFont
-	title.Parent = header
-	local close = UiStyle.button("Close", "Cerrar")
-	close.Name = "Cerrar"
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.fromScale(1, 0)
-	close.Size = UDim2.fromScale(0.26, 1)
-	close.Parent = header
-
-	local tabs = Instance.new("Frame")
-	tabs.Name = "Pestañas"
-	tabs.LayoutOrder = 1
-	tabs.Size = UDim2.fromScale(1, 0.11)
-	tabs.BackgroundTransparency = 1
-	tabs.Parent = panel
-	local tabsList = Instance.new("UIListLayout")
-	tabsList.FillDirection = Enum.FillDirection.Horizontal
-	tabsList.SortOrder = Enum.SortOrder.LayoutOrder
-	tabsList.Padding = UDim.new(0.02, 0)
-	tabsList.Parent = tabs
-
-	local pages: { [string]: ScrollingFrame } = {}
-	local tabButtons: { [string]: ImageButton } = {}
-	for index, tab in TABS do
-		local button = UiStyle.button("Tab", tab.text)
-		button.Name = "Tab" .. tab.text
-		button.LayoutOrder = index
-		button.Size = UDim2.fromScale(0.3, 1)
-		button.Parent = tabs
-		tabButtons[tab.slot] = button
-		local f = Instance.new("ScrollingFrame")
-		f.Name = tab.text
-		f.LayoutOrder = 2
-		f.Size = UDim2.fromScale(1, 0.7)
-		f.BackgroundTransparency = 1
-		f.BorderSizePixel = 0
-		f.ScrollBarThickness = 4
-		f.CanvasSize = UDim2.new()
-		f.AutomaticCanvasSize = Enum.AutomaticSize.Y
-		f.ScrollingDirection = Enum.ScrollingDirection.Y
-		local l = Instance.new("UIListLayout")
-		l.SortOrder = Enum.SortOrder.LayoutOrder
-		l.Padding = UDim.new(0, 6)
-		l.Parent = f
-		f.Visible = false
-		f.Parent = panel
-		pages[tab.slot] = f
-	end
-
-	local rows: { Row } = {}
-	for index, item in CosmeticConfig.items do
-		local frame = UiStyle.image("RowUnlocked")
-		frame.Name = item.id
-		frame.LayoutOrder = index
-		frame.Size = UDim2.new(1, 0, 0, 72)
-		frame.Parent = pages[item.slot]
-
-		local view = Instance.new("ViewportFrame")
-		view.Name = "Vista"
-		view.Position = UDim2.new(0, 8, 0.5, 0)
-		view.AnchorPoint = Vector2.new(0, 0.5)
-		view.Size = UDim2.fromOffset(62, 62)
-		view.BackgroundTransparency = 1
-		view.Ambient = Color3.fromRGB(170, 170, 170)
-		view.LightColor = Color3.fromRGB(255, 255, 255)
-		view.LightDirection = Vector3.new(-1, -1, -1)
-		view.Parent = frame
-		local camera = Instance.new("Camera")
-		camera.FieldOfView = 30
-		camera.Parent = view
-		view.CurrentCamera = camera
-		local model = previewModel(item.id)
-		local center, distance = Vector3.zero, 4
-		if model then
-			model.Parent = view
-			local cf, size = model:GetBoundingBox()
-			center = cf.Position
-			distance = size.Magnitude * 1.9
-		end
-
-		local name = Instance.new("TextLabel")
-		name.Name = "Nombre"
-		name.Position = UDim2.new(0, 80, 0, 4)
-		name.Size = UDim2.new(0.6, -80, 1, -8)
-		name.BackgroundTransparency = 1
-		name.Text = item.name
-		name.TextColor3 = TEXT_COLOR
-		name.TextSize = 15
-		name.TextWrapped = true
-		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.Font = UiStyle.Font
-		name.Parent = frame
-
-		local button = UiStyle.button("Primary", "Equipar")
-		button.Name = "Boton"
-		button.AnchorPoint = Vector2.new(1, 0.5)
-		button.Position = UDim2.new(1, -8, 0.5, 0)
-		button.Size = UDim2.new(0.36, 0, 0, 42)
-		button.Parent = frame
-
-		local lock = UiStyle.lockIcon()
-		lock.AnchorPoint = Vector2.new(1, 0.5)
-		lock.Position = UDim2.new(0.64, -12, 0.5, 0)
-		lock.Size = UDim2.fromOffset(26, 26)
-		lock.Visible = false
-		lock.Parent = frame
-
-		local row: Row = {
-			item = item, frame = frame, button = button, lock = lock, model = model,
-			center = center, distance = distance, camera = camera,
-		}
-		table.insert(rows, row)
-
-		button.Activated:Connect(function()
-			local owned = ownedSet()
-			local attr = "Equipped" .. item.slot
-			if owned[item.id] then
-				local worn = player:GetAttribute(attr) == item.id
-				EquipCosmetic:FireServer(item.slot, if worn then "" else item.id)
-			elseif item.unlock == "Pass" and item.gamePassId > 0 then
-				MarketplaceService:PromptGamePassPurchase(player, item.gamePassId)
-			end
-		end)
+	local function read(): SkinView.Data
+		return SkinStand.read({
+			cosmetics = player:GetAttribute("Cosmetics"),
+			worn = {
+				Hat = player:GetAttribute("EquippedHat"),
+				Back = player:GetAttribute("EquippedBack"),
+				Pet = player:GetAttribute("EquippedPet"),
+			},
+			tab = current,
+			selected = selected,
+			prices = livePrices,
+		})
 	end
 
 	local function refresh()
-		local owned = ownedSet()
-		for _, row in rows do
-			local item = row.item
-			local attr = "Equipped" .. item.slot
-			local has = owned[item.id] == true
-			local locked = not has and item.unlock ~= "Pass"
-			row.lock.Visible = locked
-			UiStyle.setKind(row.frame, if locked then "RowLocked" else "RowUnlocked")
-			if has and player:GetAttribute(attr) == item.id then
-				UiStyle.setText(row.button, "Equipado")
-				UiStyle.setKind(row.button, "Bought")
-			elseif has then
-				UiStyle.setText(row.button, "Equipar")
-				UiStyle.setKind(row.button, "Primary")
-			elseif item.unlock == "Pass" and item.gamePassId > 0 then
-				UiStyle.setText(row.button, Cosmetics.priceText(item, livePrices[item.id]))
-				UiStyle.setKind(row.button, "Primary")
-			elseif item.unlock == "Pass" then
-				UiStyle.setText(row.button, "Próximamente")
-				UiStyle.setKind(row.button, "Disabled")
-			else
-				UiStyle.setText(row.button, Cosmetics.lockText(item.id) or "Bloqueada")
-				UiStyle.setKind(row.button, "Disabled")
+		if not view then
+			return
+		end
+		local data = read()
+		local now = data.selected
+		if view.waiting and (now.id ~= view.askedId or now.state ~= view.askedState) then
+			view:setWaiting(nil)
+			if now.state == "on" then
+				view:wore(view.askedState == "pass")
 			end
+		end
+		view:render(data)
+	end
+
+	local function stopWaiting()
+		asked += 1
+		if view and view.waiting then
+			view:setWaiting(nil)
+			refresh()
 		end
 	end
 
-	local function showTab(slot: string)
-		for s, page in pages do
-			page.Visible = s == slot
-			UiStyle.setKind(tabButtons[s], if s == slot then "TabActive" else "Tab")
+	local function closeMenu()
+		local old = view
+		view = nil
+		openedAt = nil
+		if not old then
+			return
 		end
-	end
-	for slot, button in tabButtons do
-		button.Activated:Connect(function()
-			showTab(slot)
+		HudView.setCovered(nil)
+		local focused = GuiService.SelectedObject
+		if focused and focused:IsDescendantOf(gui) then
+			GuiService.SelectedObject = nil
+		end
+		old:close(function()
+			if not view then
+				gui.Enabled = false
+			end
 		end)
 	end
 
-	local openedAt: BasePart? = nil
-	local function closePanel()
-		openedAt = nil
-		gui.Enabled = false
+	local function pickTab(slot: string)
+		if not view or view.waiting or slot == current then
+			return
+		end
+		current = slot
+		view:render(read())
+		view:switched()
 	end
-	close.Activated:Connect(closePanel)
 
-	ProximityPromptService.PromptTriggered:Connect(function(prompt)
-		local stand = prompt.Parent
-		if stand and stand:IsA("BasePart") and CollectionService:HasTag(stand, STAND_TAG) then
-			openedAt = stand
-			showTab("Hat")
-			refresh()
-			gui.Enabled = true
+	local function pick(id: string)
+		if not view or view.waiting then
+			return
+		end
+		selected[current] = id
+		view:render(read())
+		view:picked(id)
+	end
+
+	-- El único botón: equipa, quita o abre la compra de Roblox.
+	local function main()
+		if not view or view.waiting then
+			return
+		end
+		local now = read().selected
+		if now.state == "lock" or now.state == "soon" then
+			view:refuse("main", false)
+			return
+		end
+		local item = CosmeticConfig.byId[now.id]
+		local buying = now.state == "pass"
+		selected[current] = now.id -- al quitarla, sigue elegida
+		asked += 1
+		local mine = asked
+		view.askedId, view.askedState = now.id, now.state
+		view.waitText = if buying then "Abriendo compra…" elseif now.state == "on" then "Quitando…" else "Equipando…"
+		view:setWaiting("main")
+		view:render(read())
+		if buying then
+			MarketplaceService:PromptGamePassPurchase(player, item.gamePassId)
+		else
+			EquipCosmetic:FireServer(item.slot, if now.state == "on" then "" else item.id)
+		end
+		task.delay(if buying then BUY_TIMEOUT else ANSWER_TIMEOUT, function()
+			if mine == asked then
+				stopWaiting()
+			end
+		end)
+	end
+
+	-- Compra cancelada: el botón vuelve al momento. Si se compró, espera a que el servidor entregue la pieza.
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(who, _, purchased)
+		if who == player and not purchased then
+			stopWaiting()
 		end
 	end)
 
-	-- Pide a Roblox el precio de cada pase para este jugador. Si falla, el botón muestra el de la config y se vuelve
-	-- a intentar la próxima vez que se abre el stand.
+	local function build()
+		builtFor = gui.AbsoluteSize
+		local data = read()
+		view = SkinView.new(gui, data, { tab = pickTab, pick = pick, main = main, close = closeMenu })
+		view:render(data)
+	end
+
+	-- Pide a Roblox el precio de cada pase para este jugador. Si falla, se muestra el de la config y se vuelve a
+	-- intentar la próxima vez que se abre el stand.
 	local loadingPrices = false
 	local function loadPrices()
 		if loadingPrices then
@@ -329,38 +339,81 @@ function SkinStand.start()
 			end
 		end
 		loadingPrices = false
-		if gui.Enabled then
-			refresh()
-		end
+		refresh()
 	end
 	task.spawn(loadPrices)
-	ProximityPromptService.PromptTriggered:Connect(function(prompt)
-		if prompt.Parent and CollectionService:HasTag(prompt.Parent, STAND_TAG) then
-			task.spawn(loadPrices)
-		end
-	end)
 
-	player.AttributeChanged:Connect(function(attr)
-		if gui.Enabled and (attr == "Cosmetics" or attr == "EquippedHat" or attr == "EquippedBack" or attr == "EquippedPet") then
-			refresh()
-		end
-	end)
-
-	-- Las piezas giran mientras el panel está abierto; se cierra solo al alejarse del stand.
-	local angle = 0
-	RunService.RenderStepped:Connect(function(dt)
-		if not openedAt then
+	local function open(stand: BasePart)
+		if view then
 			return
 		end
-		angle += dt * SPIN_SPEED
-		for _, row in rows do
-			local offset = CFrame.Angles(0, angle, 0) * CFrame.Angles(math.rad(-18), 0, 0)
-			row.camera.CFrame = CFrame.new(row.center) * offset * CFrame.new(0, 0, row.distance)
+		openedAt = stand
+		current = "Hat"
+		table.clear(selected)
+		gui.Enabled = true
+		HudView.setCovered("Skins")
+		build()
+		view:open()
+		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then
+			view:focus()
+		end
+		task.spawn(loadPrices)
+	end
+
+	ProximityPromptService.PromptTriggered:Connect(function(prompt)
+		local stand = prompt.Parent
+		if stand and stand:IsA("BasePart") and CollectionService:HasTag(stand, STAND_TAG) then
+			open(stand)
+		end
+	end)
+
+	-- Piezas y lo puesto llegan como atributos; se redibuja una vez por tanda.
+	local queued = false
+	player.AttributeChanged:Connect(function(name)
+		if queued or not (name == "Cosmetics" or name == "EquippedHat" or name == "EquippedBack" or name == "EquippedPet") then
+			return
+		end
+		queued = true
+		task.defer(function()
+			queued = false
+			refresh()
+		end)
+	end)
+
+	-- Al girar el teléfono o cambiar el tamaño de la ventana, el menú se rehace.
+	local function rebuild()
+		if view and not view.waiting then
+			local focused = GuiService.SelectedObject ~= nil and GuiService.SelectedObject:IsDescendantOf(gui)
+			view:destroy()
+			build()
+			if focused then
+				view:focus()
+			end
+		end
+	end
+	HudScreen.onChange(rebuild)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if gui.AbsoluteSize ~= builtFor then
+			rebuild()
+		end
+	end)
+
+	UserInputService.InputBegan:Connect(function(input)
+		if view and input.KeyCode == Enum.KeyCode.ButtonB then
+			closeMenu()
+		end
+	end)
+
+	-- Se cierra solo al alejarse del stand.
+	RunService.Heartbeat:Connect(function()
+		local stand = openedAt
+		if not stand then
+			return
 		end
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if not root or not root:IsA("BasePart") or (root.Position - openedAt.Position).Magnitude > CLOSE_DISTANCE then
-			closePanel()
+		if not root or not root:IsA("BasePart") or (root.Position - stand.Position).Magnitude > CLOSE_DISTANCE then
+			closeMenu()
 		end
 	end)
 end

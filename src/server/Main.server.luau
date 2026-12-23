@@ -80,7 +80,9 @@ if chestModel and chestModel:IsA("Model") and not ReplicatedStorage:FindFirstChi
 	art.Parent = ReplicatedStorage
 end
 
-local function announce(player: Player, pay: Excavation.Pay?, pos: Vector3?)
+-- Premio de Excavation ya sumado al estado: se registra y se avisa al jugador.
+local function announce(player: Player, state: PlayerState.State, pay: Excavation.Pay?, pos: Vector3?)
+	Analytics.quickPaid(player, state, pay)
 	if pay and (pay.completed > 0 or pay.chest) then
 		Notify:FireClient(player,"QuickReward",pay,pos)
 	end
@@ -127,7 +129,8 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 		return
 	end
 	if result == "Broken" then
-		announce(player, Excavation.mined(state,position,oreId,buried,1+#report.hits,report.kind~=nil), position)
+		Analytics.specialPaid(player, state, report) -- antes de Excavation, que suma lo suyo al saldo
+		announce(player, state, Excavation.mined(state,position,oreId,buried,1+#report.hits,report.kind~=nil), position)
 		if Rescue.mined(state,position,marked,1+#report.hits) then
 			Notify:FireClient(player,"MoleFreed",state.equippedPet=="Pet_Mole",position)
 		end
@@ -202,7 +205,7 @@ Remotes.get("BuyUpgrade").OnServerEvent:Connect(function(player: Player, stat: a
 	if ok then
 		Analytics.moneyOut(player, state, moneyBefore - state.money, TxShop, "Mejora_" .. tostring(stat))
 		Analytics.onboard(player, state, Analytics.Step.FirstUpgrade)
-		announce(player, Excavation.action(state,"upgrade"),nil)
+		announce(player, state, Excavation.action(state,"upgrade"),nil)
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Upgraded", stat)
 	else
@@ -627,7 +630,7 @@ Prompts.setup({
 		end
 		local earned = ShopService.sell(state)
 		Analytics.sold(player, state, earned)
-		if earned > 0 then announce(player, Excavation.action(state,"sold"),nil) end
+		if earned > 0 then announce(player, state, Excavation.action(state,"sold"),nil) end
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "Sold", earned)
 	end,

@@ -490,4 +490,82 @@ return {
 			Analytics.feedback(player, st, "shown")
 		end, s), 0)
 	end,
+	["los bloques especiales registran lo que pagan"] = function(t)
+		local Special = require(Server.SpecialBlocks)
+		local calls = capture(function(player, s)
+			for _, kind in { "Gold", "Crystal", "Rainbow" } do
+				local report = { hits = {} }
+				Special.reward(s, "Roca", kind, 100, report)
+				Analytics.specialPaid(player, s, report)
+			end
+			t.eq(s.money, 4)
+			t.eq(s.crystals, 1)
+		end)
+		local eco = ofKind(calls, "Economy")
+		t.eq(#eco, 2, "el arcoíris no paga")
+		t.eq(eco[1].args[2], Enum.AnalyticsEconomyFlowType.Source)
+		t.eq(eco[1].args[3], "Monedas")
+		t.eq(eco[1].args[4], 4)
+		t.eq(eco[1].args[5], 4, "saldo")
+		t.eq(eco[1].args[6], "Gameplay")
+		t.eq(eco[1].args[7], "Bloque_Dorado")
+		t.eq(eco[2].args[3], "Cristales")
+		t.eq(eco[2].args[4], 1)
+		t.eq(eco[2].args[5], 1)
+		t.eq(eco[2].args[7], "Bloque_Cristal")
+	end,
+	["el cofre enterrado y la misión se registran por separado con su saldo"] = function(t)
+		local calls = capture(function(player, s)
+			s.money = 125
+			s.crystals = 7
+			Analytics.quickPaid(player, s, { completed = 2, coins = 25, crystals = 1, chest = 60, gem = true })
+		end)
+		local eco = ofKind(calls, "Economy")
+		t.eq(#eco, 4)
+		local seen = {}
+		for _, c in eco do
+			t.eq(c.args[2], Enum.AnalyticsEconomyFlowType.Source)
+			t.eq(c.args[6], "Gameplay")
+			table.insert(seen, table.concat({ c.args[3], c.args[7], c.args[4], c.args[5] }, " "))
+		end
+		t.eq(
+			table.concat(seen, ", "),
+			"Monedas Cofre_Enterrado 60 100, Monedas Mision_Rapida 25 125, Cristales Cofre_Enterrado 1 6, Cristales Mision_Rapida 1 7"
+		)
+	end,
+	["sin premio no se registra nada"] = function(t)
+		t.eq(#capture(function(player, s)
+			Analytics.quickPaid(player, s, nil)
+			Analytics.quickPaid(player, s, { completed = 0, coins = 0, crystals = 0 })
+			Analytics.specialPaid(player, s, { hits = {} })
+		end), 0)
+	end,
+	["los premios de excavar en modo prueba no se registran"] = function(t)
+		local s = joined()
+		s.testMode = true
+		t.eq(#capture(function(player, st)
+			Analytics.quickPaid(player, st, { completed = 1, coins = 15, crystals = 1 })
+			Analytics.specialPaid(player, st, { hits = {}, reward = "Gold", bonus = 4 })
+		end, s), 0)
+	end,
+	["lo registrado al excavar suma lo mismo que recibe el jugador"] = function(t)
+		local Dig = require(Server.Excavation)
+		local s = joined()
+		s.pit = 1
+		local calls = capture(function(player, st)
+			for _ = 1, 4 do -- el cuarto cofre trae cristal
+				Analytics.quickPaid(player, st, Dig.mined(st, Vector3.zero, "Roca", false, st.quests.need, true))
+				Analytics.quickPaid(player, st, Dig.mined(st, Vector3.zero, "Roca", true, 1, true))
+				Analytics.quickPaid(player, st, Dig.action(st, "sold"))
+				Analytics.quickPaid(player, st, Dig.action(st, "upgrade"))
+			end
+		end, s)
+		local sum = { Monedas = 0, Cristales = 0 }
+		for _, c in ofKind(calls, "Economy") do
+			sum[c.args[3]] += c.args[4]
+		end
+		t.truthy(s.money > 0 and s.crystals > 0)
+		t.eq(sum.Monedas, s.money)
+		t.eq(sum.Cristales, s.crystals)
+	end,
 }
