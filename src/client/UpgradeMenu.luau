@@ -214,7 +214,7 @@ function UpgradeMenu.start()
 			return
 		end
 		gui.Enabled = true
-		HudView.setCovered("Dinero")
+		HudView.setCovered("Dinero", closeMenu)
 		build()
 		view:open()
 		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then

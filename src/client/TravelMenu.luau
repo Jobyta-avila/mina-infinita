@@ -202,7 +202,7 @@ function TravelMenu.start(openButton: ImageButton)
 		end
 		gui.Enabled = true
 		-- Sin contador propio: solo se esconden la barra de objetos y la lámpara, que tapaban la última fila.
-		HudView.setCovered("Viajar")
+		HudView.setCovered("Viajar", closeMenu)
 		build()
 		view:open()
 		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then

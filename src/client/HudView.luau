@@ -9,6 +9,7 @@ local StarterGui = game:GetService("StarterGui")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
+local OpenWindow = require(Shared.OpenWindow)
 local HudScreen = require(script.Parent.HudScreen)
 local VetaArt = require(script.Parent.VetaArt)
 
@@ -105,9 +106,16 @@ HudView.thousands = thousands
 
 -- Mientras una ventana con su propio contador ("Dinero", "Cristales" o "Mochila") está abierta, ese contador y el letrero
 -- del lugar se esconden.
+-- `close` cierra la ventana que se abre: si había otra, se cierra antes (dos juntas quedaban encimadas).
 local covered: string? = nil
+local window = OpenWindow.new()
 local current: any = nil
-function HudView.setCovered(chip: string?)
+function HudView.setCovered(chip: string?, close: (() -> ())?)
+	if chip and close then
+		window:take(close)
+	else
+		window:clear()
+	end
 	covered = chip
 	-- La barra de objetos de Roblox va siempre por encima y tapaba los botones de abajo del menú. Se esconde con la
 	-- casilla de la lámpara, que además se quedaba con el foco del mando.

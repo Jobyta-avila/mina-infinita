@@ -351,7 +351,7 @@ function SkinStand.start()
 		current = "Hat"
 		table.clear(selected)
 		gui.Enabled = true
-		HudView.setCovered("Skins")
+		HudView.setCovered("Skins", closeMenu)
 		build()
 		view:open()
 		if HudScreen.current().tenFoot or string.find(UserInputService:GetLastInputType().Name, "^Gamepad") then
