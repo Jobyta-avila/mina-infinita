@@ -1,0 +1,8 @@
+// node shot.js <carpeta de salida> [nombre...]: dibuja las pantallas para revisarlas (en paralelo, de 4 en 4)
+const fs=require('fs'),{execFile}=require('child_process'),J=require('./menu.js'),R=require('./res.js'),out=process.argv[2],only=process.argv.slice(3),S=J.state;
+const E=['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','C:/Program Files/Google/Chrome/Application/chrome.exe'].find(f=>fs.existsSync(f));
+const T=[['pc1','pc',S({sel:'Pet_IceFox'})],['pc2','pc',S({tab:'Hat'})],['pc3','consola',S({tab:'Back',sel:'Backpack_CosmicCore',focus:'Backpack_CosmicCore'})],['pc4','pc',S({sel:'Pet_MiniBrumito'})],
+['mov1','movil',S({sel:'Pet_IceFox'}),2],['mov2','movil',S({tab:'Hat',sel:'Hat_CrystalCrown'}),2],['mov3','movil',S({tab:'Back',sel:'Backpack_Explorer'}),2],['ver1','vertical',S(),1.6],['ver2','vertical',S({tab:'Hat',sel:'Hat_Explorer'}),1.6],['ver3','vertical',S({tab:'Back',sel:'Backpack_MagmaTank'}),1.6]].filter(t=>!only.length||only.includes(t[0]));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const go=async([n,dev,s,k=1])=>{const[w,h]=J.SIZE[dev],png=`${out}/${n}.png`;fs.rmSync(png,{force:true});fs.writeFileSync(`${out}/${n}.html`,`<meta charset="utf-8"><style>${R.font}body{margin:0}</style>`+R.fill(J.screenSvg(dev,s)));await new Promise(r=>execFile(E,['--headless=new','--disable-gpu','--hide-scrollbars',`--user-data-dir=${out}/prof-${n}`,`--force-device-scale-factor=${k}`,`--window-size=${Math.max(w,600)},${h}`,`--screenshot=${png}`,`file:///${out}/${n}.html`],()=>r()));for(let i=0;!fs.existsSync(png)&&i<100;i++)await wait(200);if(!fs.existsSync(png))console.log('sin captura',n)};
+(async()=>{const q=[...T];await Promise.all([1,2,3,4].map(async()=>{while(q.length)await go(q.shift())}))})();

@@ -8,7 +8,7 @@ const libFile = path.join(SRC, 'fuente/lib.js'), mod = { exports: {} };
 new Function('module', fs.readFileSync(libFile, 'utf8').replace('const api = {', 'const api = { slab, inset, shard, badge, pts, pg, ink, PITS, '))(mod);
 const { slab, inset, shard, badge, pts, pg, ink, PITS } = mod.exports;
 const I = '#241D30', STD = '#2A2539', ST = '#4A4363', STL = '#6C6285', SH = '#1C1728', W = '#FFFFFF', FULL = '#F58D92';
-const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [], Opinion: [], Jefe: [] };
+const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [], Opinion: [], Jefe: [], Skins: [] };
 // add(lámina, nombre, escala, x, y, ancho, alto, svg): x,y,ancho,alto = zona de la pieza, en medidas de diseño.
 const add = (s, n, k, x, y, w, h, svg, slice) => sheets[s].push({ n, k, x, y, w, h, svg, slice });
 const P = 4;
@@ -213,6 +213,23 @@ add('Opinion', 'ico_opinar', 1, 0, 0, 236, 236, pic(path.join(ROOT, 'assets/ui/p
     add('Jefe', 'JefeVidaNo' + q, 4, -o, -o, g + 2 * o, h + 2 * o, `<path d="${d}" fill="${SH}" ${ink(o)}/>`);
   }
   for (const i of ['brumito', 'brumito_cansado', 'corazon', 'corazon_vacio', 'puno', 'tempano']) add('Jefe', 'ico_' + i, 1, 0, 0, 176, 176, pic(path.join(JEF, `ico_${i}.png`), 176)); }
+
+// Stand de skins: las 13 piezas (fotos de los modelos del juego: assets/ui/propuestas-skins/fuente/recortar.py), vitrinas
+// y franjas por estado, y el probador: cabina, haz de luz y tarima. "HexFondo" va en blanco para teñirlo.
+{ const SKI = path.join(ROOT, 'assets/ui/propuestas-skins/iconos');
+  for (const f of fs.readdirSync(SKI).filter((f) => /^pz_/.test(f)).sort()) { const z = /^pz_Hat/.test(f) ? 236 : 196; add('Skins', f.slice(0, -4), 1, 0, 0, z, z, pic(path.join(SKI, f), z)); }
+  for (const m of [0, 1]) {
+    const q = m ? 'M' : '', k = m ? 2.5 : 1.5, sw = m ? 3 : 4, c = m ? 8 : 12, w = 60, h = 60, sl = [c + 6, c + 3, w - c - 6, h - c - 3];
+    const face = (f, a) => `<path d="${cut(0, 0, w, h, c)}" fill="${f}" ${ink(sw)}/><path d="M${c},0 H${w - c} L${w},${c} L${w - c - 4},${c * .8} H${c + 4} L0,${c} Z" fill="${a}"/>`;
+    for (const [n, f, a] of [['Puesta', '#2B4A55', '#3F7079'], ['Tuya', '#4B3D72', '#6A58A0'], ['Venta', '#403359', '#5C4A7E'], ['Falta', '#2D2740', '#3A3350']]) panel('Skins', 'Skin' + n + q, k, w, h, face(f, a), sl);
+    panel('Skins', 'Cabina' + q, k, w, h, `<path d="${cut(0, 0, w, h, c)}" fill="#2B2440" ${ink(sw)}/>`, sl);
+    const fc = m ? 5 : 8, fw = 40, fh = m ? 24 : 30;
+    for (const [n, f] of [['Puesta', '#2C6B6A'], ['Tuya', '#4A4363'], ['Venta', '#6B4A1E'], ['Falta', '#1F1A2C']]) add('Skins', 'Franja' + n + q, m ? 3 : 2, -2, -2, fw + 4, fh + 4, `<path d="${cut(0, 0, fw, fh, fc)}" fill="${f}" ${ink(m ? 2 : 3)}/>`, [fc + 2, fc + 2, fw - fc - 2, fh - fc - 2]);
+  }
+  add('Skins', 'HexFondo', 1, 0, 0, 104, 92, pg(pts(6, 52, 46, 52, 0), '#fff'));
+  add('Skins', 'HazLuz', 1, 0, 0, 100, 160, '<path d="M36,0 H64 L92,160 H8 Z" fill="#B08BFA" opacity=".16"/><path d="M43,0 H57 L74,160 H26 Z" fill="#E9C6FF" opacity=".14"/>');
+  add('Skins', 'Tarima', 1.5, -3, -30, 126, 54, `<path d="M0,0 L29,-26 H91 L120,0 L102,18 H18 Z" fill="#4A4363" ${ink(4)}/><path d="M0,0 L29,-26 H91 L120,0 Z" fill="#857AA3"/><path d="M18,9 H102" stroke="#F5C45C" stroke-width="4"/>`, [34, -10 / 3, 86, -8 / 3]);
+}
 
 // ---------- acomodo por filas y captura ----------
 const browser = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((f) => fs.existsSync(f));
