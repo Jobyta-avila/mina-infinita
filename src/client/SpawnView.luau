@@ -1,5 +1,5 @@
 --!strict
--- Primera vista: al aparecer, la cámara se pone detrás del personaje, que sale mirando a la fuente y al Museo.
+-- Primera vista: al aparecer, la cámara se pone detrás del personaje, que sale mirando a la mina (giro del SpawnLocation).
 -- Roblox conserva el giro que traía la cámara, así que sin esto se podía ver el campamento al revés.
 
 local Players = game:GetService("Players")
