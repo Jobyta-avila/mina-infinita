@@ -338,6 +338,28 @@ function Analytics.sold(player: Player, state: State, earned: number)
 	arrive(player, state, Analytics.Arrival.FirstSale)
 end
 
+-- Bloque especial roto: el dorado paga monedas y el verde un cristal en el acto (SpecialBlocks.reward).
+function Analytics.specialPaid(player: Player, state: State, report: { reward: string?, bonus: number? })
+	local tx = Enum.AnalyticsEconomyTransactionType.Gameplay
+	if report.reward == "Gold" then
+		Analytics.moneyIn(player, state, report.bonus or 0, tx, "Bloque_Dorado")
+	elseif report.reward == "Crystal" then
+		Analytics.crystalsIn(player, state, 1, tx, "Bloque_Cristal")
+	end
+end
+
+-- Cofre enterrado y misiones rápidas (Excavation). Los dos premios llegan juntos: el saldo del cofre descuenta la misión.
+function Analytics.quickPaid(player: Player, state: State, pay: { coins: number, crystals: number, chest: number?, gem: boolean? }?)
+	if not pay then
+		return
+	end
+	local tx = Enum.AnalyticsEconomyTransactionType.Gameplay
+	economy(player, state, true, Analytics.Money, pay.chest or 0, state.money - pay.coins, tx, "Cofre_Enterrado")
+	economy(player, state, true, Analytics.Money, pay.coins, state.money, tx, "Mision_Rapida")
+	economy(player, state, true, Analytics.Crystals, if pay.gem then 1 else 0, state.crystals - pay.crystals, tx, "Cofre_Enterrado")
+	economy(player, state, true, Analytics.Crystals, pay.crystals, state.crystals, tx, "Mision_Rapida")
+end
+
 -- Portal abierto: el paso del pozo en la ronda y, si es el 2, el paso del inicio.
 function Analytics.portalUnlocked(player: Player, state: State, to: number)
 	Analytics.roundPit(player, state, to)

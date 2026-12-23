@@ -25,7 +25,7 @@ export type PitDef = {
 	minPrestiges: number?, -- prestigios que pide el portal que lleva a este pozo; nil = ninguno
 	crystals: number?, -- Cristales por prestigio con este pozo como el más hondo abierto; nil = 0
 	unlockCrystals: number?, -- precio en Cristales de "Empieza en este pozo"; nil = no se puede
-	startMoney: number?, -- dinero de arranque al empezar la ronda en este pozo; nil = 0
+	startMoney: number?, -- dinero de arranque al empezar la ronda en este pozo; nil = 0. Unos mil bloques de su primera capa: con mucho más, vender no cuenta
 	article: string?, -- "el", "las"…; nil = "la" (Formulas.toPit junta "a" + "el" en "al")
 	wallColor: Color3,
 	wallMaterial: Enum.Material,
@@ -100,7 +100,7 @@ Config.Pits = {
 		minTier = 3,
 		crystals = 20,
 		unlockCrystals = 30,
-		startMoney = 3000000000,
+		startMoney = 10000000,
 		portalPrice = 0,
 		portalTo = 4,
 		chestTier = 4,
@@ -124,7 +124,7 @@ Config.Pits = {
 		minTier = 4,
 		crystals = 35,
 		unlockCrystals = 50,
-		startMoney = 3000000000000,
+		startMoney = 300000000,
 		portalPrice = 0,
 		-- Las mejoras permanentes se llenan con el primer prestigio en el Pozo 3 (tools/pacing-sim-pozo4.luau):
 		-- sin este requisito el Pozo 4 se abriría en la segunda ronda.
@@ -151,7 +151,7 @@ Config.Pits = {
 		minTier = 5,
 		crystals = 55,
 		unlockCrystals = 80,
-		startMoney = 7500000000000,
+		startMoney = 10000000000,
 		portalPrice = 0,
 		-- Igual que el Pozo 4: desde el tercer prestigio las rondas son iguales, así que el freno es un requisito.
 		minPrestiges = 8,
@@ -173,7 +173,7 @@ Config.Pits = {
 		minTier = 6,
 		crystals = 80,
 		unlockCrystals = 120,
-		startMoney = 10000000000000,
+		startMoney = 300000000000,
 		portalPrice = 0,
 		minPrestiges = 11,
 		portalTo = 7,
