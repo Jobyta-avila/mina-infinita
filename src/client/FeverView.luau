@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local cfg = require(Shared.Config).Fever
 local powerFactor = require(Shared.Config).Special.Power
 local Fever = require(Shared.Fever)
+local Boosts = require(Shared.Boosts)
 local Art = require(script.Parent.VetaArt)
 local Screen = require(script.Parent.HudScreen)
 local Music = require(script.Parent.MusicPlayer)
@@ -16,9 +17,14 @@ local function read(): (number, number, boolean)
 	return player:GetAttribute("ComboCount") or 0, left, pause ~= nil
 end
 
+-- Ayudas elegidas en este pozo: Racha fiera cambia la velocidad del combo y lo que dura el frenesí.
+local function chosen(): { string }
+	return Boosts.parse(player:GetAttribute("Boosts"))
+end
+
 function View.speed(): number
 	local n = read()
-	return Fever.speed(n)
+	return Fever.speed(n, Boosts.comboBonus(chosen()))
 end
 
 local function rounded(parent: Instance, color: Color3): Frame
@@ -56,7 +62,7 @@ function View.mount(parent: Frame, position: UDim2, width: number, mobile: boole
 		local hot = n >= cfg.Goal
 		local caption = if hot then "FRENESÍ  ·  " .. math.ceil(left) .. " s"
 			elseif n == cfg.Wave then "x" .. n .. "  ·  ¡ONDA EXPANSIVA!"
-			elseif n >= cfg.First then "COMBO x" .. n .. "  ·  +" .. math.round((Fever.speed(n)-1)*100) .. "% VEL."
+			elseif n >= cfg.First then "COMBO x" .. n .. "  ·  +" .. math.round((View.speed()-1)*100) .. "% VEL."
 			else "COMBO x" .. n .. "  ·  META x" .. cfg.First
 		if paused then caption = (if hot then "FRENESÍ" else "COMBO x" .. n) .. "  ·  EN PAUSA" end
 		if power > 0 then
@@ -70,7 +76,7 @@ function View.mount(parent: Frame, position: UDim2, width: number, mobile: boole
 			label.TextColor3 = if hot then Color3.fromRGB(255, 237, 158) else gold
 			fill.BackgroundColor3 = if hot then fire else gold
 		end
-		local fraction = math.clamp(left / (if hot then cfg.Duration else cfg.Window), 0, 1)
+		local fraction = math.clamp(left / (if hot then Boosts.frenzy(chosen()) else cfg.Window), 0, 1)
 		fill.Size = UDim2.fromOffset((width - 10)*fraction, 4)
 	end)
 	parent.Destroying:Once(function() connection:Disconnect() end)

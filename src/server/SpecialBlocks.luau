@@ -5,7 +5,7 @@ local Formulas = require(Shared.Formulas)
 local PlayerState = require(script.Parent.PlayerState)
 local cfg = Config.Special
 local Special = {}
-export type Report = {kind: string?, bonus: number?, reward: string?, hits: {Vector3}, wave: Vector3?}
+export type Report = {kind: string?, bonus: number?, reward: string?, hits: {Vector3}, wave: Vector3?, offer: number?}
 
 -- La misma memoria siempre recupera el mismo tablero, sin guardar nuevos datos por bloque.
 function Special.layout(owner: number, pit: number, layer: number): {[number]: string}

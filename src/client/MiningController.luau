@@ -229,7 +229,8 @@ function MiningController.start()
 	RunService.RenderStepped:Connect(function(dt)
 		HitEffects.frame(dt)
 		local hot = FeverView.update()
-		if not pickaxeEquipped() then
+		-- Con la ventana de ayudas abierta no se pica, ni apretando ni en automático.
+		if not pickaxeEquipped() or HudView.covered() == "Ayudas" then
 			target = nil
 			updateVisuals()
 			PickAnimator.rest()

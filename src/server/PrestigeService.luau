@@ -38,6 +38,9 @@ function PrestigeService.prestige(state: PlayerState.State): (number?, string?)
 	state.tier = fresh.tier
 	state.deepest = fresh.deepest
 	state.chestsClaimed = fresh.chestsClaimed
+	state.boosts = fresh.boosts
+	state.boostOffer = fresh.boostOffer
+	state.boostLater = fresh.boostLater
 	state.hasLamp = fresh.hasLamp
 	state.lampOn = fresh.lampOn
 	state.roundEarned = fresh.roundEarned

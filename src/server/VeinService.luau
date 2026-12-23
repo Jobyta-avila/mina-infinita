@@ -107,8 +107,8 @@ function VeinService.spawn(slot: number, block: BasePart, now: number)
 end
 
 -- Llamar con la capa activa del espacio (nil si no hay). Solo tira el azar cuando la capa cambia.
--- Devuelve el bloque que se encendió, si alguno.
-function VeinService.refresh(slot: number, layer: number?, now: number, firstAt: Vector3?): BasePart?
+-- `chance`: probabilidad de veta (por defecto Config.Vein.Chance). Devuelve el bloque que se encendió, si alguno.
+function VeinService.refresh(slot: number, layer: number?, now: number, firstAt: Vector3?, chance: number?): BasePart?
 	if layer == nil then
 		if lastLayer[slot] ~= nil then
 			VeinService.clear(slot)
@@ -123,7 +123,7 @@ function VeinService.refresh(slot: number, layer: number?, now: number, firstAt:
 	if vein and vein.layer ~= layer then
 		dropVein(slot)
 	end
-	if veins[slot] or (not firstAt and VeinService.roll() >= Config.Vein.Chance) then
+	if veins[slot] or (not firstAt and VeinService.roll() >= (chance or Config.Vein.Chance)) then
 		return nil
 	end
 	local root = workspace:FindFirstChild("Pits")
