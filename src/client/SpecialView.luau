@@ -16,9 +16,13 @@ local styles = {
 	Rainbow = {"x2", "Arcoíris", Color3.fromRGB(255,111,201)},
 } :: {[string]: {any}}
 
+-- Bloques marcados por un evento de la mina.
+local eventNames: {[string]: string} = { Temblor = "Agrietado", Apagon = "Brillante", Geodas = "Geoda" }
+
 function View.name(part: BasePart, ore: string): string
 	local style = styles[part:GetAttribute("Special") or ""]
-	return if style then style[2] .. " · " .. ore else ore
+	local kind = if style then style[2] else eventNames[part:GetAttribute("Evento") or ""]
+	return if kind then kind .. " · " .. ore else ore
 end
 
 local function mark(part: Instance)

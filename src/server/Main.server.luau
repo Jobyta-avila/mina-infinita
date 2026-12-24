@@ -47,7 +47,9 @@ local RelicService = require(script.Parent.RelicService)
 local TitleService = require(script.Parent.TitleService)
 local VeinService = require(script.Parent.VeinService)
 local BoostService = require(script.Parent.BoostService)
+local MineEventService = require(script.Parent.MineEventService)
 local Boosts = require(ReplicatedStorage.Shared.Boosts)
+local MineEvents = require(ReplicatedStorage.Shared.MineEvents)
 local BossConfig = require(ReplicatedStorage.Shared.BossConfig)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Formulas = require(ReplicatedStorage.Shared.Formulas)
@@ -129,6 +131,11 @@ VeinService.onExpired = function(userId: number)
 	end
 end
 
+-- Eventos en la mina: lo que lleva el jugador, para su letrero.
+local function publishMineEvent(player: Player, state: PlayerState.State)
+	player:SetAttribute("MineEvent", MineEvents.encode(MineEventService.progress(state)))
+end
+
 -- Golpe pedido por el cliente: el servidor valida distancia, dueño y ritmo.
 Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: any)
 	local state = PlayerState.get(player)
@@ -157,6 +164,13 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 		Notify:FireClient(player, "FinishUpper")
 		return
 	end
+	local prize: MineEventService.Prize? = report.event
+	if prize then
+		publishMineEvent(player, state)
+		if prize.money > 0 then
+			Analytics.moneyIn(player, state, prize.money, TxGameplay, "Geoda")
+		end
+	end
 	if result == "Broken" then
 		Analytics.specialPaid(player, state, report) -- antes de Excavation, que suma lo suyo al saldo
 		announce(player, state, Excavation.mined(state,position,oreId,buried,1+#report.hits,report.kind~=nil), position)
@@ -170,7 +184,7 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 	Analytics.hitBlock(player, state, result == "Broken")
 	-- Solo si el mineral entró en la mochila: el cliente muestra "+1 <mineral>".
 	if result == "Broken" then
-		OreMined:FireClient(player, oreId, position, math.max(veinUnits, 1) + #report.hits, report.wave, if report.kind then report else nil)
+		OreMined:FireClient(player, oreId, position, math.max(veinUnits, if prize then prize.units else 1) + #report.hits, report.wave, if report.kind then report else nil)
 		Analytics.afterBreak(player, state, report.kind ~= nil, moleBefore)
 		achieve(player, state, "Inicio_Mineral")
 	end
@@ -201,6 +215,13 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 		-- Fragmentos: después de la suerte, que puede cambiar cuáles faltan.
 		local gained, canBuild = RelicService.addBlocks(state, state.pit, 1 + #report.hits)
 		PlayerState.publishFragments(player, state)
+		if prize then
+			gained += prize.fragments
+			canBuild = canBuild or prize.canBuild
+			if prize.kind == "Geodas" then
+				Notify:FireClient(player, "Geode", prize.money, position)
+			end
+		end
 		if gained > 0 then
 			Notify:FireClient(player, "Fragment", gained, position)
 		end
@@ -796,6 +817,43 @@ task.spawn(function()
 	end
 end)
 
+-- Eventos en la mina: todos a la vez, cada quien en su pozo.
+-- En la caverna del fondo (parkour, jefe, cofre) y mientras elige una ayuda no se le interrumpe.
+local function eventHold(player: Player, state: PlayerState.State, pit: number): boolean
+	local offer = state.boostOffer[pit]
+	if state.travelling or (offer and state.boostLater[pit] ~= offer) or not state.slot or not PitService.topOpenLayer(state.slot) then
+		return true
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return not root or not root:IsA("BasePart") or PitLayout.layerAtY(root.Position.Y - 3.5) > Config.Pit.Layers
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local t = MineEvents.now()
+		local quiet = MineEvents.at(t) == nil
+		for _, player in Players:GetPlayers() do
+			local state = PlayerState.get(player)
+			if not state then
+				continue
+			end
+			local ok, err = pcall(function()
+				local hold = not quiet and state.pit ~= nil and eventHold(player, state, state.pit)
+				local ended = MineEventService.step(state, t, hold)
+				if ended then
+					Analytics.mineEvent(player, state, ended)
+				end
+				player:SetAttribute("MineEventHold", hold)
+				publishMineEvent(player, state)
+			end)
+			if not ok then
+				warn("Evento de la mina: " .. tostring(err))
+			end
+		end
+	end
+end)
+
 -- Embudo "Llegada": dos veces por segundo mira dónde están los jugadores nuevos, hasta su primera venta.
 local function mineEntrance(): Vector3?
 	for _, part in CollectionService:GetTagged("MineEntrance") do
@@ -1148,6 +1206,10 @@ end
 
 local function onPlayerRemoving(player: Player)
 	local state = PlayerState.get(player)
+	local event = if state then MineEventService.leave(state) else nil
+	if state and event then
+		Analytics.mineEvent(player, state, event)
+	end
 	if state and state.slot then
 		PitService.freeSlot(state.slot)
 	end

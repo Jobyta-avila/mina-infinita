@@ -4,6 +4,7 @@ local Goals = require(Shared.QuickGoals)
 local Formulas = require(Shared.Formulas)
 local Pit = require(script.Parent.PitService)
 local State = require(script.Parent.PlayerState)
+local BlockMarks = require(script.Parent.BlockMarks)
 local rng = Random.new()
 local Excavation = {}
 export type Pay = {completed: number, coins: number, crystals: number, chest: number?, gem: boolean?}
@@ -55,9 +56,9 @@ function Excavation.reveal(s: State.State, pos: Vector3): BasePart?
 	local best: BasePart? = nil
 	local distance = math.huge
 	for _,p in layer:GetChildren() do
-		if not p:IsA("BasePart") or p:GetAttribute("Owner") ~= s.userId or p:GetAttribute("Pit") ~= s.pit
-			or not p:GetAttribute("Ore") or p:GetAttribute("Special") or p:GetAttribute("VeinEnds") or p:GetAttribute("MoleRock") then continue end
+		if not p:IsA("BasePart") or p:GetAttribute("Owner") ~= s.userId or p:GetAttribute("Pit") ~= s.pit then continue end
 		if p:GetAttribute("Buried") then return p end
+		if not BlockMarks.free(p) then continue end
 		local d = (p.Position-pos).Magnitude
 		if d < distance then best,distance = p,d end
 	end

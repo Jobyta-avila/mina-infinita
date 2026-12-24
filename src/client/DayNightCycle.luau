@@ -8,6 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local DayNight = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DayNight"))
+local MineEvents = require(ReplicatedStorage.Shared:WaitForChild("MineEvents"))
+local EventState = require(script.Parent.EventState)
+local HudView = require(script.Parent.HudView)
 
 local player = Players.LocalPlayer
 
@@ -19,6 +22,13 @@ local NIGHT_EXPOSURE = 0.35
 local LAMP_BRIGHTNESS = 1.4
 -- Luces que solo se encienden de noche, por el nombre de su padre: las farolas y los cristales de la fuente.
 local NIGHT_LIGHTS = { Env_LampPost = true, LuzFuente = true }
+
+-- Apagón de la mina: baja la luz sin dejarla en negro. Lo que más oscurece es la luz del cielo (EnvironmentDiffuseScale).
+local DARK_AMBIENT = Color3.fromRGB(40, 38, 49)
+local DARK_DIFFUSE = 0.35
+local DARK_SPECULAR = 0.33
+local DARK_BRIGHTNESS = 0.6 -- las primeras capas reciben sol
+local DARK_SECONDS = 1 -- lo que tarda en bajar o volver
 
 local HAND_LAMP_CHECK = 0.2 -- segundos entre revisiones de las lámparas de mano
 
@@ -44,7 +54,10 @@ function DayNightCycle.start()
 		ambient = Lighting.Ambient,
 		brightness = Lighting.Brightness,
 		exposure = Lighting.ExposureCompensation,
+		diffuse = Lighting.EnvironmentDiffuseScale,
+		specular = Lighting.EnvironmentSpecularScale,
 	}
+	local dark, darkGoal = 0, 0
 	local lamps: { PointLight } = {}
 	local lastLamps: boolean? = nil
 	-- Las farolas llegan con el streaming del mapa: se toman las que ya están y las que aparezcan después.
@@ -77,12 +90,20 @@ function DayNightCycle.start()
 		if sinceHandLamps >= HAND_LAMP_CHECK then
 			sinceHandLamps = 0
 			updateHandLamps(outside)
+			darkGoal = if HudView.covered() ~= "Ayudas" and MineEvents.dark(EventState.event(), EventState.view()) then 1 else 0
+		end
+		dark = if darkGoal > dark then math.min(1, dark + dt / DARK_SECONDS) else math.max(darkGoal, dark - dt / DARK_SECONDS)
+		if not inPit then
+			dark = 0 -- el apagón se queda en el pozo
 		end
 		local f = if inPit then 0 else DayNight.nightFactor(clock)
 		Lighting.ClockTime = clock
-		Lighting.OutdoorAmbient = day.outdoor:Lerp(NIGHT_OUTDOOR, f)
-		Lighting.Ambient = day.ambient:Lerp(NIGHT_AMBIENT, f)
-		Lighting.Brightness = day.brightness + (NIGHT_BRIGHTNESS - day.brightness) * f
+		Lighting.OutdoorAmbient = day.outdoor:Lerp(NIGHT_OUTDOOR, f):Lerp(DARK_AMBIENT, dark)
+		Lighting.Ambient = day.ambient:Lerp(NIGHT_AMBIENT, f):Lerp(DARK_AMBIENT, dark)
+		Lighting.EnvironmentDiffuseScale = day.diffuse + (DARK_DIFFUSE - day.diffuse) * dark
+		Lighting.EnvironmentSpecularScale = day.specular + (DARK_SPECULAR - day.specular) * dark
+		local brightness = day.brightness + (NIGHT_BRIGHTNESS - day.brightness) * f
+		Lighting.Brightness = brightness + (DARK_BRIGHTNESS - brightness) * dark
 		Lighting.ExposureCompensation = day.exposure + (NIGHT_EXPOSURE - day.exposure) * f
 		local on = DayNight.lampsOn(clock)
 		if on ~= lastLamps then

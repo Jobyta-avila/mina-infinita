@@ -12,6 +12,7 @@ const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], 
 // add(lámina, nombre, escala, x, y, ancho, alto, svg): x,y,ancho,alto = zona de la pieza, en medidas de diseño.
 const add = (s, n, k, x, y, w, h, svg, slice) => sheets[s].push({ n, k, x, y, w, h, svg, slice });
 const P = 4;
+const num = (v) => String(Math.round(v * 100) / 100);
 const panel = (s, n, k, w, h, svg, slice) => add(s, n, k, -P, -P, w + 2 * P, h + 2 * P, svg, slice);
 
 // Cristales de la mochila: vacíos (dentro del panel), tinte (blanco) y brillo.
@@ -235,11 +236,20 @@ add('Opinion', 'ico_opinar', 1, 0, 0, 236, 236, pic(path.join(ROOT, 'assets/ui/p
 for (const n of ['pico', 'ojo', 'racha']) add('Ayudas', 'pot_' + n, 1, 0, 0, 236, 236, pic(path.join(ROOT, `assets/ui/propuestas-potenciadores/iconos/pot_${n}.png`), 236));
 // Fragmentos de reliquias (assets/ui/propuestas-fragmentos): va en esta lámina porque queda sitio.
 add('Ayudas', 'ico_fragmento', 1, 0, 0, 236, 236, pic(path.join(ROOT, 'assets/ui/propuestas-fragmentos/iconos/fragmento.png'), 236));
+// Eventos en la mina (assets/ui/propuestas-eventos): los tres dibujos del letrero.
+for (const n of ['temblor', 'apagon', 'geodas']) add('Ayudas', 'ev_' + n, 1, 0, 0, 196, 196, pic(path.join(ROOT, `assets/ui/propuestas-eventos/iconos/ev_${n}.png`), 196));
+// Grieta del temblor: ramas en cuña, negras con brasa por dentro. Va en cada cara del bloque.
+{
+  const ARM = [[[0, 0], [-.3, -.1], [-.5, -.36], [-.78, -.4], [-1, -.62]], [[0, 0], [.24, -.2], [.5, -.12], [.74, -.36], [1, -.3]], [[0, 0], [.12, .3], [-.06, .55], [.1, .78], [.02, 1]], [[-.3, -.1], [-.55, .12], [-.72, .1], [-1, .36]], [[.5, -.12], [.62, .16], [.86, .26], [1, .5]], [[.24, -.2], [.2, -.55], [.36, -.74], [.3, -1]]];
+  const at = (u, v) => num((u + 1) * 128) + ',' + num((v + 1) * 128);
+  const wedge = (q, w0, w1) => { const L = [], Q = []; q.forEach(([u, v], i) => { const p0 = q[Math.max(0, i - 1)], p1 = q[Math.min(q.length - 1, i + 1)], dx = p1[0] - p0[0], dy = p1[1] - p0[1], l = Math.hypot(dx, dy) || 1, z = (w0 + (w1 - w0) * i / (q.length - 1)) * (i % 2 ? 1.25 : .8); L.push(at(u - dy / l * z, v + dx / l * z)); Q.unshift(at(u + dy / l * z, v - dx / l * z)); }); return 'M' + L.concat(Q).join(' L') + ' Z'; };
+  const arms = (m) => ARM.map((q, i) => wedge(q, (i < 3 ? .13 : .085) * m, .018 * m)).join(' ');
+  add('Ayudas', 'ev_grieta', 1, 0, 0, 256, 256, `<defs><radialGradient id="brasa"><stop offset="0" stop-color="#FF9A4A" stop-opacity=".5"/><stop offset="1" stop-color="#FF7A35" stop-opacity="0"/></radialGradient></defs><circle cx="128" cy="128" r="126" fill="url(#brasa)"/><path d="${arms(1.35)}" fill="#1A1326" stroke="#1A1326" stroke-width="3" stroke-linejoin="round"/><path d="${arms(.62)}" fill="#FF8A3D"/><path d="${arms(.26)}" fill="#FFE9A0"/>`);
+}
 
 // ---------- acomodo por filas y captura ----------
 const browser = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((f) => fs.existsSync(f));
 const font = path.join(SRC, 'fuente/FredokaOne-Regular.ttf'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'veta-'));
-const num = (v) => String(Math.round(v * 100) / 100);
 let lua = '--!strict\n-- Generado por tools/hud-veta-atlas.js: no editar a mano.\n-- rect: recorte en la lámina (px). box: zona que ocupa en medidas de diseño (x, y, ancho, alto). slice: centro estirable.\n\nexport type Sprite = { sheet: string, rect: Rect, box: Rect, slice: Rect?, scale: number }\n\nreturn {\n';
 for (const [name, list] of Object.entries(sheets)) {
   const G = 4, MAX = 1024; let svg = '';

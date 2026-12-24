@@ -1,6 +1,7 @@
 --!strict
 local Mole = require(game:GetService("ReplicatedStorage").Shared.MoleProgress)
 local State = require(script.Parent.PlayerState)
+local BlockMarks = require(script.Parent.BlockMarks)
 local Pit = require(script.Parent.PitService)
 local Cosmetics = require(script.Parent.CosmeticService)
 local Rescue = {}
@@ -18,11 +19,10 @@ function Rescue.mark(s: State.State, pos: Vector3)
 	local candidates: {BasePart} = {}
 	local left = Mole.Done-s.moleProgress
 	for _,p in layer:GetChildren() do
-		if not p:IsA("BasePart") or p:GetAttribute("Owner") ~= s.userId or p:GetAttribute("Pit") ~= s.pit
-			or not p:GetAttribute("Ore") or p:GetAttribute("Special") or p:GetAttribute("VeinEnds") or p:GetAttribute("Buried") then continue end
+		if not p:IsA("BasePart") or p:GetAttribute("Owner") ~= s.userId or p:GetAttribute("Pit") ~= s.pit then continue end
 		if p:GetAttribute("MoleRock") then
 			left -= 1
-		else
+		elseif BlockMarks.free(p) then
 			table.insert(candidates,p)
 		end
 	end

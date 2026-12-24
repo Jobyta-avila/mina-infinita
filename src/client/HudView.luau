@@ -229,6 +229,7 @@ function HudView.new(parent: Instance, metrics: HudScreen.Metrics)
 		local left = quest.Position.X.Offset
 		local side = Vector2.new(left + width + 18, quest.Position.Y.Offset)
 		require(script.Parent.BoostView).mountHud(root, side, Vector2.new(left, below + HudScreen.Left.ComboHeight + 4), metrics)
+		require(script.Parent.EventSign).mount(root, metrics)
 	end
 
 	-- Dinero y Cristales.

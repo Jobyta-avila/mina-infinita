@@ -220,6 +220,21 @@ return {
 		t.eq(cus[2].args[3], 3)
 		t.eq(cus[1].args[4][F1], "Monumento - Mon_P01")
 	end,
+	["evento de la mina: cuál, dónde y si participó"] = function(t)
+		local calls = capture(function(player, s)
+			for _, broken in { 0, 5, 12 } do
+				Analytics.mineEvent(player, s, { kind = "Temblor", pit = 3, broken = broken, total = 12 })
+			end
+		end)
+		t.eq(#calls, 3)
+		t.eq(calls[2].args[2], "EventoMina")
+		t.eq(calls[2].args[3], 5)
+		t.eq(calls[2].args[4][F1], "Evento - Temblor")
+		t.eq(calls[2].args[4][F2], "Pozo - 3")
+		t.eq(calls[1].args[4][F3], "Resultado - Nada")
+		t.eq(calls[2].args[4][F3], "Resultado - Parte")
+		t.eq(calls[3].args[4][F3], "Resultado - Completo")
+	end,
 	["eventos propios con sus campos"] = function(t)
 		local calls = capture(function(player, s)
 			s.pit = 1
