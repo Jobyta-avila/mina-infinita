@@ -552,11 +552,11 @@ Config.Leaderboard = {
 
 Config.Save = {
 	StoreName = "Permanente_v1",
-	Version = 12, -- 2: reliquias, títulos y título equipado; 3: progreso del museo; 4: pozo de inicio y pozo más hondo;
+	Version = 13, -- 2: reliquias, títulos y título equipado; 3: progreso del museo; 4: pozo de inicio y pozo más hondo;
 	-- 5: casco y mochila puestos del stand de skins; 6: la ronda en curso;
 	-- 7: profundidad máxima y bloques minados (leaderboards); 8: música silenciada;
 	-- 9: parkour vencido y mejor tiempo por pozo; 10: jefes vencidos y mejor tiempo; 11: emblemas;
-	-- 12: ayudas elegidas por pozo en la ronda
+	-- 12: ayudas elegidas por pozo en la ronda; 13: fragmentos de reliquias por pozo
 	Retries = 3, -- intentos por carga o guardado
 	RetryBaseSeconds = 1, -- espera antes del intento n+1: RetryBaseSeconds × 2^(n−1)
 	AutosaveSeconds = 60,
@@ -575,6 +575,11 @@ Config.Relics = {
 	mythic = 0.00185,
 	MythicMinPrestiges = 1, -- sin este número de prestigios la franja mítica no da nada
 	pitMult = { 1.00, 0.24, 0.20, 0.08, 0.13, 0.12, 1.00, 0.10, 0.08, 1.03 },
+	-- Fragmentos: se ganan picando en el pozo y con ellos se arma en el Álbum la reliquia que falte.
+	Fragments = {
+		Blocks = 20, -- bloques por fragmento (el Buscador de reliquias los acelera)
+		Cost = { Comun = 5, Rara = 12, Mitica = 20 } :: { [string]: number },
+	},
 }
 
 return Config

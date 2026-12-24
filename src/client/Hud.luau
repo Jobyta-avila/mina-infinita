@@ -83,10 +83,11 @@ local NOTICES: { [string]: string } = {
 	BossFirst = "Primero vence a Brumito",
 	BossLocked = "El atajo se abre al vencer a Brumito",
 	PetJoined = "¡%s ahora te acompaña!",
+	RelicReady = "Ya puedes armar una reliquia",
 }
 
 -- Segundos que dura cada aviso (por defecto 2).
-local NOTICE_SECONDS: { [string]: number } = { LoadFailed = 6, ParkourDone = 4, BossDone = 4 }
+local NOTICE_SECONDS: { [string]: number } = { LoadFailed = 6, ParkourDone = 4, BossDone = 4, RelicReady = 3.5 }
 
 -- Sonido al vender ("ching").
 local SELL_SOUND_ID = "rbxassetid://8807960350"
@@ -132,6 +133,7 @@ local NOTICE_ICON: { [string]: string } = {
 	DailyReward = "ico_daily",
 	DailyClaimed = "ico_daily",
 	BoostChosen = "ico_pick",
+	RelicReady = "ico_fragmento",
 }
 
 function Hud.start()

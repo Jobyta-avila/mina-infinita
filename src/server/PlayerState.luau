@@ -11,6 +11,7 @@ local Formulas = require(Shared.Formulas)
 local Fever = require(Shared.Fever)
 local Goals = require(Shared.QuickGoals)
 local Mole = require(Shared.MoleProgress)
+local Relics = require(Shared.Relics)
 local PitMemory = require(script.Parent.PitMemory)
 
 export type State = {
@@ -46,6 +47,7 @@ export type State = {
 	equippedPet: string, -- permanente: mascota del stand de skins ("" = ninguna); la dibuja cada cliente
 	passes: { [string]: boolean }, -- de la sesión: piezas con su pase de juego confirmado
 	relics: { [string]: boolean }, -- permanente: reliquias halladas
+	fragments: { [number]: number }, -- permanente: pozo → puntos de fragmentos (Relics.fragments los pasa a enteros)
 	titles: { [string]: boolean }, -- permanente: títulos ganados (se recalculan de las reliquias al cargar)
 	equippedTitle: string, -- permanente: "" si no lleva título
 	museum: { [string]: { [string]: number } }, -- permanente: minerales depositados por monumento
@@ -117,6 +119,7 @@ function PlayerState.new(userId: number): State
 		equippedPet = "",
 		passes = {},
 		relics = {},
+		fragments = {},
 		titles = {},
 		equippedTitle = "",
 		museum = {},
@@ -202,8 +205,21 @@ function PlayerState.get(player: Player): State?
 	return states[player]
 end
 
+-- Fragmentos enteros por pozo, para el Álbum: "1:14,3:2" (los pozos sin ninguno no salen).
+function PlayerState.publishFragments(player: Player, state: State)
+	local parts = {}
+	for pit = 1, #Config.Pits do
+		local n = Relics.fragments(state.fragments[pit])
+		if n > 0 then
+			table.insert(parts, pit .. ":" .. n)
+		end
+	end
+	player:SetAttribute("Fragments", table.concat(parts, ","))
+end
+
 -- Copia el estado a atributos del Player para que el cliente lo muestre.
 function PlayerState.publish(player: Player, state: State)
+	PlayerState.publishFragments(player, state)
 	local now = os.clock()
 	local chain = state.fever
 	local boost = state.rainbowUntil

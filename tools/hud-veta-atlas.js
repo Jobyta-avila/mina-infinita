@@ -233,6 +233,8 @@ add('Opinion', 'ico_opinar', 1, 0, 0, 236, 236, pic(path.join(ROOT, 'assets/ui/p
 
 // Potenciadores: los tres dibujos de las ayudas (las tarjetas usan piezas de las otras láminas).
 for (const n of ['pico', 'ojo', 'racha']) add('Ayudas', 'pot_' + n, 1, 0, 0, 236, 236, pic(path.join(ROOT, `assets/ui/propuestas-potenciadores/iconos/pot_${n}.png`), 236));
+// Fragmentos de reliquias (assets/ui/propuestas-fragmentos): va en esta lámina porque queda sitio.
+add('Ayudas', 'ico_fragmento', 1, 0, 0, 236, 236, pic(path.join(ROOT, 'assets/ui/propuestas-fragmentos/iconos/fragmento.png'), 236));
 
 // ---------- acomodo por filas y captura ----------
 const browser = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((f) => fs.existsSync(f));

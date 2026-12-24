@@ -115,4 +115,37 @@ return {
 		local mixed = setOf({ "Relic_P01_1", "Falsa" })
 		t.eq(Relics.count(mixed), 1)
 	end,
+	["fragmentos: 20 bloques son uno, y armar cuesta 5, 12 y 20"] = function(t)
+		t.eq(Relics.fragments(1999), 0); t.eq(Relics.fragments(2000), 1); t.eq(Relics.fragments(nil), 0)
+		t.eq(Relics.pointsPerBlock(1) * 20, 2000)
+		t.eq(Relics.pointsPerBlock(1.15), 115); t.eq(Relics.pointsPerBlock(1.75), 175)
+		t.eq(Relics.cost("Relic_P03_1"), 5); t.eq(Relics.cost("Relic_P03_2"), 5)
+		t.eq(Relics.cost("Relic_P03_3"), 12); t.eq(Relics.cost("Relic_P03_4"), 20)
+		t.eq(Relics.cost("Falsa"), nil)
+	end,
+	["fragmentos: el tope es lo que cuestan las reliquias que faltan en ese pozo"] = function(t)
+		t.eq(Relics.clampPoints({}, 1, 1e9), 42 * 2000)
+		t.eq(Relics.clampPoints({}, 1, 4321), 4321)
+		t.eq(Relics.clampPoints(setOf({ "Relic_P01_1", "Relic_P01_4" }), 1, 1e9), 17 * 2000)
+		t.eq(Relics.clampPoints(setOf({ "Relic_P02_1" }), 1, 1e9), 42 * 2000)
+		t.eq(Relics.clampPoints(all(), 1, 5000), 0)
+		t.eq(Relics.clampPoints({}, 99, 5000), 0)
+	end,
+	["fragmentos: se puede armar si falta, alcanza y (la mítica) hay un prestigio"] = function(t)
+		t.eq(Relics.canBuild({}, "Relic_P01_1", 9999, 0), false)
+		t.eq(Relics.canBuild({}, "Relic_P01_1", 10000, 0), true)
+		t.eq(Relics.canBuild(setOf({ "Relic_P01_1" }), "Relic_P01_1", 10000, 0), false)
+		t.eq(Relics.canBuild({}, "Relic_P01_4", 40000, 0), false)
+		t.eq(Relics.canBuild({}, "Relic_P01_4", 40000, 1), true)
+		t.eq(Relics.canBuild({}, "Falsa", 1e9, 9), false)
+	end,
+	["fragmentos: avisa solo al alcanzar un costo de algo que falta"] = function(t)
+		t.eq(Relics.reached({}, 1, 9990, 10010, 0), true)
+		t.eq(Relics.reached({}, 1, 10010, 12100, 0), false)
+		t.eq(Relics.reached({}, 1, 23900, 24000, 0), true)
+		t.eq(Relics.reached({}, 1, 39900, 40000, 0), false, "la mítica pide un prestigio")
+		t.eq(Relics.reached({}, 1, 39900, 40000, 1), true)
+		local noCommons = setOf({ "Relic_P01_1", "Relic_P01_2" })
+		t.eq(Relics.reached(noCommons, 1, 9900, 10000, 1), false)
+	end,
 }

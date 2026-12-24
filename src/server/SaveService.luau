@@ -32,6 +32,7 @@ export type PermData = {
 	equippedPet: string,
 	moleProgress: number,
 	relics: { [string]: boolean },
+	fragments: { [string]: number },
 	titles: { [string]: boolean },
 	equippedTitle: string,
 	museum: { [string]: { [string]: number } },
@@ -144,6 +145,19 @@ local function bestTimes(value: any): { [string]: number }
 		end
 	end
 	return times
+end
+
+-- Puntos de fragmentos por pozo: enteros y nunca más de lo que cuestan las reliquias que faltan.
+local function fragments(value: any, relics: { [string]: boolean }): { [string]: number }
+	local points: { [string]: number } = {}
+	for key, n in tableOr(value) do
+		local p = pitKey(key)
+		local kept = if p then Relics.clampPoints(relics, p, count(n)) else 0
+		if kept > 0 then
+			points[tostring(p)] = kept
+		end
+	end
+	return points
 end
 
 -- Minerales que existen en algún pozo.
@@ -336,6 +350,7 @@ function SaveService.clean(raw: any): PermData
 			then source.equippedPet
 			else "",
 		relics = relics,
+		fragments = fragments(source.fragments, relics),
 		titles = titles,
 		equippedTitle = if typeof(equipped) == "string" and titles[equipped] then equipped else "",
 		museum = Museum.sanitize(source.museum),
@@ -365,6 +380,7 @@ function SaveService.snapshot(state: PlayerState.State): PermData
 		equippedPet = state.equippedPet,
 		moleProgress = state.moleProgress,
 		relics = state.relics,
+		fragments = state.fragments, -- clean lo pasa a claves de texto
 		equippedTitle = state.equippedTitle,
 		museum = state.museum,
 		maxDepth = state.maxDepth,
@@ -462,6 +478,10 @@ function SaveService.loadInto(store: Store, state: PlayerState.State, wait: ((se
 	state.perks = data.perks
 	state.prestiges = data.prestiges
 	state.relics = data.relics
+	state.fragments = {}
+	for key, points in data.fragments do
+		state.fragments[tonumber(key) :: number] = points
+	end
 	state.titles = data.titles
 	state.equippedTitle = data.equippedTitle
 	state.museum = data.museum

@@ -66,7 +66,7 @@ local Analytics = require(script.Parent.Analytics)
 local TxShop = Enum.AnalyticsEconomyTransactionType.Shop
 local TxGameplay = Enum.AnalyticsEconomyTransactionType.Gameplay
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined", "ToggleMusic", "Landing", "Achievement" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined", "ToggleMusic", "Landing", "Achievement", "BuildRelic" } do
 	Remotes.get(name)
 end
 
@@ -197,6 +197,15 @@ Remotes.get("HitBlock").OnServerEvent:Connect(function(player: Player, block: an
 				end
 				TitleService.apply(player, state) -- RelicCount y la lista de reliquias cambian siempre
 			end
+		end
+		-- Fragmentos: después de la suerte, que puede cambiar cuáles faltan.
+		local gained, canBuild = RelicService.addBlocks(state, state.pit, 1 + #report.hits)
+		PlayerState.publishFragments(player, state)
+		if gained > 0 then
+			Notify:FireClient(player, "Fragment", gained, position)
+		end
+		if canBuild then
+			Notify:FireClient(player, "RelicReady", state.pit)
 		end
 	end
 	if result == "BrokenNoOre" then
@@ -430,6 +439,24 @@ Remotes.get("EquipTitle").OnServerEvent:Connect(function(player: Player, titleId
 		TitleService.apply(player, state)
 	end
 end)
+
+-- Armar una reliquia con fragmentos, desde el Álbum. La reliquia llega al cliente como atributo (Relics); el evento
+-- lleva los títulos que complete. El tercer dato dice que se armó: no es un hallazgo.
+Remotes.get("BuildRelic").OnServerEvent:Connect(function(player: Player, relicId: any)
+	local state = PlayerState.get(player)
+	if not state then
+		return
+	end
+	local ok, newTitles = RelicService.build(state, relicId)
+	if not ok then
+		return
+	end
+	Analytics.relicFound(player, state, relicId, true)
+	PlayerState.publishFragments(player, state)
+	TitleService.apply(player, state)
+	RelicFound:FireClient(player, relicId, newTitles, true)
+end)
+
 -- Depositar en un monumento todo lo compatible de la mochila. Una vez cada 0.5 s por jugador.
 local lastDeposit: { [Player]: number } = {}
 Remotes.get("DepositMuseum").OnServerEvent:Connect(function(player: Player, monId: any)

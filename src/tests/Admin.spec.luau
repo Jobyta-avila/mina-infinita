@@ -82,9 +82,11 @@ return {
 	end,
 	["apagar restaura el estado de antes"] = function(t)
 		local s = midRound()
+		s.fragments[1] = 3000
 		AdminService.enable(s)
 		s.money = 1
 		s.levels.Power = 50
+		s.fragments[1] = 9000
 		s.deepest[1] = 30
 		s.chestsClaimed[2] = true
 		PitMemory.record(PitMemory.forPit(s.memory, 1), 5, 1, 1, 0)
@@ -92,6 +94,7 @@ return {
 		t.eq(AdminService.disable(s), true)
 		t.eq(s.money, 777)
 		t.eq(s.levels.Power, 3)
+		t.eq(s.fragments[1], 3000)
 		t.eq(s.unlockedPit, 1)
 		t.eq(s.tier, 1)
 		t.eq(s.deepest[1], 12)

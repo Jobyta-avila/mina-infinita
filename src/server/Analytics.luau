@@ -417,10 +417,13 @@ local function custom(player: Player, state: State, name: string, value: number,
 	emit("Custom", { player, name, value, f })
 end
 
-function Analytics.relicFound(player: Player, state: State, relicId: string)
+-- Reliquia nueva, por suerte al picar o armada con fragmentos (`built`) desde cualquier lugar.
+function Analytics.relicFound(player: Player, state: State, relicId: string, built: boolean?)
 	local relic = RelicConfig.byId[relicId]
-	local rarity = if relic then relic.rarity else "?"
-	custom(player, state, "ReliquiaEncontrada", 1, fields("Pozo - " .. tostring(state.pit or 0), "Rareza - " .. rarity))
+	if not relic then
+		return
+	end
+	custom(player, state, "ReliquiaEncontrada", 1, fields("Pozo - " .. relic.pit, "Rareza - " .. relic.rarity, "Origen - " .. if built then "Armada" else "Suerte"))
 end
 
 -- Veta Sobrecargada: "Rota" (se rompió a tiempo) o "Agotada" (se acabó el tiempo).

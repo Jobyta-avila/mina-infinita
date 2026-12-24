@@ -440,7 +440,7 @@ return {
 		s.permDirty = true
 		t.eq(SaveService.save(store, s, noWait), true)
 		local saved = store.data["u_7"]
-		t.eq(saved.version, 12)
+		t.eq(saved.version, 13)
 		t.eq(saved.crystals, 7)
 		t.eq(saved.perks.Fuerza, 0)
 		t.eq(saved.perks.Tasador, 0)
@@ -784,5 +784,28 @@ return {
 		SaveService.loadInto(store, s, noWait)
 		t.eq(s.feedbackAsked, false)
 		t.eq(SaveService.clean({ feedbackAsked = "sí" }).feedbackAsked, false)
+	end,
+	["los fragmentos van y vuelven, y se limpian"] = function(t)
+		local s = PlayerState.new(1)
+		s.fragments[2] = 4321
+		s.fragments[7] = 10000
+		local snap = SaveService.snapshot(s)
+		t.eq(snap.fragments["2"], 4321)
+		local s2 = PlayerState.new(1)
+		SaveService.loadInto(fakeStore(0, { u_1 = snap }), s2, noWait)
+		t.eq(s2.fragments[2], 4321); t.eq(s2.fragments[7], 10000)
+		local relics = { Relic_P01_1 = true, Relic_P01_2 = true, Relic_P01_3 = true, Relic_P01_4 = true }
+		local data = SaveService.clean({ relics = relics, fragments = { ["1"] = 500, ["2"] = 1e12, ["3"] = -4, ["4"] = "x", ["5"] = 0, ["99"] = 5, x = 2 } })
+		t.eq(size(data.fragments), 1); t.eq(data.fragments["2"], 42 * 2000)
+		t.eq(size(SaveService.clean({ version = 12 }).fragments), 0)
+		t.eq(size(SaveService.clean({ fragments = "x" }).fragments), 0)
+	end,
+	["el prestigio no borra los fragmentos"] = function(t)
+		local PrestigeService = require(Server.PrestigeService)
+		local s = midRound()
+		s.deepest[2] = Config.Pit.Layers
+		s.fragments[1] = 5000
+		t.truthy(PrestigeService.prestige(s), "no se pudo prestigiar")
+		t.eq(s.fragments[1], 5000)
 	end,
 }

@@ -32,6 +32,8 @@ local HitBlock = Remotes.get("HitBlock")
 local MiningController = {}
 
 local MAX_RAY = 100
+local FRAGMENT_LIFT = Vector3.new(0, 1.5, 0) -- studs por encima del "+1 mineral"
+local FRAGMENT_COLOR = VetaArt.Color.Cream
 
 local press = MiningInput.new()
 local autoOn = false -- botón "Auto" (mejora permanente Minado automático): golpea sin mantener el clic
@@ -211,9 +213,12 @@ function MiningController.start()
 		FloatingText.world(position, "+" .. n .. " " .. ore.name, ore.color, n > 1 or Formulas.oreRank(ore.id) == 3)
 		table.clear(refused)
 	end)
-	Remotes.get("Notify").OnClientEvent:Connect(function(code: any)
+	Remotes.get("Notify").OnClientEvent:Connect(function(code: any, amount: any, position: any)
 		if code == "FinishUpper" and lastAutoBlock then
 			refused[lastAutoBlock] = true
+		elseif code == "Fragment" and typeof(amount) == "number" and typeof(position) == "Vector3" then
+			-- Encima del "+1 mineral" del mismo bloque.
+			FloatingText.world(position + FRAGMENT_LIFT, if amount == 1 then "+1 fragmento" else string.format("+%d fragmentos", amount), FRAGMENT_COLOR, false, "ico_fragmento")
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)

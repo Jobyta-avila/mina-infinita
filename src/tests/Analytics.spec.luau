@@ -4,6 +4,7 @@ local PlayerState = require(Server.PlayerState)
 
 local F1 = Enum.AnalyticsCustomFieldKeys.CustomField01.Name
 local F2 = Enum.AnalyticsCustomFieldKeys.CustomField02.Name
+local F3 = Enum.AnalyticsCustomFieldKeys.CustomField03.Name
 
 -- Junta lo que se enviaría a Roblox mientras corre `body`. El jugador es una tabla: el módulo solo lo usa como llave.
 local function capture(body: (player: any, state: PlayerState.State) -> (), state: PlayerState.State?): { { kind: string, args: { any } } }
@@ -227,8 +228,13 @@ return {
 			Analytics.chestOpened(player, s, 1, 2)
 			Analytics.cosmeticEquipped(player, s, "Hat", "")
 			Analytics.cosmeticEquipped(player, s, "Hat", "Hat_X")
+			s.pit = nil
+			Analytics.relicFound(player, s, "Relic_P03_1", true)
 		end)
-		t.eq(#calls, 4, "quitarse una pieza no cuenta")
+		t.eq(#calls, 5, "quitarse una pieza no cuenta")
+		t.eq(calls[1].args[4][F3], "Origen - Suerte")
+		t.eq(calls[5].args[4][F1], "Pozo - 3", "armada desde el spawn: el pozo de la reliquia")
+		t.eq(calls[5].args[4][F3], "Origen - Armada")
 		t.eq(calls[1].args[2], "ReliquiaEncontrada")
 		t.eq(calls[1].args[4][F2], "Rareza - Mitica")
 		t.eq(calls[2].args[4][F1], "Resultado - Rota")

@@ -168,18 +168,21 @@ function RelicToast.start(onFound: (pit: number) -> ())
 		busy = false
 	end
 
-	Remotes.get("RelicFound").OnClientEvent:Connect(function(relicId: any, newTitles: any)
+	-- `built`: la armó en el Álbum, donde ya la ve llegar; aquí solo sale el título si lo completó.
+	Remotes.get("RelicFound").OnClientEvent:Connect(function(relicId: any, newTitles: any, built: any)
 		local relic = RelicConfig.byId[relicId]
 		if not relic then
 			return
 		end
-		onFound(relic.pit)
-		table.insert(queue, {
-			top = "¡Nueva Reliquia Descubierta! · " .. UiStyle.RarityName[relic.rarity],
-			main = relic.name,
-			color = UiStyle.RarityColor[relic.rarity],
-			icon = relic.icon,
-		})
+		if built ~= true then
+			onFound(relic.pit)
+			table.insert(queue, {
+				top = "¡Nueva Reliquia Descubierta! · " .. UiStyle.RarityName[relic.rarity],
+				main = relic.name,
+				color = UiStyle.RarityColor[relic.rarity],
+				icon = relic.icon,
+			})
+		end
 		if typeof(newTitles) == "table" then
 			for _, id in newTitles do
 				local title = RelicConfig.titleById[id]
@@ -193,7 +196,7 @@ function RelicToast.start(onFound: (pit: number) -> ())
 				end
 			end
 		end
-		task.spawn(pump)
+		task.delay(if built == true then 1 else 0, pump) -- al armar, primero se ve caer la pieza en su vitrina
 	end)
 end
 
