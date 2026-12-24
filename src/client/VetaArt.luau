@@ -30,7 +30,7 @@ VetaArt.Sheets = {
 	Opinion = "rbxassetid://128786381530626",
 	Jefe = "rbxassetid://71208856555613",
 	Skins = "rbxassetid://97248419085969",
-	Ayudas = "rbxassetid://90247602986567",
+	Ayudas = "rbxassetid://72968118996084",
 } :: { [string]: string }
 
 VetaArt.Color = {

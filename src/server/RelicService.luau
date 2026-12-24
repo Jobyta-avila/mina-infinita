@@ -68,6 +68,17 @@ function RelicService.addBlocks(state: PlayerState.State, pit: number, blocks: n
 	return Relics.fragments(after) - Relics.fragments(before), Relics.reached(state.relics, pit, before, after, state.prestiges)
 end
 
+-- Un fragmento entero del pozo, sin el Buscador de reliquias. Da 0 si ya no caben (pozo completo o en su tope).
+function RelicService.addFragment(state: PlayerState.State, pit: number): (number, boolean)
+	if not ready(state) then
+		return 0, false
+	end
+	local before = state.fragments[pit] or 0
+	setPoints(state, pit, before + Relics.pointsFor(1))
+	local after = state.fragments[pit] or 0
+	return Relics.fragments(after) - Relics.fragments(before), Relics.reached(state.relics, pit, before, after, state.prestiges)
+end
+
 -- Arma en el Álbum la reliquia pedida por el cliente, si le falta y le alcanza. Devuelve si se armó y los títulos nuevos.
 function RelicService.build(state: PlayerState.State, id: any): (boolean, { string })
 	local relic = if type(id) == "string" then RelicConfig.byId[id] else nil

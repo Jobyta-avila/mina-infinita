@@ -3,9 +3,10 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local PlayerState = require(script.Parent.PlayerState)
+local BlockMarks = require(script.Parent.BlockMarks)
 local cfg = Config.Special
 local Special = {}
-export type Report = {kind: string?, bonus: number?, reward: string?, hits: {Vector3}, wave: Vector3?, offer: number?}
+export type Report = {kind: string?, bonus: number?, reward: string?, hits: {Vector3}, wave: Vector3?, offer: number?, event: any}
 
 -- La misma memoria siempre recupera el mismo tablero, sin guardar nuevos datos por bloque.
 function Special.layout(owner: number, pit: number, layer: number): {[number]: string}
@@ -32,7 +33,7 @@ function Special.targets(block: BasePart, kind: string, limit: number): {BasePar
 	if not folder or limit <= 0 or (kind ~= "Bomb" and kind ~= "Bolt") then return result end
 	local candidates: {BasePart} = {}
 	for _, p in folder:GetChildren() do
-		if p == block or not p:IsA("BasePart") or p:GetAttribute("Special") or p:GetAttribute("VeinEnds") or p:GetAttribute("Buried") or p:GetAttribute("MoleRock") then continue end
+		if p == block or not p:IsA("BasePart") or not BlockMarks.free(p) then continue end
 		if p:GetAttribute("Owner") ~= block:GetAttribute("Owner") or p:GetAttribute("Pit") ~= block:GetAttribute("Pit")
 			or p:GetAttribute("Slot") ~= block:GetAttribute("Slot") or p:GetAttribute("Layer") ~= block:GetAttribute("Layer")
 			or p:GetAttribute("Ore") ~= block:GetAttribute("Ore") or not p:GetAttribute("HP") then continue end

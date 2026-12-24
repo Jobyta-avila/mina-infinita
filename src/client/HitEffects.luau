@@ -462,6 +462,16 @@ function HitEffects.broken(oreId: any, blockColor: Color3, center: Vector3, bloc
 	end
 end
 
+-- Polvo que sube de una cara de arriba (temblor de la mina).
+function HitEffects.puff(position: Vector3, color: Color3, amount: number, size: number)
+	dust(position, Vector3.yAxis, color, if quality.lite then math.ceil(amount / 2) else amount, size)
+end
+
+-- Algo pesado que cae: polvo y golpe seco.
+function HitEffects.thud(position: Vector3, color: Color3)
+	playAt(dust(position, Vector3.yAxis, color, if quality.lite then 6 else 12, 1.6), { id = SOUNDS.broken.id, volume = 0.6, speed = 0.8 })
+end
+
 function HitEffects.wave(position: Vector3)
 	local origin = dust(position, Vector3.yAxis, Color3.fromRGB(255, 199, 70), 14, 1)
 	playAt(origin, SOUNDS.shine)

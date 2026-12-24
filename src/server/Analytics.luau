@@ -431,6 +431,12 @@ function Analytics.vein(player: Player, state: State, outcome: string)
 	custom(player, state, "VetaSobrecargada", 1, fields("Resultado - " .. outcome, "Pozo - " .. tostring(state.pit or 0)))
 end
 
+-- Evento de la mina terminado para un jugador al que le tocó: valor = bloques marcados que rompió.
+function Analytics.mineEvent(player: Player, state: State, result: { kind: string, pit: number, broken: number, total: number })
+	local outcome = if result.broken == 0 then "Nada" elseif result.broken >= result.total then "Completo" else "Parte"
+	custom(player, state, "EventoMina", result.broken, fields("Evento - " .. result.kind, "Pozo - " .. tostring(result.pit), "Resultado - " .. outcome))
+end
+
 -- Ayuda elegida en la elección `index` (1: capa 11, 2: capa 21).
 function Analytics.boost(player: Player, state: State, id: string, pit: number, index: number)
 	custom(player, state, "Potenciador", 1, fields("Ayuda - " .. id, "Pozo - " .. tostring(pit), "Capa - " .. tostring(BoostLayers[index])))

@@ -8,6 +8,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
+local BlockMarks = require(script.Parent.BlockMarks)
 
 type Vein = {
 	block: BasePart,
@@ -135,7 +136,7 @@ function VeinService.refresh(slot: number, layer: number?, now: number, firstAt:
 	end
 	local candidates: { BasePart } = {}
 	for _, child in layerFolder:GetChildren() do
-		if child:IsA("BasePart") and child:GetAttribute("Ore") ~= nil and not child:GetAttribute("Special") and not child:GetAttribute("Buried") and not child:GetAttribute("MoleRock") then
+		if child:IsA("BasePart") and BlockMarks.free(child) then
 			table.insert(candidates, child)
 		end
 	end

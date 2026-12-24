@@ -326,6 +326,20 @@ Config.Boosts = {
 	Frenzy = { 10, 12 }, -- Racha fiera: segundos de frenesí
 }
 
+-- Eventos en la mina: con el reloj del servidor, para todos a la vez (ver "Diseño técnico - Eventos en la mina").
+-- Más de 12 bloques agrietados por temblor acortan el juego: con 18 pasaba de 8 %.
+Config.MineEvents = {
+	FromPit = 2, -- como los potenciadores: los primeros minutos del Pozo 1 se están midiendo
+	Every = 300, -- segundos entre el inicio de un evento y el del siguiente
+	Length = 60,
+	Warn = 15, -- segundos de aviso antes de empezar
+	LateLimit = 10, -- con menos segundos que estos ya no se entra
+	Order = { "Temblor", "Apagon", "Geodas" },
+	Shakes = { 0, 20, 40 }, -- segundos de cada sacudida del temblor
+	Blocks = { Temblor = 4, Apagon = 8, Geodas = 2 } :: { [string]: number }, -- en el temblor, por sacudida
+	GlowUnits = 3, -- minerales que da un bloque que brilla
+}
+
 -- Vetas Sobrecargadas: al activarse una capa (la primera sin terminar) puede encenderse un bloque.
 Config.Vein = {
 	Chance = 0.15, -- probabilidad por capa activada (0 a 1)

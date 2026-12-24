@@ -4,6 +4,7 @@ local RelicService = require(Server.RelicService)
 local PlayerState = require(Server.PlayerState)
 local Config = require(Shared.Config)
 local RelicConfig = require(Shared.RelicConfig)
+local Relics = require(Shared.Relics)
 
 local function mythicBand(pit: number): number
 	return Config.Relics.mythic * Config.Relics.pitMult[pit]
@@ -109,6 +110,21 @@ return {
 		s.relics = { Relic_P01_1 = true, Relic_P01_2 = true, Relic_P01_3 = true, Relic_P01_4 = true }
 		t.eq((RelicService.addBlocks(s, 1, 40)), 0)
 		t.eq(next(s.fragments), nil)
+	end,
+	["un fragmento de geoda es exacto, para en el tope y avisa cuando ya alcanza"] = function(t)
+		local s = PlayerState.new(1)
+		s.perks.Reliquias = 10
+		local gained, ready = RelicService.addFragment(s, 1)
+		t.eq(gained, 1); t.eq(ready, false); t.eq(s.fragments[1], 2000)
+		s.fragments[1] = 4 * 2000 + 700
+		gained, ready = RelicService.addFragment(s, 1)
+		t.eq(gained, 1); t.eq(ready, true); t.eq(s.fragments[1], 5 * 2000 + 700)
+		s.fragments[1] = Relics.clampPoints(s.relics, 1, math.huge)
+		t.eq((RelicService.addFragment(s, 1)), 0, "ya no caben más")
+		s.fragments[1] = nil
+		s.relics = { Relic_P01_1 = true, Relic_P01_2 = true, Relic_P01_3 = true, Relic_P01_4 = true }
+		t.eq((RelicService.addFragment(s, 1)), 0)
+		t.eq((RelicService.addFragment(realNew(2), 1)), 0, "sin partida cargada")
 	end,
 	["armar cobra una vez, guarda la reliquia y deja el resto"] = function(t)
 		local s = PlayerState.new(1)

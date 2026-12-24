@@ -10,6 +10,7 @@ local Formulas = require(Shared.Formulas)
 local Config = require(Shared.Config)
 local Fever = require(Shared.Fever)
 local BoostService = require(script.Parent.BoostService)
+local MineEventService = require(script.Parent.MineEventService)
 local Special = require(script.Parent.SpecialBlocks)
 local PitService = require(script.Parent.PitService)
 local PitMemory = require(script.Parent.PitMemory)
@@ -108,6 +109,7 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	local extracted = Formulas.canExtract(state.tier, pit)
 	local first = pit == 1 and state.blocksMined == 0
 	local report: Special.Report = output or {hits={}}
+	report.event = MineEventService.claim(state, block)
 	local kind = block:GetAttribute("Special")
 	local others: {BasePart} = {}
 	if extracted and typeof(kind) == "string" then
@@ -118,7 +120,11 @@ function MiningService.applyHit(state: PlayerState.State, block: Instance, now: 
 	local veinUnits = 0
 	if extracted then
 		-- Hay al menos un hueco (se comprobó arriba); el bonus para justo en la capacidad.
-		local added = Backpack.addMany(state.backpack, oreId, units)
+		-- Lo que brilla en el apagón da más, sin contar como veta: no la avisa ni hace su onda.
+		local added = Backpack.addMany(state.backpack, oreId, math.max(units, if report.event then report.event.units else 1))
+		if report.event then
+			report.event.units = added
+		end
 		local nextChain, wave = Fever.hit(chain, pit, now, true, choosing or state.backpack.used >= state.backpack.capacity, frenzy)
 		state.fever = nextChain
 		-- Con Buen ojo, la veta rota a tiempo hace la misma onda.
