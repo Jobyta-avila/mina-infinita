@@ -91,4 +91,67 @@ function Relics.count(owned: Owned): number
 	return n
 end
 
+-- ---------- fragmentos ----------
+-- El avance de cada pozo se guarda en puntos enteros: 100 por bloque, más lo que sume el Buscador de reliquias.
+
+local BLOCK_POINTS = 100
+local FRAGMENT_POINTS = Config.Relics.Fragments.Blocks * BLOCK_POINTS
+
+function Relics.pointsPerBlock(luck: number): number
+	return math.floor(BLOCK_POINTS * luck + 0.5)
+end
+
+-- Fragmentos enteros que hay en esos puntos.
+function Relics.fragments(points: number?): number
+	return (points or 0) // FRAGMENT_POINTS
+end
+
+function Relics.pointsFor(fragments: number): number
+	return fragments * FRAGMENT_POINTS
+end
+
+-- Fragmentos que cuesta armar esa reliquia (nil si no existe).
+function Relics.cost(id: string): number?
+	local relic = RelicConfig.byId[id]
+	return if relic then Config.Relics.Fragments.Cost[relic.rarity] else nil
+end
+
+-- Puntos que se pueden tener en ese pozo: lo que cuestan las reliquias que aún faltan (0 si están todas).
+function Relics.clampPoints(owned: Owned, pit: number, points: number): number
+	local need = 0
+	for _, relic in RelicConfig.ofPit(pit) do
+		if not owned[relic.id] then
+			need += (Relics.cost(relic.id) :: number) * FRAGMENT_POINTS
+		end
+	end
+	return math.min(points, need)
+end
+
+-- ¿Se puede armar esa reliquia con los puntos de su pozo? La mítica pide un prestigio, igual que al hallarla.
+function Relics.canBuild(owned: Owned, id: string, points: number, prestiges: number): boolean
+	local relic, cost = RelicConfig.byId[id], Relics.cost(id)
+	if not relic or not cost or owned[id] then
+		return false
+	end
+	if relic.rarity == "Mitica" and prestiges < Config.Relics.MythicMinPrestiges then
+		return false
+	end
+	return Relics.fragments(points) >= cost
+end
+
+-- Puntos que quedan después de armar esa reliquia.
+function Relics.spend(id: string, points: number): number
+	return points - (Relics.cost(id) :: number) * FRAGMENT_POINTS
+end
+
+-- ¿Al pasar de `before` a `after` puntos se alcanzó el costo de una reliquia que falta y se puede armar?
+function Relics.reached(owned: Owned, pit: number, before: number, after: number, prestiges: number): boolean
+	for _, relic in RelicConfig.ofPit(pit) do
+		if Relics.canBuild(owned, relic.id, after, prestiges) and not Relics.canBuild(owned, relic.id, before, prestiges) then
+			return true
+		end
+	end
+	return false
+end
+
 return Relics

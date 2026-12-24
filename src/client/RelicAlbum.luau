@@ -1,7 +1,8 @@
 --!strict
 -- Álbum de reliquias: botón con libro (y "!" si hay algo sin ver), pestañas Pozo 1–10 y Leyenda, 4 vitrinas por pozo
 -- y el título del pozo con su botón de equipar. Solo muestra; el servidor decide.
--- Lee los atributos del jugador: Relics (ids con coma), RelicCount y Title (id equipado).
+-- La reliquia que falta se arma aquí con fragmentos del pozo (se ganan picando).
+-- Lee los atributos del jugador: Relics (ids con coma), RelicCount, Title (id equipado), Fragments ("1:14,3:2") y Prestiges.
 -- El dibujo está en AlbumView.luau; aquí quedan las reglas de siempre y el pedido al servidor.
 
 local GuiService = game:GetService("GuiService")
@@ -11,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RelicConfig = require(Shared.RelicConfig)
+local Relics = require(Shared.Relics)
 local Remotes = require(Shared.Remotes)
 local UiStyle = require(Shared.UiStyle)
 local AlbumView = require(script.Parent.AlbumView)
@@ -21,7 +23,7 @@ local player = Players.LocalPlayer
 local TOTAL = #RelicConfig.Relics
 local LEGEND = 11 -- pestaña de la Leyenda
 local PITS = 10
-local ANSWER_TIMEOUT = 5 -- si el título no cambia, el botón deja de esperar
+local ANSWER_TIMEOUT = 5 -- si el servidor no contesta, el botón deja de esperar
 local PIT_NAMES = {
 	"Mina Superficial",
 	"Caverna Cristalina",
@@ -39,6 +41,8 @@ export type Status = {
 	relics: any, -- atributo Relics
 	count: any, -- atributo RelicCount
 	title: any, -- atributo Title (id equipado)
+	fragments: any, -- atributo Fragments
+	prestiges: any, -- atributo Prestiges
 	tab: number,
 	unseen: { [number]: boolean },
 }
@@ -51,6 +55,30 @@ local refreshAll: () -> () = function() end
 
 local function titleIdFor(tab: number): string
 	return if tab == LEGEND then "Title_Legend" else string.format("Title_P%02d", tab)
+end
+
+-- Fragmentos de ese pozo en "1:14,3:2"; 0 si no está o el dato es raro.
+local function fragmentsOf(list: any, pit: number): number
+	if typeof(list) ~= "string" then
+		return 0
+	end
+	for _, part in string.split(list, ",") do
+		local pair = string.split(part, ":")
+		if tonumber(pair[1]) == pit then
+			return math.max(0, tonumber(pair[2]) or 0)
+		end
+	end
+	return 0
+end
+
+-- Qué muestra la vitrina: "Hallada", "Armar" (alcanza), "Falta" (el avance) o "Prestigio" (la mítica, sin prestigios).
+local function cardState(owned: { [string]: boolean }, id: string, have: number, prestiges: number): AlbumView.CardState
+	if owned[id] then
+		return "Hallada"
+	elseif not Relics.canBuild(owned, id, math.huge, prestiges) then
+		return "Prestigio"
+	end
+	return if Relics.canBuild(owned, id, Relics.pointsFor(have), prestiges) then "Armar" else "Falta"
 end
 
 -- Lo mismo que decidía la ventana anterior: un pozo da su título con sus 4 reliquias; la Leyenda, con las 40.
@@ -72,9 +100,20 @@ function RelicAlbum.read(s: Status): AlbumView.Data
 
 	local tab = math.clamp(s.tab, 1, LEGEND)
 	local cards: { AlbumView.Card } = {}
+	local have = fragmentsOf(s.fragments, tab)
+	local prestiges = if typeof(s.prestiges) == "number" then s.prestiges else 0
 	if tab ~= LEGEND then
 		for _, relic in RelicConfig.ofPit(tab) do
-			table.insert(cards, { id = relic.id, name = relic.name, rarity = relic.rarity, lore = relic.lore, found = owned[relic.id] == true })
+			table.insert(cards, {
+				id = relic.id,
+				name = relic.name,
+				rarity = relic.rarity,
+				lore = relic.lore,
+				found = owned[relic.id] == true,
+				state = cardState(owned, relic.id, have, prestiges),
+				cost = Relics.cost(relic.id) or 0,
+				have = have,
+			})
 		end
 	end
 	local function info(pit: number): AlbumView.TitleInfo?
@@ -99,12 +138,13 @@ function RelicAlbum.read(s: Status): AlbumView.Data
 		tabs = tabs,
 		cards = cards,
 		pitName = if tab == LEGEND then "Las 40 reliquias del subsuelo" else string.format("Pozo %d · %s", tab, PIT_NAMES[tab] or ""),
+		fragments = if tab == LEGEND or tabs[tab].complete then nil else have,
 		title = info(tab),
 		pitTitles = pitTitles,
 	}
 end
 
--- Hallazgo nuevo en `pit`: prende el "!" hasta que se abra esa pestaña.
+-- Hallazgo nuevo en `pit`, o ya se puede armar algo ahí: prende el "!" hasta que se abra esa pestaña.
 function RelicAlbum.markUnseen(pit: number)
 	unseen[pit] = true
 	refreshButton()
@@ -115,6 +155,7 @@ function RelicAlbum.start()
 	local SideMenu = require(script.Parent.SideMenu) -- aquí: al cargarse arma el panel del jugador (las pruebas leen RelicAlbum.read en el servidor)
 	local AccessButton = require(script.Parent.AccessButton)
 	local EquipTitle = Remotes.get("EquipTitle")
+	local BuildRelic = Remotes.get("BuildRelic")
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Album"
@@ -142,6 +183,8 @@ function RelicAlbum.start()
 			relics = player:GetAttribute("Relics"),
 			count = player:GetAttribute("RelicCount"),
 			title = player:GetAttribute("Title"),
+			fragments = player:GetAttribute("Fragments"),
+			prestiges = player:GetAttribute("Prestiges"),
 			tab = current,
 			unseen = unseen,
 		})
@@ -167,6 +210,9 @@ function RelicAlbum.start()
 		if data.title and view.waiting == "equip" and data.title.equipped ~= view.equippedBefore then
 			view:setWaiting(nil)
 			view:equipped()
+		elseif view.building and UiStyle.parseRelics(player:GetAttribute("Relics"))[view.building] then
+			view.building = nil
+			view:setWaiting(nil)
 		end
 		view:render(data)
 		-- Con la ventana abierta en ese pozo, una reliquia nueva cae sobre su vitrina.
@@ -242,6 +288,34 @@ function RelicAlbum.start()
 		end)
 	end
 
+	-- Arma con fragmentos la reliquia de esa vitrina; al llegar, cae sobre su peana como una hallada.
+	local function assemble(slot: number)
+		if not view or view.waiting then
+			return
+		end
+		local card = read().cards[slot]
+		if not card or card.found then
+			return
+		end
+		local button = "armar" .. slot
+		if card.state ~= "Armar" then
+			view:refuse(button, false)
+			return
+		end
+		asked += 1
+		local mine, owner = asked, view
+		view.building = card.id
+		view:setWaiting(button)
+		BuildRelic:FireServer(card.id)
+		task.delay(ANSWER_TIMEOUT, function()
+			if mine == asked and view == owner and view.waiting == button then
+				view.building = nil
+				view:setWaiting(nil)
+				refreshAll()
+			end
+		end)
+	end
+
 	local function showCard(slot: number)
 		if not view then
 			return
@@ -255,7 +329,7 @@ function RelicAlbum.start()
 	local function build()
 		builtFor = gui.AbsoluteSize
 		local data = read()
-		view = AlbumView.new(gui, data, { tab = pick, equip = equip, card = showCard, close = closeMenu })
+		view = AlbumView.new(gui, data, { tab = pick, equip = equip, card = showCard, build = assemble, close = closeMenu })
 		view:render(data)
 		remember(data)
 	end
@@ -296,10 +370,11 @@ function RelicAlbum.start()
 		end
 	end)
 
-	-- Reliquias, cuenta y título llegan como atributos; se redibuja una vez por tanda.
+	-- Todo llega como atributos; se redibuja una vez por tanda.
+	local WATCHED = { Relics = true, RelicCount = true, Title = true, Fragments = true, Prestiges = true }
 	local queued = false
 	player.AttributeChanged:Connect(function(name)
-		if queued or not (name == "Relics" or name == "RelicCount" or name == "Title") then
+		if queued or not WATCHED[name] then
 			return
 		end
 		queued = true
@@ -331,6 +406,13 @@ function RelicAlbum.start()
 	UserInputService.InputBegan:Connect(function(input)
 		if view and input.KeyCode == Enum.KeyCode.ButtonB then
 			closeMenu()
+		end
+	end)
+
+	-- Al alcanzar el costo de algo que falta, el "!" lleva a esa pestaña (el aviso con texto es del HUD).
+	Remotes.get("Notify").OnClientEvent:Connect(function(code: any, pit: any)
+		if code == "RelicReady" and typeof(pit) == "number" then
+			RelicAlbum.markUnseen(pit)
 		end
 	end)
 

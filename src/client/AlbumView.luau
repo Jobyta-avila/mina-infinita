@@ -1,8 +1,9 @@
 --!strict
 -- Vista del "Álbum de Reliquias" Veta Viva: pestañas de los 10 pozos y la Leyenda, cuatro vitrinas por pozo (la pieza
--- sobre su peana, con el color de su rareza; las que faltan, en silueta), y el título del pozo con su botón.
+-- sobre su peana, con el color de su rareza; las que faltan, en silueta y con lo que cuesta armarlas en fragmentos),
+-- y el título del pozo con su botón.
 -- Solo dibuja lo que le dan y avisa de los botones; las reglas y el pedido al servidor están en RelicAlbum.luau.
--- El diseño aprobado está en assets/ui/propuestas-album (las medidas son las de ese dibujo).
+-- El diseño aprobado está en assets/ui/propuestas-album y propuestas-fragmentos (las medidas son las de ese dibujo).
 
 local GuiService = game:GetService("GuiService")
 
@@ -10,7 +11,17 @@ local HudScreen = require(script.Parent.HudScreen)
 local VetaArt = require(script.Parent.VetaArt)
 local VetaWindow = require(script.Parent.VetaWindow)
 
-export type Card = { id: string, name: string, rarity: string, lore: string, found: boolean }
+export type CardState = "Hallada" | "Armar" | "Falta" | "Prestigio"
+export type Card = {
+	id: string,
+	name: string,
+	rarity: string,
+	lore: string,
+	found: boolean,
+	state: CardState,
+	cost: number, -- fragmentos que cuesta armarla
+	have: number, -- fragmentos que hay de ese pozo
+}
 export type Tab = { pit: number, found: number, total: number, complete: boolean, locked: boolean, unseen: boolean }
 export type TitleInfo = { id: string, name: string, style: string, earned: boolean, equipped: boolean }
 export type Data = {
@@ -20,10 +31,11 @@ export type Data = {
 	tabs: { Tab },
 	cards: { Card }, -- las 4 del pozo abierto (vacío en la Leyenda)
 	pitName: string,
+	fragments: number?, -- los del pozo abierto; nil si ya no sirven (completo o Leyenda)
 	title: TitleInfo?,
 	pitTitles: { TitleInfo }, -- los 10 de pozo, para la Leyenda
 }
-export type Actions = { tab: (pit: number) -> (), equip: () -> (), card: (slot: number) -> (), close: () -> () }
+export type Actions = { tab: (pit: number) -> (), equip: () -> (), card: (slot: number) -> (), build: (slot: number) -> (), close: () -> () }
 
 local AlbumView: any = setmetatable({}, { __index = VetaWindow })
 AlbumView.__index = AlbumView
@@ -108,6 +120,48 @@ local function centered(parent: Instance, name: string, x: number, y: number, w:
 	label.Position = UDim2.fromOffset(x - w / 2, y - h / 2)
 	label.Size = UDim2.fromOffset(w, h)
 	return label
+end
+
+-- Avance hacia el costo: barra del color del pozo con el fragmento delante y "14 / 20" encima.
+local function makeBar(parent: Instance, x: number, y: number, w: number, h: number, m: boolean): any
+	local bar = frame(parent, "Avance", x, y, w, h, 7)
+	stretch(bar, "Segmento", 0, 0, w, h, 2, 1).ImageColor3 = SHADOW
+	local fill = stretch(bar, "Segmento", 0, 0, w, h, 2, 2)
+	VetaArt.icon(bar, "ico_fragmento", if m then -8 else -14, h / 2 - (if m then 16 else 24), if m then 32 else 48, 3)
+	local label = VetaArt.text(bar, "Texto", if m then 24 else 34, h / 2, w - (if m then 36 else 48), if m then 13 else 17, C.Cream)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = C.Ink
+	stroke.Thickness = if m then 1.5 else 2
+	stroke.Parent = label
+	return { frame = bar, fill = fill, label = label, w = w }
+end
+
+-- "Armar", el fragmento y lo que cuesta, en una línea.
+local function drawBuild(b: VetaWindow.Button, cost: number, m: boolean)
+	local size, icon = if m then 16 else 24, if m then 26 else 38
+	VetaWindow.setButton(b, "Oro", { { text = "Armar", size = size } })
+	local word, number = b.labels[1], b.labels[2]
+	local text = tostring(cost)
+	local w1, w2 = VetaWindow.textWidth("Armar", size) + 2, VetaWindow.textWidth(text, size) + 2
+	local x = (b.w - (w1 + icon + w2 + 6)) / 2
+	local height = math.ceil(size * 1.3)
+	word.Size, word.Position = UDim2.fromOffset(w1, height), UDim2.fromOffset(x, (b.h - height) / 2)
+	VetaArt.setSprite(b.icon, "ico_fragmento")
+	b.icon.Visible = true
+	b.icon.Size, b.icon.Position = UDim2.fromOffset(icon, icon), UDim2.fromOffset(x + w1 + 2, (b.h - icon) / 2)
+	number.Visible = true
+	number.Text = text
+	number.TextColor3 = word.TextColor3
+	number.Size, number.Position = UDim2.fromOffset(w2, height), UDim2.fromOffset(x + w1 + icon + 6, (b.h - height) / 2)
+	local limit = number:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
+	limit.MaxTextSize = math.round(size * 1.18)
+end
+
+-- La mítica sin prestigios: botón gris con candado.
+local function drawLocked(b: VetaWindow.Button, m: boolean)
+	local size = if m then 13.5 else 18
+	VetaWindow.setButton(b, "Gris", { { text = "Pide 1 prestigio", size = size, icon = "Candado" } })
+	b.icon.Size = UDim2.fromOffset(size * 1.5 * 24 / 28, size * 1.5) -- el candado no es cuadrado
 end
 
 -- ---------- ventana ----------
@@ -322,10 +376,20 @@ function AlbumView.new(gui: ScreenGui, data: Data, actions: Actions): any
 	local hx, hy, hw = if form == "pc" then 304 else 12, if form == "pc" then 98 elseif form == "movil" then top0 + 62 else top0 + 176, if form == "pc" then 992 elseif form == "movil" then 784 else 354
 	local hh = if m then 30 else 46
 	self.headGem = centered(root, "GemaPozo", hx + (if m then 10 else 14), hy + hh / 2, if m then 16 else 22, if m then 17 else 23, 4)
-	self.headName = write(root, "", hx + (if m then 24 else 36), hy + hh / 2, hw * 0.66, if m then 17 else 26, GOLD_TEXT, LEFT)
+	self.headName = write(root, "", hx + (if m then 24 else 36), hy + hh / 2, if form == "vertical" then 208 else hw * 0.66, if m then 17 else 26, GOLD_TEXT, LEFT)
 	self.headName.ZIndex = 4
 	self.headProgress = write(root, "", hx + hw - 4, hy + hh / 2, hw * 0.3, if m then 15 else 21, C.Cream, RIGHT)
 	self.headProgress.ZIndex = 4
+	-- Fragmentos de ese pozo.
+	do
+		local fw, fh = if m then 58 else 92, if m then 24 else 38
+		local fx = hx + hw - (if form == "pc" then 262 elseif form == "movil" then 192 else 112)
+		local chip = frame(root, "Fragmentos", fx, hy + (hh - fh) / 2, fw, fh, 4)
+		stretch(chip, "PlacaAncha", 0, 0, fw, fh, 3, 1)
+		VetaArt.icon(chip, "ico_fragmento", if m then -7 else -12, fh / 2 - (if m then 17 else 27), if m then 34 else 54, 2)
+		self.fragmentText = VetaArt.text(chip, "Texto", if m then 26 else 40, fh / 2, fw - (if m then 30 else 46), if m then 15 else 22, GOLD_TEXT)
+		self.fragmentChip = chip
+	end
 
 	-- Las cuatro vitrinas.
 	local cw, ch = if form == "pc" then 236 else if form == "vertical" then 172 else 184, if form == "pc" then 336 elseif form == "vertical" then 170 else 148
@@ -392,6 +456,32 @@ function AlbumView.new(gui: ScreenGui, data: Data, actions: Actions): any
 		c.name.ZIndex = 6
 		if c.lore then
 			c.lore.ZIndex = 6
+		end
+		-- La que falta: botón para armarla o el avance, en el mismo lugar.
+		local ax2, ay, ah = if m then 12 else 20, if form == "pc" then 270 elseif form == "vertical" then 125 else 107, if form == "pc" then 46 elseif form == "vertical" then 34 else 31
+		local bh2 = if m then 18 else 26
+		c.arm = VetaWindow.makeButton(face, "Armar", { ax2, ay, cw - 2 * ax2, ah }, m)
+		c.arm.button.ZIndex = 10
+		c.arm.button.Activated:Connect(function()
+			actions.build(i)
+		end)
+		self.buttons["armar" .. i] = c.arm
+		c.bar = makeBar(face, ax2, ay + (ah - bh2) / 2 + (if m then 2 else 3), cw - 2 * ax2, bh2, m)
+		if m then
+			-- El dedo tiene más sitio que el dibujo: todo el pie de la vitrina.
+			local zone = Instance.new("TextButton")
+			zone.Name = "ZonaArmar"
+			zone.BackgroundTransparency = 1
+			zone.Text = ""
+			zone.Position = UDim2.fromOffset(0, ay - 12)
+			zone.Size = UDim2.fromOffset(cw, ch - ay + 12)
+			zone.ZIndex = 9
+			zone.Selectable = false
+			zone.Parent = face
+			zone.Activated:Connect(function()
+				actions.build(i)
+			end)
+			c.zone = zone
 		end
 		self.cards[i] = c
 	end
@@ -478,6 +568,7 @@ end
 function AlbumView.render(self: any, data: Data)
 	local m, form = self.compact, self.form
 	local q = if m then "M" else ""
+	local selected = GuiService.SelectedObject
 	self.data = data
 	self.countText.Text = string.format("%d / %d", data.count, data.total)
 
@@ -510,12 +601,31 @@ function AlbumView.render(self: any, data: Data)
 	local open = data.tabs[data.tab]
 	self.headName.Text = data.pitName
 	self.headGem.ImageColor3 = if data.tab == LEGEND then LEGEND_COLOR else VetaArt.accent(data.tab)
-	self.headProgress.Text = if data.tab == LEGEND then string.format("%d / %d", data.count, data.total) else string.format("%d / 4 halladas", open.found)
+	self.headProgress.Text = if data.tab == LEGEND then string.format("%d / %d", data.count, data.total) else string.format(if form == "vertical" then "%d / 4" else "%d / 4 halladas", open.found)
 	self.headProgress.TextColor3 = if open.complete then AQUA else C.Cream
+
+	self.fragmentChip.Visible = data.fragments ~= nil
+	self.fragmentText.Text = tostring(data.fragments or 0)
 
 	-- Vitrinas o Leyenda.
 	local isLegend = data.tab == LEGEND
 	self.legend.Visible = isLegend
+	-- Con mando: si el botón enfocado se va a ocultar (se armó esa), el foco pasa antes a otra que se pueda armar o al
+	-- título. Si se oculta con el foco puesto, Roblox elige el más cercano, y si es una pestaña cambia de pozo.
+	for i, c in self.cards do
+		local card = data.cards[i]
+		if selected == c.arm.button and not (card and (card.state == "Armar" or card.state == "Prestigio")) then
+			local target = self.buttons.equip.button
+			for k, other in data.cards do
+				if other.state == "Armar" then
+					target = self.cards[k].arm.button
+					target.Visible = true
+					break
+				end
+			end
+			GuiService.SelectedObject = target
+		end
+	end
 	for i, c in self.cards do
 		local card = data.cards[i]
 		c.box.Parent.Visible = not isLegend and card ~= nil
@@ -527,17 +637,35 @@ function AlbumView.render(self: any, data: Data)
 			c.icon.ImageColor3 = if card.found then Color3.new(1, 1, 1) else SILHOUETTE
 			c.icon.ImageTransparency = if card.found then 0 else 0.5
 			c.check.Visible = card.found
-			c.rarity.Text = if card.found then r[1] else "???"
-			c.rarity.TextColor3 = if card.found then r[2] else LOCK
+			c.rarity.Text = r[1]
+			c.rarity.TextColor3 = if card.found then r[2] else r[2]:Lerp(Color3.new(), 0.18)
 			for _, spark in c.sparks do
 				spark.Visible = card.found and card.rarity ~= "Comun"
 				spark.ImageColor3 = r[2]
 			end
 			c.name.Text = if card.found then card.name else "Sin descubrir"
 			c.name.TextColor3 = if card.found then C.Cream else LOCK
+			c.name.Visible = card.found or not m -- en teléfono ese lugar es del botón
 			if c.lore then
-				c.lore.Text = if card.found then card.lore else "Sigue picando en el\nPozo " .. data.tab .. " para encontrarla"
-				c.lore.TextColor3 = if card.found then C.Muted else HINT
+				c.lore.Text = card.lore
+				c.lore.Visible = card.found
+			end
+			local button = card.state == "Armar" or card.state == "Prestigio"
+			c.arm.button.Visible = button
+			if c.zone then
+				c.zone.Visible = button
+			end
+			if card.state == "Armar" then
+				drawBuild(c.arm, card.cost, m)
+			elseif button then
+				drawLocked(c.arm, m)
+			end
+			c.bar.frame.Visible = card.state == "Falta"
+			if card.state == "Falta" then
+				c.bar.fill.Visible = card.have > 0
+				c.bar.fill.ImageColor3 = VetaArt.lighten(VetaArt.accent(data.tab), 0.05)
+				c.bar.fill.Size = UDim2.fromOffset(math.max(16, c.bar.w * card.have / card.cost) + 4, c.bar.fill.Size.Y.Offset)
+				c.bar.label.Text = string.format("%d / %d", card.have, card.cost)
 			end
 		end
 	end
@@ -593,12 +721,34 @@ function AlbumView.render(self: any, data: Data)
 		else
 			VetaWindow.setButton(self.buttons.equip, "Gris", {
 				{ text = if isLegend then string.format("Faltan %d reliquias", missing) else string.format("Faltan %d de 4", missing), size = if m then 17 else 24 },
-				{ text = if isLegend then "Reúne las 40 del subsuelo" else "Encuentra las 4 de este pozo", size = if m then 11.5 else 15, color = C.Muted },
+				{ text = if isLegend then "Reúne las 40 del subsuelo" else "Encuéntralas o ármalas", size = if m then 11.5 else 15, color = C.Muted },
 			})
 		end
 	end
 	if self.waiting == nil then
 		self.buttons.equip.skin.ImageColor3 = Color3.new(1, 1, 1)
+	end
+
+	-- Con mando y las pestañas a la izquierda: "derecha" va a la primera que se pueda armar (si no hay, al título) y
+	-- "izquierda" vuelve a la pestaña abierta. Sin esto, Roblox salta a la X.
+	if form == "pc" then
+		local target = self.buttons.equip.button
+		for i, card in data.cards do
+			if card.state == "Armar" and not isLegend then
+				target = self.cards[i].arm.button
+				break
+			end
+		end
+		for _, tab in self.tabs do
+			tab.button.NextSelectionRight = target
+		end
+		for _, c in self.cards do
+			c.arm.button.NextSelectionLeft = nil
+		end
+		self.buttons.equip.button.NextSelectionLeft = self.tabs[data.tab].button
+		if target ~= self.buttons.equip.button then
+			target.NextSelectionLeft = self.tabs[data.tab].button
+		end
 	end
 end
 

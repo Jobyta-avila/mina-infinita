@@ -316,4 +316,5 @@ return {
 	pot_pico = { sheet = "Ayudas", rect = Rect.new(4, 4, 240, 240), box = Rect.new(0, 0, 236, 236), slice = nil, scale = 1 },
 	pot_ojo = { sheet = "Ayudas", rect = Rect.new(244, 4, 480, 240), box = Rect.new(0, 0, 236, 236), slice = nil, scale = 1 },
 	pot_racha = { sheet = "Ayudas", rect = Rect.new(484, 4, 720, 240), box = Rect.new(0, 0, 236, 236), slice = nil, scale = 1 },
+	ico_fragmento = { sheet = "Ayudas", rect = Rect.new(724, 4, 960, 240), box = Rect.new(0, 0, 236, 236), slice = nil, scale = 1 },
 } :: { [string]: Sprite }

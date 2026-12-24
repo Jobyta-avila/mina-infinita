@@ -6,6 +6,7 @@ local Debris = game:GetService("Debris")
 local TweenService = game:GetService("TweenService")
 
 local UiStyle = require(game:GetService("ReplicatedStorage").Shared.UiStyle)
+local VetaArt = require(script.Parent.VetaArt)
 
 local FloatingText = {}
 
@@ -36,8 +37,9 @@ local function fade(label: TextLabel, seconds: number)
 	end
 end
 
--- En el mundo, sobre un punto: sube unos 2.5 studs. "big" es para el mineral valioso del pozo.
-function FloatingText.world(position: Vector3, text: string, color: Color3, big: boolean)
+-- En el mundo, sobre un punto: sube unos 2.5 studs. "big" es para el mineral valioso del pozo; `icon`, un dibujo de
+-- las láminas delante del texto.
+function FloatingText.world(position: Vector3, text: string, color: Color3, big: boolean, icon: string?)
 	local anchor = Instance.new("Part")
 	anchor.Name = "TextoFlotante"
 	anchor.Anchored = true
@@ -56,12 +58,29 @@ function FloatingText.world(position: Vector3, text: string, color: Color3, big:
 	billboard.Parent = anchor
 	local label = makeLabel(text, color)
 	label.Parent = billboard
+	local art: ImageLabel? = nil
+	if icon then
+		-- El texto a la derecha del dibujo, y los dos centrados sobre el punto.
+		label.Size, label.Position = UDim2.fromScale(0.68, 0.8), UDim2.fromScale(0.3, 0.1)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		local image = VetaArt.sprite(billboard, icon)
+		image.AnchorPoint = Vector2.new(1, 0.5)
+		image.Position = UDim2.fromScale(0.28, 0.5)
+		image.Size = UDim2.fromScale(1.3, 1.3)
+		image.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		art = image
+	end
 	anchor.Parent = workspace
 
 	local rise = TweenInfo.new(WORLD_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(anchor, rise, { Position = anchor.Position + Vector3.new(0, 2.5, 0) }):Play()
 	-- Se queda opaco la primera mitad y luego se desvanece.
-	task.delay(WORLD_SECONDS * 0.45, fade, label, WORLD_SECONDS * 0.55)
+	task.delay(WORLD_SECONDS * 0.45, function()
+		fade(label, WORLD_SECONDS * 0.55)
+		if art then
+			TweenService:Create(art, TweenInfo.new(WORLD_SECONDS * 0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { ImageTransparency = 1 }):Play()
+		end
+	end)
 	Debris:AddItem(anchor, WORLD_SECONDS + 0.1)
 end
 

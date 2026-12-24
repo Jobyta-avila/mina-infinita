@@ -76,4 +76,30 @@ return {
 			t.truthy(Sprites[name] ~= nil, name)
 		end
 	end,
+	["fragmentos: cada vitrina que falta dice si se arma, cuánto lleva o si pide prestigio"] = function(t)
+		local s: any = status({ "Relic_P02_1" }, nil, 2)
+		s.fragments, s.prestiges = "1:3,2:14,99:7", 0
+		local data = RelicAlbum.read(s)
+		t.eq(data.fragments, 14)
+		t.eq(data.cards[1].state, "Hallada"); t.eq(data.cards[2].state, "Armar"); t.eq(data.cards[2].cost, 5)
+		t.eq(data.cards[3].state, "Armar"); t.eq(data.cards[3].cost, 12); t.eq(data.cards[4].state, "Prestigio")
+		s.prestiges = 1
+		data = RelicAlbum.read(s)
+		t.eq(data.cards[4].state, "Falta"); t.eq(data.cards[4].cost, 20); t.eq(data.cards[4].have, 14)
+		s.fragments = "2:20"
+		t.eq(RelicAlbum.read(s).cards[4].state, "Armar")
+	end,
+	["fragmentos: sin contador en la Leyenda ni con el pozo completo, y datos raros valen cero"] = function(t)
+		t.eq(RelicAlbum.read(status({}, nil, 11)).fragments, nil)
+		t.eq(RelicAlbum.read(status(ids(1, 4), nil, 1)).fragments, nil)
+		for _, odd in { 7, "", "x", "1", "1:x", "1:-4", ":" } :: { any } do
+			local s: any = status({}, nil, 1)
+			s.fragments, s.prestiges = odd, "x"
+			local data = RelicAlbum.read(s)
+			t.eq(data.fragments, 0, tostring(odd)); t.eq(data.cards[1].state, "Falta"); t.eq(data.cards[4].state, "Prestigio")
+		end
+	end,
+	["el dibujo del fragmento está en las láminas"] = function(t)
+		t.truthy(Sprites.ico_fragmento ~= nil)
+	end,
 }

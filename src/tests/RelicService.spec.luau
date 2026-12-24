@@ -88,4 +88,62 @@ return {
 		t.eq(id, nil)
 		t.eq(#titles, 0)
 	end,
+	["picar suma fragmentos del pozo: 20 bloques, uno; el Buscador acelera"] = function(t)
+		local s = PlayerState.new(1)
+		local gained, ready = RelicService.addBlocks(s, 1, 19)
+		t.eq(gained, 0); t.eq(ready, false); t.eq(s.fragments[1], 1900)
+		gained, ready = RelicService.addBlocks(s, 1, 1)
+		t.eq(gained, 1); t.eq(ready, false); t.eq(s.fragments[1], 2000); t.eq(s.fragments[2], nil)
+		gained, ready = RelicService.addBlocks(s, 1, 80)
+		t.eq(gained, 4); t.eq(ready, true)
+		local fast = PlayerState.new(2)
+		fast.perks.Reliquias = 5
+		RelicService.addBlocks(fast, 1, 1)
+		t.eq(fast.fragments[1], 175)
+	end,
+	["sin fragmentos mientras carga el guardado, sin pozo o con el pozo completo"] = function(t)
+		local loading = realNew(1)
+		t.eq((RelicService.addBlocks(loading, 1, 40)), 0); t.eq(next(loading.fragments), nil)
+		local s = PlayerState.new(1)
+		t.eq((RelicService.addBlocks(s, nil :: any, 40)), 0)
+		s.relics = { Relic_P01_1 = true, Relic_P01_2 = true, Relic_P01_3 = true, Relic_P01_4 = true }
+		t.eq((RelicService.addBlocks(s, 1, 40)), 0)
+		t.eq(next(s.fragments), nil)
+	end,
+	["armar cobra una vez, guarda la reliquia y deja el resto"] = function(t)
+		local s = PlayerState.new(1)
+		s.fragments[1] = 7 * 2000 + 300
+		local ok, titles = RelicService.build(s, "Relic_P01_2")
+		t.eq(ok, true); t.eq(#titles, 0)
+		t.eq(s.relics.Relic_P01_2, true); t.eq(s.fragments[1], 2 * 2000 + 300); t.eq(s.permDirty, true)
+		t.eq((RelicService.build(s, "Relic_P01_2")), false, "dos pulsaciones cobran una vez")
+		t.eq(s.fragments[1], 2 * 2000 + 300)
+	end,
+	["armar la última da el título y borra lo que sobra"] = function(t)
+		local s = PlayerState.new(1)
+		s.prestiges = 1
+		s.relics = { Relic_P01_1 = true, Relic_P01_2 = true, Relic_P01_3 = true }
+		s.fragments[1] = 20 * 2000
+		local ok, titles = RelicService.build(s, "Relic_P01_4")
+		t.eq(ok, true); t.eq(titles[1], "Title_P01"); t.eq(s.titles.Title_P01, true); t.eq(s.fragments[1], nil)
+	end,
+	["armar se rechaza con datos raros, sin alcanzar, sin prestigio o cargando"] = function(t)
+		local s = PlayerState.new(1)
+		s.fragments[1] = 42 * 2000
+		for _, bad in { 7, {}, "Falsa", "Relic_P02_1", "Relic_P01_4" } :: { any } do
+			t.eq((RelicService.build(s, bad)), false)
+		end
+		t.eq((RelicService.build(s, nil)), false)
+		t.eq(s.fragments[1], 42 * 2000); t.eq(next(s.relics), nil); t.eq(s.permDirty, false)
+		local loading = realNew(2)
+		loading.fragments[1] = 42 * 2000
+		t.eq((RelicService.build(loading, "Relic_P01_1")), false)
+	end,
+	["hallar por suerte recorta lo ahorrado al nuevo tope"] = function(t)
+		local s = PlayerState.new(1)
+		s.prestiges = 1
+		s.fragments[1] = 42 * 2000
+		t.eq((RelicService.onBlockBroken(s, 1, mythicBand(1) / 2)), "Relic_P01_4")
+		t.eq(s.fragments[1], 22 * 2000)
+	end,
 }
