@@ -4,7 +4,7 @@ local HudScreen = require(Client.HudScreen)
 local SellButton = require(game:GetService("ReplicatedStorage").Shared.SellButton)
 
 local function mode(over: { [string]: any }): string
-	local info: any = { inPit = true, owned = true, hasSold = true, forSale = true, used = 12, capacity = 40 }
+	local info: any = { inPit = true, owned = true, hasSold = true, forSale = true, checked = true, used = 12, capacity = 40 }
 	for k, v in over do
 		info[k] = v
 	end
@@ -34,6 +34,15 @@ return {
 	end,
 	["sin número de pase no se ofrece"] = function(t)
 		t.eq(mode({ owned = false, used = 40, forSale = false }), "hidden")
+	end,
+	["mientras no se sepa si tiene el pase no se ofrece"] = function(t)
+		t.eq(mode({ owned = false, used = 40, checked = false }), "hidden")
+		t.eq(mode({ used = 40, checked = false }), "full")
+	end,
+	["la oferta ignora los toques recién aparecida"] = function(t)
+		t.eq(SellButton.canBuy(10, 10.3), false)
+		t.eq(SellButton.canBuy(10, 10.8), true)
+		t.eq(SellButton.canBuy(nil, 10), false)
 	end,
 	["mientras carga la capacidad no sale como llena"] = function(t)
 		t.eq(mode({ owned = false, used = 0, capacity = 0 }), "hidden")

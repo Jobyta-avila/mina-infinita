@@ -1,7 +1,8 @@
 --!strict
--- Venta desde el pozo con el pase Venta Express: solo decide si se puede. Cobrar es ShopService.sell, como en el puesto.
+-- Venta desde el pozo con el pase Venta Express: decide si se puede y cobra con ShopService.sell, como el puesto.
 
 local PlayerState = require(script.Parent.PlayerState)
+local ShopService = require(script.Parent.ShopService)
 
 local ExpressService = {}
 
@@ -21,6 +22,15 @@ function ExpressService.canSell(state: PlayerState.State, now: number): (boolean
 		return false, "Empty"
 	end
 	return true, nil
+end
+
+-- Vende la mochila entera y anota la hora. Devuelve lo cobrado, o nil si no se puede.
+function ExpressService.sell(state: PlayerState.State, now: number): number?
+	if not ExpressService.canSell(state, now) then
+		return nil
+	end
+	state.lastExpress = now
+	return ShopService.sell(state)
 end
 
 return ExpressService

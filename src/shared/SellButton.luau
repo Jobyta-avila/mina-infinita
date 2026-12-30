@@ -7,6 +7,7 @@ export type Info = {
 	owned: boolean, -- tiene el pase
 	hasSold: boolean, -- ya vendió alguna vez en el spawn
 	forSale: boolean, -- el pase ya existe en Roblox
+	checked: boolean, -- Roblox ya respondió si tiene el pase
 	used: number,
 	capacity: number,
 }
@@ -21,7 +22,14 @@ function SellButton.mode(info: Info): Mode
 	if info.owned then
 		return if full then "full" elseif info.used > 0 then "sell" else "empty"
 	end
-	return if full and info.hasSold and info.forSale then "offer" else "hidden"
+	return if full and info.hasSold and info.forSale and info.checked then "offer" else "hidden"
+end
+
+-- La oferta aparece justo cuando se llena la mochila, con el jugador tocando la pantalla para picar: los toques de los
+-- primeros instantes no cuentan. `since` es cuándo apareció (nil: no se ve).
+local BUY_DELAY = 0.8
+function SellButton.canBuy(since: number?, now: number): boolean
+	return since ~= nil and now - since >= BUY_DELAY - 1e-6
 end
 
 local DEPTH, DEPTH_M = 6, 4 -- cuánto sobresale la base bajo la cara

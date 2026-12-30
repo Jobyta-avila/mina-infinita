@@ -7,6 +7,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -46,6 +47,7 @@ local function readMode(): SellButton.Mode
 		owned = player:GetAttribute("VentaExpress") == true,
 		hasSold = player:GetAttribute("HasSold") == true,
 		forSale = PASS.gamePassId > 0,
+		checked = player:GetAttribute("PassesChecked") == true,
 		used = num("BackpackUsed"),
 		capacity = num("BackpackCapacity"),
 	})
@@ -119,9 +121,12 @@ function SellBagButton.mount(root: Frame, bag: Frame, metrics: HudScreen.Metrics
 
 	local sellW, sellH = SellButton.size(m, false)
 	local glow = VetaWindow.stretch(sell.button, "Brillo" .. q, 0, 0, sellW, sellH, GLOW_OUT, 1)
+	glow.Visible = false
+	local pulse: Tween? = nil
 	if not VetaArt.reducedMotion() then
-		VetaArt.tween(glow, "pulse", PULSE, { ImageTransparency = 0.55 })
+		pulse = TweenService:Create(glow, PULSE, { ImageTransparency = 0.55 })
 	end
+	local offerSince: number? = nil -- desde cuándo se ve la oferta
 	local key = VetaArt.sprite(sell.button, "TeclaV", sellW - 14, -12, 12)
 
 	local function place()
@@ -145,13 +150,23 @@ function SellBagButton.mount(root: Frame, bag: Frame, metrics: HudScreen.Metrics
 		local mode: SellButton.Mode = if HudView.covered() ~= nil or not root.Visible then "hidden" else readMode()
 		local selling = mode == "sell" or mode == "full" or mode == "empty"
 		sell.button.Visible = selling
+		offerSince = if mode ~= "offer" then nil else offerSince or os.clock()
+		local glowing = mode == "full"
+		if glowing ~= glow.Visible then
+			glow.Visible = glowing
+			if pulse and glowing then
+				glow.ImageTransparency = 0
+				pulse:Play()
+			elseif pulse then
+				pulse:Cancel()
+			end
+		end
 		offer.button.Visible = mode == "offer"
 		if selling then
 			local empty = mode == "empty"
 			VetaWindow.setButton(sell, if empty then "Gris" else "Oro", {
 				{ text = "Vender", size = if m then 18 else 25, icon = if empty then nil else "ico_money" },
 			})
-			glow.Visible = mode == "full"
 			local input = UserInputService.PreferredInput
 			key.Visible = not m and input ~= Enum.PreferredInput.Touch
 			VetaArt.setSprite(key, if input == Enum.PreferredInput.Gamepad then "TeclaCruz" else "TeclaV")
@@ -176,7 +191,11 @@ function SellBagButton.mount(root: Frame, bag: Frame, metrics: HudScreen.Metrics
 	end
 	sellNow = trySell
 	sell.button.Activated:Connect(trySell)
-	offer.button.Activated:Connect(buy)
+	offer.button.Activated:Connect(function()
+		if SellButton.canBuy(offerSince, os.clock()) then
+			buy()
+		end
+	end)
 
 	-- Se mira varias veces por segundo, como las ayudas y el combo: los menús no avisan cuando tapan el HUD.
 	local elapsed = 1
@@ -191,6 +210,9 @@ function SellBagButton.mount(root: Frame, bag: Frame, metrics: HudScreen.Metrics
 	root.Destroying:Once(function()
 		connection:Disconnect()
 		resized:Disconnect()
+		if pulse then
+			pulse:Cancel()
+		end
 		if sellNow == trySell then
 			sellNow = nil
 		end

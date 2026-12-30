@@ -122,9 +122,8 @@ local function achieve(player: Player, state: PlayerState.State, id: string)
 	end
 end
 
--- Vende toda la mochila: en el puesto o, con el pase, desde el pozo (express).
-local function sellBag(player: Player, state: PlayerState.State, express: boolean)
-	local earned = ShopService.sell(state)
+-- Lo que sigue a vender la mochila, en el puesto o, con el pase, desde el pozo (express).
+local function afterSale(player: Player, state: PlayerState.State, earned: number, express: boolean)
 	Analytics.sold(player, state, earned, express)
 	if earned > 0 then
 		announce(player, state, Excavation.action(state, "sold"), nil)
@@ -552,8 +551,10 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Playe
 		Notify:FireClient(player, "CosmeticBought", id)
 		return
 	end
-	local pass = PassService.grant(state, passId)
-	if pass then
+	local pass = PassService.confirm(state, passId, function(id: number): boolean
+		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
+	end)
+	if pass and PlayerState.get(player) == state then
 		Analytics.passOffer(player, state, "bought")
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "PassBought", PassConfig[pass].name)
@@ -563,10 +564,9 @@ end)
 -- Botón "Vender" del pozo (pase Venta Express). El cliente solo pide: aquí se decide si se puede y cuánto se cobra.
 Remotes.get("SellBag").OnServerEvent:Connect(function(player: Player)
 	local state = PlayerState.get(player)
-	local now = os.clock()
-	if state and ExpressService.canSell(state, now) then
-		state.lastExpress = now
-		sellBag(player, state, true)
+	local earned = if state then ExpressService.sell(state, os.clock()) else nil
+	if state and earned then
+		afterSale(player, state, earned, true)
 	end
 end)
 
@@ -782,7 +782,7 @@ Prompts.setup({
 	SellPoint = function(player: Player)
 		local state = PlayerState.get(player)
 		if state then
-			sellBag(player, state, false)
+			afterSale(player, state, ShopService.sell(state), false)
 		end
 	end,
 })
@@ -1181,8 +1181,12 @@ local function onPlayerAdded(player: Player)
 			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
 		end
 		local function checkAll(): boolean
-			local skins = CosmeticService.checkPasses(state, query)
-			return PassService.check(state, query) and skins
+			-- Primero el de vender y se publica enseguida: las skins pueden tardar y su dueño espera el botón.
+			local passes = PassService.check(state, query)
+			if PlayerState.get(player) == state then
+				PlayerState.publish(player, state)
+			end
+			return CosmeticService.checkPasses(state, query) and passes
 		end
 		local passesOk = checkAll()
 		if PlayerState.get(player) ~= state then

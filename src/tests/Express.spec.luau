@@ -8,6 +8,7 @@ local ExpressService = require(Server.ExpressService)
 local PassService = require(Server.PassService)
 local PlayerState = require(Server.PlayerState)
 local PrestigeService = require(Server.PrestigeService)
+local ShopService = require(Server.ShopService)
 
 local function noWait() end
 
@@ -60,11 +61,26 @@ return {
 		s.backpack.counts, s.backpack.used = {}, 0
 		t.eq(why(s, 10), "Empty")
 	end,
-	["dos pedidos seguidos venden una sola vez"] = function(t)
-		local s = ready()
-		s.lastExpress = 10
+	["dos pedidos seguidos venden una sola vez y pagan lo mismo que el puesto"] = function(t)
+		local stand, s = ready(), ready()
+		local paid = ShopService.sell(stand)
+		t.truthy(paid > 0)
+		t.eq(ExpressService.sell(s, 10), paid)
+		t.eq(s.money, stand.money)
+		t.eq(s.roundEarned, stand.roundEarned)
+		t.eq(s.backpack.used, 0)
+		s.backpack.counts, s.backpack.used = { Roca = 3 }, 3
+		t.eq(ExpressService.sell(s, 10.4), nil)
+		t.eq(s.money, stand.money)
 		t.eq(why(s, 10.4), "Cooldown")
-		t.eq(ExpressService.canSell(s, 10.5), true)
+		t.eq(ExpressService.sell(s, 10.5), paid)
+	end,
+	["un pedido que no se puede no toca la mochila ni el dinero"] = function(t)
+		local s = ready()
+		s.passes = {}
+		t.eq(ExpressService.sell(s, 10), nil)
+		t.eq(s.money, 0)
+		t.eq(s.backpack.used, 3)
 	end,
 	["sin número de pase no se pregunta a Roblox"] = function(t)
 		withId(0, function()
@@ -103,15 +119,65 @@ return {
 			t.eq(s.passes.VentaExpress, true)
 		end)
 	end,
-	["una compra anota el pase; otro número o basura no"] = function(t)
+	["mientras Roblox no responda no se sabe si lo tiene"] = function(t)
 		withId(77, function()
 			local s = PlayerState.new(1)
-			t.eq(PassService.grant(s, 78), nil)
-			t.eq(PassService.grant(s, 0), nil)
-			t.eq(PassService.grant(s, "77" :: any), nil)
+			t.eq(s.passesChecked, false)
+			PassService.check(s, function(): boolean
+				error("caído")
+			end, noWait)
+			t.eq(s.passesChecked, false)
+			PassService.check(s, function()
+				return false
+			end, noWait)
+			t.eq(s.passesChecked, true)
+		end)
+	end,
+	["una compra se anota solo si Roblox la confirma, y una sola vez"] = function(t)
+		withId(77, function()
+			local s = PlayerState.new(1)
+			local asked = 0
+			local function yes()
+				asked += 1
+				return true
+			end
+			t.eq(PassService.confirm(s, 78, yes, noWait), nil)
+			t.eq(PassService.confirm(s, 0, yes, noWait), nil)
+			t.eq(asked, 0, "otro número no se consulta")
+			t.eq(PassService.confirm(s, 77, function()
+				return false
+			end, noWait), nil, "aviso falso")
 			t.eq(s.passes.VentaExpress, nil)
-			t.eq(PassService.grant(s, 77), "VentaExpress")
+			t.eq(PassService.confirm(s, 77, yes, noWait), "VentaExpress")
 			t.eq(s.passes.VentaExpress, true)
+			t.eq(PassService.confirm(s, 77, yes, noWait), nil, "ya estaba")
+		end)
+	end,
+	["si Roblox tarda en confirmar la compra se vuelve a preguntar"] = function(t)
+		withId(77, function()
+			local s = PlayerState.new(1)
+			local asked = 0
+			t.eq(PassService.confirm(s, 77, function(): boolean
+				asked += 1
+				if asked == 1 then
+					error("caído")
+				end
+				return asked >= 3
+			end, noWait), "VentaExpress")
+			t.eq(asked, 3)
+		end)
+	end,
+	["avisos repetidos de compra no abren más consultas"] = function(t)
+		withId(77, function()
+			local s = PlayerState.new(1)
+			local inner: any = "sin probar"
+			t.eq(PassService.confirm(s, 77, function()
+				inner = PassService.confirm(s, 77, function()
+					return true
+				end, noWait)
+				return true
+			end, noWait), "VentaExpress")
+			t.eq(inner, nil)
 		end)
 	end,
 	["el pase no aparece como skin"] = function(t)
