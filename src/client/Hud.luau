@@ -28,6 +28,7 @@ local SideMenu = require(script.Parent.SideMenu)
 local AccessButton = require(script.Parent.AccessButton)
 local HudScreen = require(script.Parent.HudScreen)
 local HudView = require(script.Parent.HudView)
+local SellBagButton = require(script.Parent.SellBagButton)
 local VetaArt = require(script.Parent.VetaArt)
 local Leaderboard = require(script.Parent.Leaderboard)
 
@@ -85,10 +86,11 @@ local NOTICES: { [string]: string } = {
 	BossLocked = "El atajo se abre al vencer a Brumito",
 	PetJoined = "¡%s ahora te acompaña!",
 	RelicReady = "Ya puedes armar una reliquia",
+	PassBought = "¡%s lista!",
 }
 
 -- Segundos que dura cada aviso (por defecto 2).
-local NOTICE_SECONDS: { [string]: number } = { LoadFailed = 6, ParkourDone = 4, BossDone = 4, RelicReady = 3.5 }
+local NOTICE_SECONDS: { [string]: number } = { LoadFailed = 6, PassBought = 3.5, ParkourDone = 4, BossDone = 4, RelicReady = 3.5 }
 
 -- Sonido al vender ("ching").
 local SELL_SOUND_ID = "rbxassetid://8807960350"
@@ -106,6 +108,7 @@ local NOTICE_ICON: { [string]: string } = {
 	BackpackFull = "ico_backpack",
 	NothingToDeposit = "ico_backpack",
 	Sold = "ico_money",
+	PassBought = "ico_money",
 	NotEnoughMoney = "ico_money",
 	MaxLevel = "ico_money",
 	Cooldown = "ico_portal",
@@ -356,6 +359,7 @@ function Hud.start()
 			noticePanel:Destroy()
 		end
 		view = HudView.new(gui, new)
+		SellBagButton.mount(view.root, view.bag, new)
 		drawNotice, hideNotice, noticePanel = HudView.notice(noticeGui, new)
 		if chat then
 			chat.VerticalAlignment = if new.compact then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom

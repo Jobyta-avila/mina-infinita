@@ -33,6 +33,7 @@ VetaArt.Sheets = {
 	Ayudas = "rbxassetid://72968118996084",
 	Rescate = "rbxassetid://87749972347785",
 	RescateHielo = "rbxassetid://113464597906452",
+	Venta = "rbxassetid://117273271249555",
 } :: { [string]: string }
 
 VetaArt.Color = {
