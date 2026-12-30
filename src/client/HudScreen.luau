@@ -22,6 +22,9 @@ HudScreen.leftBusy = false
 -- Columna izquierda en computadora y consola, en medidas de diseño: misión rápida, barra de combo y medidor de capas.
 HudScreen.Left = { QuestTop = 190, QuestHeight = 70, Gap = 8, ComboHeight = 31, ShaftTop = 316 }
 
+-- Teléfono, en medidas de diseño: la misión rápida va bajo el dinero y el cartel del pozo no puede taparla.
+HudScreen.Phone = { QuestLeft = 12, QuestTop = 51, QuestWidth = 238, QuestScale = 0.69, SignWidth = 226 }
+
 local COMPACT_HEIGHT = 500 -- pantallas más bajitas que esto usan el modo teléfono
 local COMPACT_WIDTH = 600 -- y las más estrechas que esto, también
 
@@ -53,6 +56,15 @@ function HudScreen.measure(size: Vector2, touch: boolean, keyboard: boolean, ten
 		noticeTop = 108 * scale + margin,
 		belowNotice = 182 * scale + margin,
 	}
+end
+
+-- Cuánto se corre el cartel del pozo (y el de los eventos) del centro de la pantalla.
+-- De pie comparte fila con la misión rápida: va en medio del hueco que queda a su derecha.
+function HudScreen.signShift(metrics: Metrics): number
+	if metrics.stacked then
+		return 82
+	end
+	return if metrics.compact then 11 else 0
 end
 
 function HudScreen.current(): Metrics

@@ -87,9 +87,7 @@ function View.start()
 	for _,p in Tags:GetTagged("CofreEnterrado") do reveal(p) end
 	Remotes.get("Notify").OnClientEvent:Connect(function(code, pay, pos)
 		if code=="MoleFreed" then
-			Rescue.free(pos)
-			notice = if pay then "¡El topo te sigue!" else "¡Topo en tu colección!"
-			untilTime = os.clock()+4
+			Rescue.free(pos) -- la celebración la muestra RescueCelebration
 			return
 		end
 		if code ~= "QuickReward" then return end
@@ -118,10 +116,10 @@ function View.mount(root: Frame, compact: boolean, margin: number): Frame
 	local box = panel(root,Color3.fromHex("312947"))
 	box.Name = "MisionRapida"
 	box.Visible = false
-	box.Size = UDim2.fromOffset(238,Screen.Left.QuestHeight)
-	box.Position = UDim2.fromOffset(if compact then 12 else 28+margin,if compact then 51 else Screen.Left.QuestTop+margin)
+	box.Size = UDim2.fromOffset(Screen.Phone.QuestWidth,Screen.Left.QuestHeight)
+	box.Position = UDim2.fromOffset(if compact then Screen.Phone.QuestLeft else 28+margin,if compact then Screen.Phone.QuestTop else Screen.Left.QuestTop+margin)
 	local scale = Instance.new("UIScale")
-	scale.Scale = if compact then .69 else 1
+	scale.Scale = if compact then Screen.Phone.QuestScale else 1
 	scale.Parent = box
 	local border = Instance.new("UIStroke")
 	border.Thickness,border.Color = 2,Color3.fromHex("19142B")
