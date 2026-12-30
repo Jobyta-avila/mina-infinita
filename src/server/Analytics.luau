@@ -329,12 +329,12 @@ function Analytics.join(player: Player, state: State)
 	Analytics.roundPit(player, state, state.unlockedPit)
 end
 
--- Venta en el punto de venta (earned > 0).
-function Analytics.sold(player: Player, state: State, earned: number)
+-- Venta en el punto de venta, o desde el pozo con el pase (express). Solo cuenta si earned > 0.
+function Analytics.sold(player: Player, state: State, earned: number, express: boolean?)
 	if earned <= 0 then
 		return
 	end
-	Analytics.moneyIn(player, state, earned, Enum.AnalyticsEconomyTransactionType.Shop, "Venta")
+	Analytics.moneyIn(player, state, earned, Enum.AnalyticsEconomyTransactionType.Shop, if express then "Venta_Express" else "Venta")
 	Analytics.onboard(player, state, Analytics.Step.FirstSale)
 	arrive(player, state, Analytics.Arrival.FirstSale)
 end
@@ -491,6 +491,17 @@ function Analytics.feedback(player: Player, state: State, action: string)
 	if label then
 		custom(player, state, "Opinion", 1, fields("Accion - " .. label, Analytics.roundLabel(state.prestiges)))
 	end
+end
+
+-- Pase Venta Express: vio la oferta, abrió la compra o lo compró. Devuelve false si la acción no existe.
+local PASS_OFFER: { [string]: string } = { shown = "Vista", open = "Abrir", bought = "Comprar" }
+function Analytics.passOffer(player: Player, state: State, action: string): boolean
+	local label = PASS_OFFER[action]
+	if not label then
+		return false
+	end
+	custom(player, state, "PaseVenta", 1, fields("Accion - " .. label, Analytics.roundLabel(state.prestiges)))
+	return true
 end
 
 -- Caídas sin mandar: jugador → pozo → cuántas. Se juntan para no gastar el límite de eventos.

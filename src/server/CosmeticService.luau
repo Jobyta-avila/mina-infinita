@@ -5,9 +5,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared.Config)
 local CosmeticConfig = require(Shared.CosmeticConfig)
 local Cosmetics = require(Shared.Cosmetics)
+local PassService = require(script.Parent.PassService)
 local PlayerState = require(script.Parent.PlayerState)
 
 export type Worn = { Hat: string, Back: string, Pet: string }
@@ -46,21 +46,10 @@ end
 -- como el guardado. Lo que no se pudo confirmar queda fuera de state.passes. Devuelve false si alguna falló.
 function CosmeticService.checkPasses(state: PlayerState.State, query: (passId: number) -> boolean,
 	wait: ((seconds: number) -> ())?): boolean
-	local pause = wait or task.wait
 	local allOk = true
 	for _, item in CosmeticConfig.items do
 		if item.unlock == "Pass" and item.gamePassId > 0 and not state.passes[item.id] then
-			local answered, has = false, false
-			for n = 1, Config.Save.Retries do
-				local ok, result = pcall(query, item.gamePassId)
-				if ok then
-					answered, has = true, result == true
-					break
-				end
-				if n < Config.Save.Retries then
-					pause(Config.Save.RetryBaseSeconds * 2 ^ (n - 1))
-				end
-			end
+			local answered, has = PassService.ask(item.gamePassId, query, wait)
 			if not answered then
 				allOk = false
 			elseif has then
