@@ -337,4 +337,8 @@ return {
 	EscenaHieloM = { sheet = "RescateHielo", rect = Rect.new(4, 184, 576, 412), box = Rect.new(0, 130, 286, 244), slice = nil, scale = 2 },
 	MadrigueraHielo = { sheet = "RescateHielo", rect = Rect.new(580, 284, 940, 376), box = Rect.new(-150, -38, 150, 38.67), slice = nil, scale = 1.2 },
 	MontonHielo = { sheet = "RescateHielo", rect = Rect.new(580, 184, 964, 280), box = Rect.new(-160, -24, 160, 56), slice = nil, scale = 1.2 },
+	Brillo = { sheet = "Venta", rect = Rect.new(4, 4, 248, 168), box = Rect.new(-16, -16, 106, 66), slice = Rect.new(68, 66, 176, 98), scale = 2 },
+	BrilloM = { sheet = "Venta", rect = Rect.new(252, 4, 436, 148), box = Rect.new(-16, -16, 76, 56), slice = Rect.new(60, 58, 124, 86), scale = 2 },
+	TeclaV = { sheet = "Venta", rect = Rect.new(440, 4, 530, 94), box = Rect.new(-2, -2, 28, 28), slice = nil, scale = 3 },
+	TeclaCruz = { sheet = "Venta", rect = Rect.new(534, 4, 624, 94), box = Rect.new(-2, -2, 28, 28), slice = nil, scale = 3 },
 } :: { [string]: Sprite }

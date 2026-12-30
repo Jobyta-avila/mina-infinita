@@ -45,7 +45,9 @@ export type State = {
 	equippedHat: string, -- permanente: casco del stand de skins ("" = ninguno)
 	equippedBack: string, -- permanente: mochila del stand de skins ("" = ninguna)
 	equippedPet: string, -- permanente: mascota del stand de skins ("" = ninguna); la dibuja cada cliente
-	passes: { [string]: boolean }, -- de la sesión: piezas con su pase de juego confirmado
+	passes: { [string]: boolean }, -- de la sesión: piezas (y pases de PassConfig) con su pase de juego confirmado
+	passesChecked: boolean, -- de la sesión: Roblox ya respondió por los pases de PassConfig
+	lastExpress: number, -- de la sesión: última venta desde el pozo (ExpressService)
 	relics: { [string]: boolean }, -- permanente: reliquias halladas
 	fragments: { [number]: number }, -- permanente: pozo → puntos de fragmentos (Relics.fragments los pasa a enteros)
 	titles: { [string]: boolean }, -- permanente: títulos ganados (se recalculan de las reliquias al cargar)
@@ -118,6 +120,8 @@ function PlayerState.new(userId: number): State
 		equippedBack = "",
 		equippedPet = "",
 		passes = {},
+		passesChecked = false,
+		lastExpress = -math.huge,
 		relics = {},
 		fragments = {},
 		titles = {},
@@ -288,6 +292,9 @@ function PlayerState.publish(player: Player, state: State)
 		table.insert(owned, id)
 	end
 	table.sort(owned)
+	player:SetAttribute("VentaExpress", state.passes.VentaExpress == true)
+	player:SetAttribute("PassesChecked", state.passesChecked)
+	player:SetAttribute("HasSold", state.achievements.Inicio_Venta ~= nil)
 	player:SetAttribute("Cosmetics", game:GetService("HttpService"):JSONEncode(owned))
 	for id in Config.Prestige.Perks do
 		player:SetAttribute("Perk_" .. id, state.perks[id] or 0)

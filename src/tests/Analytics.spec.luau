@@ -511,6 +511,47 @@ return {
 			Analytics.feedback(player, st, "shown")
 		end, s), 0)
 	end,
+	["la venta con el pase se distingue de la del puesto y cuenta como primera venta"] = function(t)
+		local calls = capture(function(player, st)
+			st.money = 30
+			Analytics.sold(player, st, 30, true)
+		end, joined())
+		local eco = ofKind(calls, "Economy")
+		t.eq(#eco, 1)
+		t.eq(eco[1].args[7], "Venta_Express")
+		t.eq(eco[1].args[6], "Shop")
+		local plain = capture(function(player, st)
+			Analytics.join(player, st)
+			Analytics.sold(player, st, 30)
+		end, joined())
+		local express = capture(function(player, st)
+			Analytics.join(player, st)
+			Analytics.sold(player, st, 30, true)
+		end, joined())
+		t.eq(#ofKind(express, "Onboarding"), #ofKind(plain, "Onboarding"))
+		t.eq(arrivalSteps(express), arrivalSteps(plain))
+	end,
+	["el pase registra si se vio, se abrió y se compró"] = function(t)
+		for action, label in { shown = "Vista", open = "Abrir", bought = "Comprar" } do
+			local custom = ofKind(capture(function(player, st)
+				t.eq(Analytics.passOffer(player, st, action), true)
+			end, joined()), "Custom")
+			t.eq(#custom, 1, action)
+			t.eq(custom[1].args[2], "PaseVenta")
+			t.eq(custom[1].args[4][F1], "Accion - " .. label)
+		end
+	end,
+	["el pase no registra acciones desconocidas ni en modo prueba"] = function(t)
+		local s = joined()
+		t.eq(#capture(function(player, st)
+			t.eq(Analytics.passOffer(player, st, "otra"), false)
+			t.eq(Analytics.passOffer(player, st, 5 :: any), false)
+		end, s), 0)
+		s.testMode = true
+		t.eq(#capture(function(player, st)
+			Analytics.passOffer(player, st, "shown")
+		end, s), 0)
+	end,
 	["los bloques especiales registran lo que pagan"] = function(t)
 		local Special = require(Server.SpecialBlocks)
 		local calls = capture(function(player, s)

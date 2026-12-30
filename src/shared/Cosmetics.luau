@@ -63,7 +63,7 @@ end
 
 -- Texto del botón de un pase. `live` es el precio que Roblox le cobra a este jugador (con precios administrados
 -- cambia según la región); si no llegó o es raro, se muestra el de la config.
-function Cosmetics.priceText(item: CosmeticConfig.Item, live: number?): string
+function Cosmetics.priceText(item: { price: number? }, live: number?): string
 	local price = if typeof(live) == "number" and live == live and live >= 0 and live < math.huge
 		then math.floor(live)
 		else item.price or 0

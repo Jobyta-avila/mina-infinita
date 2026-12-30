@@ -59,16 +59,19 @@ local MuseumService = require(script.Parent.MuseumService)
 local MuseumStation = require(script.Parent.MuseumStation)
 local StandSigns = require(script.Parent.StandSigns)
 local CosmeticService = require(script.Parent.CosmeticService)
+local ExpressService = require(script.Parent.ExpressService)
+local PassService = require(script.Parent.PassService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
 local CosmeticConfig = require(ReplicatedStorage.Shared.CosmeticConfig)
 local Cosmetics = require(ReplicatedStorage.Shared.Cosmetics)
+local PassConfig = require(ReplicatedStorage.Shared.PassConfig)
 local MarketplaceService = game:GetService("MarketplaceService")
 local BadgeService = game:GetService("BadgeService")
 local Analytics = require(script.Parent.Analytics)
 local TxShop = Enum.AnalyticsEconomyTransactionType.Shop
 local TxGameplay = Enum.AnalyticsEconomyTransactionType.Gameplay
 
-for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined", "ToggleMusic", "Landing", "Achievement", "BuildRelic" } do
+for _, name in { "HitBlock", "Travel", "BuyUpgrade", "BuyLamp", "ToggleLamp", "Notify", "Prestige", "BuyPerk", "RelicFound", "MythicAnnounce", "EquipTitle", "DepositMuseum", "EquipCosmetic", "OreMined", "ToggleMusic", "Landing", "Achievement", "BuildRelic", "SellBag", "PassOffer" } do
 	Remotes.get(name)
 end
 
@@ -117,6 +120,17 @@ local function achieve(player: Player, state: PlayerState.State, id: string)
 		AchievementRemote:FireClient(player, { id })
 		deliverAchievements(player, state)
 	end
+end
+
+-- Lo que sigue a vender la mochila, en el puesto o, con el pase, desde el pozo (express).
+local function afterSale(player: Player, state: PlayerState.State, earned: number, express: boolean)
+	Analytics.sold(player, state, earned, express)
+	if earned > 0 then
+		announce(player, state, Excavation.action(state, "sold"), nil)
+		achieve(player, state, "Inicio_Venta")
+	end
+	PlayerState.publish(player, state)
+	Notify:FireClient(player, "Sold", earned)
 end
 
 -- Una Veta Sobrecargada se agotó sin romperse: aviso solo a su dueño.
@@ -535,6 +549,39 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Playe
 		applyCosmetics(player, state)
 		PlayerState.publish(player, state)
 		Notify:FireClient(player, "CosmeticBought", id)
+		return
+	end
+	local pass = PassService.confirm(state, passId, function(id: number): boolean
+		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
+	end)
+	if pass and PlayerState.get(player) == state then
+		Analytics.passOffer(player, state, "bought")
+		PlayerState.publish(player, state)
+		Notify:FireClient(player, "PassBought", PassConfig[pass].name)
+	end
+end)
+
+-- Botón "Vender" del pozo (pase Venta Express). El cliente solo pide: aquí se decide si se puede y cuánto se cobra.
+Remotes.get("SellBag").OnServerEvent:Connect(function(player: Player)
+	local state = PlayerState.get(player)
+	local earned = if state then ExpressService.sell(state, os.clock()) else nil
+	if state and earned then
+		afterSale(player, state, earned, true)
+	end
+end)
+
+-- El cliente avisa que vio la oferta del pase o abrió la compra: cada cosa cuenta una vez por sesión.
+local offerSent: { [Player]: { [string]: boolean } } = {}
+Remotes.get("PassOffer").OnServerEvent:Connect(function(player: Player, action: any)
+	local state = PlayerState.get(player)
+	if not state or (action ~= "shown" and action ~= "open") then
+		return
+	end
+	local sent = offerSent[player] or {}
+	offerSent[player] = sent
+	if not sent[action] then
+		sent[action] = true
+		Analytics.passOffer(player, state, action)
 	end
 end)
 
@@ -569,6 +616,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	feedbackSent[player] = nil
+	offerSent[player] = nil
 	lastEquip[player] = nil
 	lastMusic[player] = nil
 	lastDeposit[player] = nil
@@ -733,16 +781,8 @@ Prompts.setup({
 	MuseumWorkshop = function() end, -- el taller se abre en el cliente
 	SellPoint = function(player: Player)
 		local state = PlayerState.get(player)
-		if not state then
-			return
-		end
-		local earned = ShopService.sell(state)
-		Analytics.sold(player, state, earned)
-		if earned > 0 then announce(player, state, Excavation.action(state,"sold"),nil) end
-		PlayerState.publish(player, state)
-		Notify:FireClient(player, "Sold", earned)
-		if earned > 0 then
-			achieve(player, state, "Inicio_Venta")
+		if state then
+			afterSale(player, state, ShopService.sell(state), false)
 		end
 	end,
 })
@@ -1140,7 +1180,15 @@ local function onPlayerAdded(player: Player)
 		local function query(passId: number): boolean
 			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
 		end
-		local passesOk = CosmeticService.checkPasses(state, query)
+		local function checkAll(): boolean
+			-- Primero el de vender y se publica enseguida: las skins pueden tardar y su dueño espera el botón.
+			local passes = PassService.check(state, query)
+			if PlayerState.get(player) == state then
+				PlayerState.publish(player, state)
+			end
+			return CosmeticService.checkPasses(state, query) and passes
+		end
+		local passesOk = checkAll()
 		if PlayerState.get(player) ~= state then
 			return
 		end
@@ -1155,7 +1203,7 @@ local function onPlayerAdded(player: Player)
 				return
 			end
 			local before = CosmeticService.owned(state)
-			passesOk = CosmeticService.checkPasses(state, query)
+			passesOk = checkAll()
 			notifyNewCosmetics(player, before, state)
 			applyCosmetics(player, state)
 			PlayerState.publish(player, state)

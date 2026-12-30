@@ -8,7 +8,7 @@ const libFile = path.join(SRC, 'fuente/lib.js'), mod = { exports: {} };
 new Function('module', fs.readFileSync(libFile, 'utf8').replace('const api = {', 'const api = { slab, inset, shard, badge, pts, pg, ink, PITS, '))(mod);
 const { slab, inset, shard, badge, pts, pg, ink, PITS } = mod.exports;
 const I = '#241D30', STD = '#2A2539', ST = '#4A4363', STL = '#6C6285', SH = '#1C1728', W = '#FFFFFF', FULL = '#F58D92';
-const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [], Opinion: [], Jefe: [], Skins: [], Ayudas: [], Rescate: [], RescateHielo: [] };
+const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [], Opinion: [], Jefe: [], Skins: [], Ayudas: [], Rescate: [], RescateHielo: [], Venta: [] };
 // add(lámina, nombre, escala, x, y, ancho, alto, svg): x,y,ancho,alto = zona de la pieza, en medidas de diseño.
 const add = (s, n, k, x, y, w, h, svg, slice) => sheets[s].push({ n, k, x, y, w, h, svg, slice });
 const P = 4;
@@ -275,6 +275,15 @@ for (const n of ['temblor', 'apagon', 'geodas']) add('Ayudas', 'ev_' + n, 1, 0, 
   add('Rescate', 'Ovalo', 1.6, -50, -50, 100, 100, '<circle r="49" fill="#fff"/>');
   add('Rescate', 'Cola', 2.4, -36, -22, 48, 44, `<path d="M10,-16 H3 L-31,12 L3,16 H10 Z" fill="#fff"/><path d="M3,-16 L-31,12 L3,16" fill="none" ${ink(5)}/>`);
 }
+
+// Botón "Vender" del pozo (assets/ui/propuestas-venta): brillo de mochila llena y la tecla que lo activa. El botón usa las caras de Mejoras.
+for (const m of [0, 1]) {
+  const [w, h, c] = m ? [60, 40, 8] : [90, 50, 12], o = 16, e = (n) => 12 + n / 2;
+  add('Venta', 'Brillo' + (m ? 'M' : ''), 2, -o, -o, w + 2 * o, h + 2 * o, [[13, .16], [9, .28], [5, .6]].map(([n, a]) => `<path d="${cut(-n, -n, w + 2 * n, h + 2 * n, e(n))}" fill="#FFE08A" opacity="${a}"/>`).join(''), [c + 6, c + 5, w - c - 6, h - c - 5]);
+}
+const tecla = (t) => `<rect width="26" height="26" rx="6" fill="#FFF5E3" ${ink(3)}/>${t}`;
+add('Venta', 'TeclaV', 3, -2, -2, 30, 30, tecla(`<text x="13" y="19" font-family="Fredoka One" font-size="17" fill="${I}" text-anchor="middle">V</text>`));
+add('Venta', 'TeclaCruz', 3, -2, -2, 30, 30, tecla(`<path d="M10,5 h6 v5 h5 v6 h-5 v5 h-6 v-5 h-5 v-6 h5 Z" fill="#8F86A3"/><path d="M10,10 V5 h6 v5 Z" fill="${I}"/>`));
 
 // ---------- acomodo por filas y captura ----------
 const browser = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((f) => fs.existsSync(f));
