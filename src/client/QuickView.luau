@@ -87,9 +87,7 @@ function View.start()
 	for _,p in Tags:GetTagged("CofreEnterrado") do reveal(p) end
 	Remotes.get("Notify").OnClientEvent:Connect(function(code, pay, pos)
 		if code=="MoleFreed" then
-			Rescue.free(pos)
-			notice = if pay then "¡El topo te sigue!" else "¡Topo en tu colección!"
-			untilTime = os.clock()+4
+			Rescue.free(pos) -- la celebración la muestra RescueCelebration
 			return
 		end
 		if code ~= "QuickReward" then return end
