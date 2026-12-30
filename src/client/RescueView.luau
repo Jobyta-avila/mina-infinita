@@ -130,22 +130,23 @@ local function buildModel(viewport: ViewportFrame, data: RescueConfig.Rescue): {
 	camera.CFrame = CFrame.lookAt(target + Vector3.new(0, math.sin(TILT), -math.cos(TILT)) * far, target)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
-	return { limbs = limbs, shoulders = shoulders, side = side }
+	return { limbs = limbs, shoulders = shoulders, side = side, raise = data.raise }
 end
 
 local function pose(rig: any, p: Show.Pose)
 	local root = CFrame.new(0, p.y * rig.side, 0) * CFrame.Angles(0, 0, math.rad(p.roll))
 	local squash = Vector3.new(p.sx, p.sy, p.sx)
+	local raise: RescueConfig.Raise = rig.raise
 	for _, limb: Limb in rig.limbs do
 		local at, side = limb.offset, limb.side
 		if side then
 			local up = if side > 0 then p.left else p.right
-			local tilt = if side < 0 then 14 + 20 * p.wave else 10
+			local spread = raise.spread - (if side < 0 then 4 + 20 * p.wave else 0) -- el derecho saluda
 			local shoulder: CFrame = rig.shoulders[side]
 			at = shoulder
-				* CFrame.new(side * 0.27 * up, 0.2 * up, -0.1 * up)
-				* CFrame.Angles(0, 0, math.rad(-side * tilt * up))
-				* CFrame.Angles(math.rad(80) * up, 0, 0)
+				* CFrame.new(side * raise.shift.X * up, raise.shift.Y * up, raise.shift.Z * up)
+				* CFrame.Angles(0, 0, math.rad(side * spread * up))
+				* CFrame.Angles(math.rad(raise.turn) * up, 0, 0)
 				* shoulder:Inverse()
 				* at
 		else
@@ -298,32 +299,33 @@ end
 function RescueView.buildStage(self: any, card: Frame, data: RescueConfig.Rescue, m: boolean, small: number)
 	local l: Show.Layout = self.l
 	local s, z = l.stage, l.moleZ
+	local scene = data.scene
 	local o, r = if m then 3 else 5, if m then 16 else 30
 	round(card, "EscenarioBorde", s.x - o, s.y - o, s.w + 2 * o, s.h + 2 * o, r + o, C.Ink, 3)
 	-- CanvasGroup: es lo que recorta los rayos, que giran, a las esquinas redondas.
 	local sky = Instance.new("CanvasGroup")
 	sky.Name = "Cielo"
 	sky.Position, sky.Size = UDim2.fromOffset(s.x, s.y), UDim2.fromOffset(s.w, s.h)
-	sky.BackgroundColor3, sky.BorderSizePixel, sky.ZIndex = hex("FFD98A"), 0, 3
+	sky.BackgroundColor3, sky.BorderSizePixel, sky.ZIndex = scene.sky, 0, 3
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, r)
 	corner.Parent = sky
 	sky.Parent = card
 	local mx, lightY = l.moleX - s.x, l.ground - s.y - z * 0.3
 	self.skyRays = centered(sky, "Destellos", mx, lightY, 0, 0, 1)
-	self.skyRays.ImageColor3 = hex("FFEBB8")
+	self.skyRays.ImageColor3 = scene.rays
 	self.halo = centered(sky, "Ovalo", mx, lightY, 0, 0, 2)
-	self.halo.ImageColor3, self.halo.ImageTransparency = hex("FFF8E2"), 0.2
-	VetaArt.sprite(card, "Escena" .. (if m then "M" else ""), s.x, s.y, 4)
+	self.halo.ImageColor3, self.halo.ImageTransparency = scene.halo, 0.2
+	VetaArt.sprite(card, "Escena" .. scene.suffix .. (if m then "M" else ""), s.x, s.y, 4)
 
 	-- Madriguera: el hueco va detrás del personaje y el montón de tierra, delante.
 	local size = z * 0.66 / 290
 	local holeY = l.ground + 6 * small
 	local back, front
 	back, self.holeScale = popper(card, "Madriguera", l.moleX, holeY, 4)
-	centered(back, "Madriguera", l.moleX, holeY, 300 * size, 76.67 * size, 1)
+	centered(back, "Madriguera" .. scene.suffix, l.moleX, holeY, 300 * size, 76.67 * size, 1)
 	front, self.pileScale = popper(card, "Monton", l.moleX, holeY, 5)
-	local pile = VetaArt.sprite(front, "Monton", 0, 0, 1)
+	local pile = VetaArt.sprite(front, "Monton" .. scene.suffix, 0, 0, 1)
 	pile.Position = UDim2.fromOffset(l.moleX - 160 * size, holeY - 10 * size)
 	pile.Size = UDim2.fromOffset(320 * size, 80 * size)
 	self.hole, self.pile = back, front
@@ -357,7 +359,7 @@ function RescueView.buildStage(self: any, card: Frame, data: RescueConfig.Rescue
 	self.dustAt = Vector2.new(l.moleX, l.ground)
 	for i = 1, 6 do
 		local puff = centered(card, "Ovalo", 0, 0, 0, 0, 5)
-		puff.ImageColor3 = hex("E9CBA0")
+		puff.ImageColor3 = scene.dust
 		self.dust[i] = puff
 	end
 end

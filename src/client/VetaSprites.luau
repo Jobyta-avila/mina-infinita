@@ -333,4 +333,8 @@ return {
 	Triangulo = { sheet = "Rescate", rect = Rect.new(968, 304, 1016, 352), box = Rect.new(-12, -12, 12, 12), slice = nil, scale = 2 },
 	Ovalo = { sheet = "Rescate", rect = Rect.new(348, 840, 508, 1000), box = Rect.new(-50, -50, 50, 50), slice = nil, scale = 1.6 },
 	Cola = { sheet = "Rescate", rect = Rect.new(832, 320, 948, 426), box = Rect.new(-36, -22, 12.33, 22.17), slice = nil, scale = 2.4 },
+	EscenaHielo = { sheet = "RescateHielo", rect = Rect.new(4, 4, 841, 180), box = Rect.new(0, 194, 760.91, 354), slice = nil, scale = 1.1 },
+	EscenaHieloM = { sheet = "RescateHielo", rect = Rect.new(4, 184, 576, 412), box = Rect.new(0, 130, 286, 244), slice = nil, scale = 2 },
+	MadrigueraHielo = { sheet = "RescateHielo", rect = Rect.new(580, 284, 940, 376), box = Rect.new(-150, -38, 150, 38.67), slice = nil, scale = 1.2 },
+	MontonHielo = { sheet = "RescateHielo", rect = Rect.new(580, 184, 964, 280), box = Rect.new(-160, -24, 160, 56), slice = nil, scale = 1.2 },
 } :: { [string]: Sprite }

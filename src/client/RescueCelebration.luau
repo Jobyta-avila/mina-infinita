@@ -1,6 +1,7 @@
 --!strict
--- Celebración de un rescate (ver "Diseño técnico - Rescate del topo" en el vault). Espera su turno, lleva el reloj, suena y
--- limpia todo al cerrar. Solo presenta: el rescate, el premio y el guardado los hace el servidor, que manda "MoleFreed".
+-- Celebración de un rescate o de una mascota ganada (ver "Diseño técnico - Rescate del topo" en el vault). Espera su turno,
+-- lleva el reloj, suena y limpia todo al cerrar. Solo presenta: el rescate, el premio y el guardado los hace el servidor,
+-- que manda "MoleFreed" o el aviso de la mascota.
 -- Para otro rescate: una entrada en Shared.RescueConfig y RescueCelebration.play("Id", ya la lleva puesta).
 
 local ContentProvider = game:GetService("ContentProvider")
@@ -125,6 +126,7 @@ local function step(dt: number)
 		sound.Name = "Rescate"
 		sound.SoundId = cue.id
 		sound.Volume = cue.volume
+		sound.TimePosition = cue.start or 0
 		sound.Parent = SoundService
 		sound:Play()
 		table.insert(sounds, sound)
@@ -188,6 +190,39 @@ function RescueCelebration.play(id: string, worn: boolean)
 	end)
 end
 
+-- Qué celebración sale al ganar la mascota `petId`, o nil si solo lleva aviso.
+function RescueCelebration.forPet(petId: any): string?
+	for id, rescue in RescueConfig do
+		if rescue.pet ~= nil and rescue.pet == petId then
+			return id
+		end
+	end
+	return nil
+end
+
+-- Baja con tiempo las láminas, el modelo y los sonidos de una celebración.
+local loaded: { [string]: boolean } = {}
+local function preload(id: string)
+	if loaded[id] then
+		return
+	end
+	loaded[id] = true
+	task.spawn(function()
+		local assets: { any } = { VetaArt.Sheets.Rescate, VetaArt.Sheets[RescueConfig[id].scene.sheet] }
+		local folder = ReplicatedStorage:FindFirstChild("Cosmetics")
+		local model = folder and folder:FindFirstChild(RescueConfig[id].model)
+		if model then
+			table.insert(assets, model) -- sin su textura saldría gris
+		end
+		for _, cue in RescueConfig[id].sounds do
+			local sound = Instance.new("Sound")
+			sound.SoundId = cue.id
+			table.insert(assets, sound)
+		end
+		ContentProvider:PreloadAsync(assets)
+	end)
+end
+
 function RescueCelebration.start()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "Rescate"
@@ -199,32 +234,28 @@ function RescueCelebration.start()
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	Remotes.get("Notify").OnClientEvent:Connect(function(code: any, worn: any)
+	Remotes.get("Notify").OnClientEvent:Connect(function(code: any, value: any)
 		if code == "MoleFreed" then
-			RescueCelebration.play("Mole", worn == true)
+			RescueCelebration.play("Mole", value == true)
+		elseif code == "BossDone" then
+			preload("Brumito") -- la mascota llega unos segundos después
+		elseif code == "PetJoined" or code == "CosmeticUnlocked" then
+			local id = RescueCelebration.forPet(value)
+			if id then
+				RescueCelebration.play(id, code == "PetJoined")
+			end
 		end
 	end)
 
-	-- La lámina y los sonidos se cargan al empezar el rescate; quien ya tiene al topo no los descarga.
-	local loaded = false
-	local function preload()
+	-- Lo del topo se carga al empezar el rescate; quien ya lo tiene no lo descarga.
+	local function checkMole()
 		local progress = player:GetAttribute("MoleProgress")
-		if loaded or typeof(progress) ~= "number" or progress < MoleProgress.Start or progress >= MoleProgress.Done then
-			return
+		if typeof(progress) == "number" and progress >= MoleProgress.Start and progress < MoleProgress.Done then
+			preload("Mole")
 		end
-		loaded = true
-		task.spawn(function()
-			local assets: { any } = { VetaArt.Sheets.Rescate }
-			for _, cue in RescueConfig.Mole.sounds do
-				local sound = Instance.new("Sound")
-				sound.SoundId = cue.id
-				table.insert(assets, sound)
-			end
-			ContentProvider:PreloadAsync(assets)
-		end)
 	end
-	player:GetAttributeChangedSignal("MoleProgress"):Connect(preload)
-	preload()
+	player:GetAttributeChangedSignal("MoleProgress"):Connect(checkMole)
+	checkMole()
 end
 
 return RescueCelebration

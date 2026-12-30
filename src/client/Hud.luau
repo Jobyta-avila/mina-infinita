@@ -19,6 +19,7 @@ local Remotes = require(Shared.Remotes)
 local BoostView = require(script.Parent.BoostView)
 local ChestAnim = require(script.Parent.ChestAnim)
 local CelebrationEffects = require(script.Parent.CelebrationEffects)
+local RescueCelebration = require(script.Parent.RescueCelebration)
 local FloatingText = require(script.Parent.FloatingText)
 local TravelMenu = require(script.Parent.TravelMenu)
 local MusicPlayer = require(script.Parent.MusicPlayer)
@@ -275,7 +276,7 @@ function Hud.start()
 			-- El servidor manda el id de la pieza; el aviso lleva su nombre.
 			local id: any = amount
 			local item = if typeof(id) == "string" then CosmeticConfig.byId[id] else nil
-			if item then
+			if item and not RescueCelebration.forPet(id) then -- esa mascota se presenta en su ventana
 				showNotice(string.format(NOTICES[code], item.name))
 			end
 			return

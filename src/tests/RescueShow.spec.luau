@@ -103,6 +103,11 @@ return {
 				end
 			end
 			t.truthy(Sprites[rescue.icon], id)
+			for _, name in { "Escena", "Monton", "Madriguera" } do
+				t.eq(Sprites[name .. rescue.scene.suffix].sheet, rescue.scene.sheet, id)
+			end
+			t.truthy(Sprites["Escena" .. rescue.scene.suffix .. "M"], id)
+			t.truthy(rescue.pet == nil or rescue.pet == rescue.model, id)
 			t.truthy(rescue.name ~= "", id)
 		end
 	end,

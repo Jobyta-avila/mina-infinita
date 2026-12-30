@@ -8,7 +8,7 @@ const libFile = path.join(SRC, 'fuente/lib.js'), mod = { exports: {} };
 new Function('module', fs.readFileSync(libFile, 'utf8').replace('const api = {', 'const api = { slab, inset, shard, badge, pts, pg, ink, PITS, '))(mod);
 const { slab, inset, shard, badge, pts, pg, ink, PITS } = mod.exports;
 const I = '#241D30', STD = '#2A2539', ST = '#4A4363', STL = '#6C6285', SH = '#1C1728', W = '#FFFFFF', FULL = '#F58D92';
-const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [], Opinion: [], Jefe: [], Skins: [], Ayudas: [], Rescate: [] };
+const sheets = { Piedra: [], Botones: [], Dibujos: [], Mejoras: [], Equipo: [], Prestigio: [], Taller: [], Viajar: [], Diario: [], Reliquias1: [], Reliquias2: [], Album: [], Opinion: [], Jefe: [], Skins: [], Ayudas: [], Rescate: [], RescateHielo: [] };
 // add(lámina, nombre, escala, x, y, ancho, alto, svg): x,y,ancho,alto = zona de la pieza, en medidas de diseño.
 const add = (s, n, k, x, y, w, h, svg, slice) => sheets[s].push({ n, k, x, y, w, h, svg, slice });
 const P = 4;
@@ -249,18 +249,22 @@ for (const n of ['temblor', 'apagon', 'geodas']) add('Ayudas', 'ev_' + n, 1, 0, 
 
 // Celebración de un rescate (assets/ui/propuestas-rescate): rótulo, suelo del escenario con sus cristales, madriguera,
 // rayos, estrellas y la cola del globo. Rayos, triángulo y óvalo van en blanco para teñirlos.
+// El escenario sale en dos versiones: tierra (topo) y hielo (Mini Brumito, en su propia lámina).
 { const hx = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16)), mx = (a, b, t) => '#' + hx(a).map((v, i) => Math.round(v * (1 - t) + hx(b)[i] * t).toString(16).padStart(2, '0')).join('');
-  const G = '#F5C45C', rock = '#A9704A', lite = mx(rock, '#FFFFFF', .24), half = mx(rock, '#FFFFFF', .12), dark = mx(rock, '#1C1728', .18);
+  const G = '#F5C45C';
   panel('Rescate', 'Rotulo', 1, 900, 124, slab(900, 124, G, 0));
   panel('Rescate', 'RotuloM', 2, 404, 52, slab(404, 52, G, 1));
+  for (const [sheet, name, rock, heap, hole, gems] of [['Rescate', '', '#A9704A', '#A9704A', '#3B2230', [G, '#FF9A57', '#B08BFA', G]], ['RescateHielo', 'Hielo', '#7CC4E0', '#D3ECF7', '#1F3F63', ['#51D4CB', '#E4F7FF', '#B08BFA', '#51D4CB']]]) {
+  const lite = mx(rock, '#FFFFFF', name ? .5 : .24), dark = mx(rock, '#1C1728', .18), hl = mx(heap, '#FFFFFF', name ? .75 : .24), hh = mx(heap, '#FFFFFF', name ? .35 : .12), hd = mx(heap, name ? '#4E8FC0' : '#1C1728', name ? .35 : .18);
   for (const m of [0, 1]) {
-    const w = m ? 286 : 760, h = m ? 244 : 354, r = m ? 14 : 27, q = m ? .62 : 1, gy = h * .8, top = m ? 130 : 194, id = 'suelo' + m, X = (f) => num(w * f), Y = (d) => num(gy + d * q);
-    add('Rescate', 'Escena' + (m ? 'M' : ''), m ? 2 : 1.1, 0, top, w, h - top, `<clipPath id="${id}"><path d="M0,0 H${w} V${h - r} A${r},${r} 0 0 1 ${w - r},${h} H${r} A${r},${r} 0 0 1 0,${h - r} Z"/></clipPath><g clip-path="url(#${id})">`
-      + shard(w * .07, gy + 10 * q, 26 * q, 74 * q, -14, G) + shard(w * .115, gy + 14 * q, 20 * q, 48 * q, 16, '#FF9A57') + shard(w * .93, gy + 12 * q, 28 * q, 84 * q, 12, '#B08BFA') + shard(w * .885, gy + 14 * q, 20 * q, 50 * q, -14, G)
+    const w = m ? 286 : 760, h = m ? 244 : 354, r = m ? 14 : 27, q = m ? .62 : 1, gy = h * .8, top = m ? 130 : 194, id = 'suelo' + name + m, X = (f) => num(w * f), Y = (d) => num(gy + d * q);
+    add(sheet, 'Escena' + name + (m ? 'M' : ''), m ? 2 : 1.1, 0, top, w, h - top, `<clipPath id="${id}"><path d="M0,0 H${w} V${h - r} A${r},${r} 0 0 1 ${w - r},${h} H${r} A${r},${r} 0 0 1 0,${h - r} Z"/></clipPath><g clip-path="url(#${id})">`
+      + shard(w * .07, gy + 10 * q, 26 * q, 74 * q, -14, gems[0]) + shard(w * .115, gy + 14 * q, 20 * q, 48 * q, 16, gems[1]) + shard(w * .93, gy + 12 * q, 28 * q, 84 * q, 12, gems[2]) + shard(w * .885, gy + 14 * q, 20 * q, 50 * q, -14, gems[3])
       + `<path d="M-9,${h + 9} V${Y(20)} L0,${Y(18)} L${X(.16)},${Y(0)} L${X(.5)},${Y(-10)} L${X(.84)},${Y(2)} L${w},${Y(14)} L${w + 9},${Y(16)} V${h + 9} Z" fill="${rock}" ${ink(m ? 2.5 : 4)}/><path d="M0,${Y(20)} L${X(.16)},${Y(2)} L${X(.5)},${Y(-8)} L${X(.84)},${Y(4)} L${w},${Y(16)} L${X(.8)},${Y(24)} L${X(.46)},${Y(16)} L${X(.14)},${Y(28)} Z" fill="${lite}"/><path d="M${X(.8)},${Y(24)} L${w},${Y(16)} V${h} H${X(.7)} Z" fill="${dark}"/></g>`);
   }
-  add('Rescate', 'Madriguera', 1.2, -150, -38, 300, 76, `<ellipse rx="145" ry="33" fill="#3B2230" ${ink(4)}/>`);
-  add('Rescate', 'Monton', 1.2, -160, -24, 320, 80, `<path d="M-154,6 L-120,-14 L-84,6 L-30,15 L32,15 L86,5 L122,-13 L154,7 L132,36 L62,48 L-52,50 L-130,38 Z" fill="${rock}" ${ink(4)}/>` + pg('-152,7 -120,-12 -84,8 -104,24', lite) + pg('-84,8 -30,17 -46,30 -104,24', half) + pg('32,17 86,7 98,24 40,30', lite) + pg('86,7 122,-11 152,8 98,24', half) + pg('98,24 152,8 131,35 62,46', dark));
+  add(sheet, 'Madriguera' + name, 1.2, -150, -38, 300, 76, `<ellipse rx="145" ry="33" fill="${hole}" ${ink(4)}/>`);
+  add(sheet, 'Monton' + name, 1.2, -160, -24, 320, 80, `<path d="M-154,6 L-120,-14 L-84,6 L-30,15 L32,15 L86,5 L122,-13 L154,7 L132,36 L62,48 L-52,50 L-130,38 Z" fill="${heap}" ${ink(4)}/>` + pg('-152,7 -120,-12 -84,8 -104,24', hl) + pg('-84,8 -30,17 -46,30 -104,24', hh) + pg('32,17 86,7 98,24 40,30', hl) + pg('86,7 122,-11 152,8 98,24', hh) + pg('98,24 152,8 131,35 62,46', hd));
+  }
   { let t = ''; for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7, b = Math.PI / 28, r = 100; t += pg(`0,0 ${num(r * Math.cos(a - b))},${num(r * Math.sin(a - b))} ${num(r * Math.cos(a + b))},${num(r * Math.sin(a + b))}`, 'url(#luzRescate)'); }
     add('Rescate', 'Destellos', 1.7, -100, -100, 200, 200, `<radialGradient id="luzRescate" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100"><stop offset=".3" stop-color="#fff"/><stop offset=".94" stop-color="#fff" stop-opacity="0"/></radialGradient><filter id="suave" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=".9"/></filter><g filter="url(#suave)">${t}</g>`); }
   for (const [n, c] of [['Estrella', G], ['EstrellaClara', '#FFF5E3']]) {
