@@ -7,7 +7,7 @@ export type Pass = { id: string, name: string, price: number, gamePassId: number
 
 local PassConfig = {}
 
-PassConfig.VentaExpress = { id = "VentaExpress", name = "Venta Express", price = 149, gamePassId = 0 } :: Pass
+PassConfig.VentaExpress = { id = "VentaExpress", name = "Venta Express", price = 149, gamePassId = 2135043116 } :: Pass
 
 PassConfig.list = { PassConfig.VentaExpress } :: { Pass }
 
