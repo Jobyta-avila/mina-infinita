@@ -279,16 +279,13 @@ function HudView.new(parent: Instance, metrics: HudScreen.Metrics)
 	self.setBag = setBag
 
 	-- Ubicación.
-	local placeW, placeH = if m then 226 else 470, if m then 60 else 82
+	local placeW, placeH = if m then HudScreen.Phone.SignWidth else 470, if m then 60 else 82
 	local spawnW, spawnH = if m then 140 else 270, if m then 40 else 66
 	local function sign(name: string, w: number, h: number): Frame
 		local panel = frame(root, name, w, h)
 		panel.AnchorPoint = Vector2.new(0.5, 0)
-		if metrics.stacked then
-			panel.Position = UDim2.new(0.5, 0, 0, 58)
-		else
-			panel.Position = UDim2.new(0.5, if m then 11 else 0, 0, if m then 2 else 16 + margin)
-		end
+		local top = if metrics.stacked then 58 elseif m then 2 else 16 + margin
+		panel.Position = UDim2.new(0.5, HudScreen.signShift(metrics), 0, top)
 		if not m then
 			for _, x in { 22, w - 22 } do
 				self:growth(panel, x, 10, 0.95)

@@ -29,7 +29,7 @@ local PHONE = { w = 226, h = 46, hexX = 24, hexR = 21, x = 47, pad = 9, count = 
 -- Devuelve también si queda donde salen los avisos.
 function EventSign.place(screenW: number, metrics: HudScreen.Metrics): (UDim2, boolean)
 	if metrics.compact then
-		return if metrics.stacked then UDim2.new(0.5, 0, 0, 122) else UDim2.new(0.5, 11, 0, 62), true
+		return UDim2.new(0.5, HudScreen.signShift(metrics), 0, if metrics.stacked then 122 else 62), true
 	end
 	local top = 16 + (if metrics.tenFoot then 34 else 0)
 	if screenW / metrics.scale / 2 >= 254 + PC.w + 12 then

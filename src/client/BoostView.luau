@@ -280,7 +280,7 @@ function BoostView.mountHud(root: Frame, side: Vector2, below: Vector2, metrics:
 		local text = player:GetAttribute("Boosts")
 		holder.Visible = not HudScreen.leftBusy and player:GetAttribute("InPit") == true
 		open.button.Visible = pending and HudView.covered() ~= "Ayudas"
-		chips.Position = if not pending then UDim2.fromOffset(0, 0) elseif m then UDim2.fromOffset(w + 8, 4) else UDim2.fromOffset(0, h + 12)
+		chips.Position = if not pending then UDim2.fromOffset(0, 0) elseif m and not metrics.stacked then UDim2.fromOffset(w + 8, 4) else UDim2.fromOffset(0, h + 12)
 		local list = if typeof(text) == "string" then text else ""
 		if list == drawn then
 			return
